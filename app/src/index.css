@@ -1391,8 +1391,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .croquis .cq-guia-texto { fill: var(--color-text-tertiary); }
 
 /* El armado dibujado (CO6): barras por su grupo, cercos, y la leyenda con el punto de cada grupo */
-.croquis, .despiece { --ca-inferior: #2563eb; --ca-superior: #dc2626; --ca-caraB: #2563eb; --ca-caraH: #0d9488; --ca-piel: #8b5cf6; }
-:root[data-theme="dark"] .croquis, .dark .croquis, :root[data-theme="dark"] .despiece, .dark .despiece { --ca-inferior: #60a5fa; --ca-superior: #f87171; --ca-caraB: #60a5fa; --ca-caraH: #2dd4bf; --ca-piel: #a78bfa; }
+.croquis, .despiece, .alzado-muro { --ca-inferior: #2563eb; --ca-superior: #dc2626; --ca-caraB: #2563eb; --ca-caraH: #0d9488; --ca-piel: #8b5cf6; }
+:root[data-theme="dark"] .croquis, .dark .croquis, :root[data-theme="dark"] .despiece, .dark .despiece, :root[data-theme="dark"] .alzado-muro, .dark .alzado-muro { --ca-inferior: #60a5fa; --ca-superior: #f87171; --ca-caraB: #60a5fa; --ca-caraH: #2dd4bf; --ca-piel: #a78bfa; }
 .ca-barra { fill: var(--color-text-primary); stroke: var(--color-bg-surface); stroke-width: .6; }
 .ca-barra[data-grupo="caraB"] { fill: var(--ca-caraB); }
 .ca-barra[data-grupo="caraH"] { fill: var(--ca-caraH); }
@@ -1635,6 +1635,28 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .dm-num { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; height: 20px; padding: 0 4px; border: 1.5px solid var(--dm); border-radius: 999px; background: none; font: 600 11px var(--font-mono); color: var(--color-text-primary); }
 .dm-num[aria-pressed="true"] { background: var(--dm); color: var(--color-bg-surface); }
 .banco-dibujo .despiece-muro .croquis { max-width: 360px; margin: 10px 0 8px; }
+/* El alzado de armado de un muro, el de los planos (planos.md §16): las verticales y las horizontales con los colores de su parrilla */
+.alzado-muro { margin: 0; padding: 6px 12px 10px; --am-vertical: var(--ca-inferior); --am-horizontal: var(--ca-superior); --am-refuerzos: #0d9488; }
+:root[data-theme="dark"] .alzado-muro, .dark .alzado-muro { --am-refuerzos: #2dd4bf; }
+.am-hoja { overflow-x: auto; }
+.am-hoja > svg { display: block; margin: 0 auto; }
+.am-hoja > h5 { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--color-text-primary); }
+.am { --am: var(--color-text-secondary); }
+.am[data-grupo="vertical"] { --am: var(--am-vertical); }
+.am[data-grupo="horizontal"] { --am: var(--am-horizontal); }
+.am[data-grupo="refuerzos"] { --am: var(--am-refuerzos); }
+.am path, .am circle { fill: none; stroke: var(--am); stroke-width: .22; stroke-linecap: round; stroke-linejoin: round; }
+.am-hoja .am text { fill: var(--am); font-family: var(--font-sans, inherit); stroke-width: .7px; }
+.am-hoja .am:not([data-ruta]) text { fill: var(--color-text-secondary); }
+.am[data-capa="muros"] path { stroke: var(--color-text-primary); stroke-width: .35; }
+.am[data-capa="armadura"] path { stroke-width: .5; }
+.am[data-capa="armaduraOtra"] path { stroke-dasharray: 1.6 1; }
+.am[data-capa="ejes"] path { stroke: var(--color-text-tertiary); stroke-dasharray: 2 1 .4 1; }
+.am[data-capa="cotas"] path, .am[data-capa="huecos"] path { stroke-width: .16; }
+.am .am-toque, .am[data-capa] .am-toque { stroke: transparent; stroke-width: 2; stroke-dasharray: none; }
+.am[data-ruta] { cursor: pointer; }
+.am[data-activo] path { stroke-width: .8; }
+.am-hoja .am[data-activo] text { font-weight: 700; }
 .dm-todo { margin-top: 4px; }
 .dm-todo > summary { font-size: 12px; color: var(--color-text-secondary); cursor: pointer; }
 /* El editor ampliado del armado (el dibujo grande y el formulario al lado) y las filas de refuerzos de una losa */

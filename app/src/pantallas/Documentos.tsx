@@ -526,6 +526,12 @@ export function EspacioDocumentos() {
                 <Campo nombre="Tabla de plumas" ayuda="El .ctb de las presentaciones del DXF. Sin él, blanco y negro con el grueso de cada capa.">
                   <Texto valor={p?.planos?.plumas ?? ""} etiqueta="Tabla de plumas" placeholder="monochrome.ctb" onCambio={(plumas) => poner({ plumas })} />
                 </Campo>
+                <Campo nombre="Despiece" ayuda="Las barras una a una, con su forma, y el acero por diámetros. En los muros, en láminas aparte.">
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" aria-label="Con despiece" checked={!!p?.planos?.despiece} disabled={!ed} onChange={(ev) => poner({ despiece: ev.target.checked || undefined })} />
+                    <span className="text-text-secondary">añadirlo a los planos</span>
+                  </label>
+                </Campo>
               </div>
               {r.datos?.avisos.map((t) => (
                 <p key={t} className="nota">

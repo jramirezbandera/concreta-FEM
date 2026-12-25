@@ -496,3 +496,34 @@ Los 42 detalles de la primera tanda (§11), dibujados de nuevo con las capas, la
 - Tomar datos de la obra (el canto, el hormigón): son iguales en todas.
 - Detalles propios del despacho.
 - Las piscinas, las reformas, los forjados de viguetas, la madera y las cruces de punzonamiento.
+
+## 16. El armado de los muros se entiende, y el despiece es opcional (2026-12-25)
+
+De la prueba de uso. En el alzado de §13 cada posición era una barra con su número y debajo iba su despiece: con sus palabras, «demasiada información», y «no se sabe bien en qué extensión se reparte cada uno de los armados». El cálculo, las comprobaciones y las barras no cambian; sí lo que se dibuja.
+
+### 16.1 El alzado de un muro (`src/planos/alzadoMuro.ts`)
+
+- **La parrilla de cada cara:** una barra vertical y una horizontal, con su rótulo («Cara interior: Ø10c/30»), y una flecha de lado a lado y otra de abajo arriba que las cruzan: van en todo el largo y en todo el alto.
+- **Los refuerzos, aparte:** el recuadro a trazos de su zona, una barra de las suyas, la flecha con el ancho en que se reparten y su rótulo («Refuerzo, cara interior, Ø10c/30 L=117»). Lo que hay hasta el extremo, el hueco o la planta más cercanos va acotado o, si no cabe, escrito.
+- **Con más de cuatro refuerzos** en las dos caras, un alzado por cara.
+- **La línea de un rótulo** no sigue a la flecha de su refuerzo: parecería que las barras llegan hasta allí.
+- Las longitudes, los solapes y las esperas son los del despiece (`muros.md` §17): el alzado no calcula nada.
+
+### 16.2 El despiece, sólo si se pide
+
+`planos.despiece` (por defecto, no; fuera de la huella): la casilla «Despiece» de Documentos, `fem planos --despiece` y el MCP. Con él:
+
+- los muros llevan, en láminas aparte, el alzado numerado de antes con su tabla;
+- las zapatas, los pilares, los forjados y las escaleras, sus cuadros de acero y de barras.
+
+Los pórticos no cambian: sus barras ya son el armado que se lee.
+
+### 16.3 En la app
+
+El banco de armado de un muro enseña el mismo alzado, tramo a tramo (`app/src/editor/AlzadoMuro.tsx`); un clic en una barra lleva a su campo. «Despiece barra a barra» queda plegado debajo, también en las zapatas corridas y en las escaleras.
+
+### 16.4 Lo comprobado
+
+- `alzadoMuro.test.ts` y `sueltas.test.ts`, con el despiece y sin él; las pruebas de la app de Comprobación y Documentos.
+- Miradas las láminas del núcleo, el muestrario y las viviendas pareadas con su armado propuesto, y la app con el núcleo.
+- **No se han pasado los bancos de Chrome,** ni se ha abierto el DXF en un programa de CAD.

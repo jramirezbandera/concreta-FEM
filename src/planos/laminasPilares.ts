@@ -119,7 +119,7 @@ function cuadros(p: ProyectoPlanos, gs: readonly GrupoPilares[], d: typeof DATOS
   return [
     { titulo: "Datos de los pilares", filas: [...(materiales.length ? [dato("Material", materiales.join(", "))] : []), dato("Acero de armar", `B ${d.fyk} S`), dato("Recubrimiento", `${d.recubrimiento} mm`), dato("Exposición", d.exposicion)] },
     { titulo: "Símbolos", filas: simbolos },
-    cuadroAcero("Acero de estos pilares", kg),
+    ...(p.planos?.despiece ? [cuadroAcero("Acero de estos pilares", kg)] : []),
     { titulo: "Notas", filas: notas.map((texto) => ({ tipo: "nota", texto })) },
   ];
 }

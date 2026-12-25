@@ -72,7 +72,8 @@ import { idsEnEncepado, type EncepadoCorrido } from "../../../src/comprobaciones
 import { CroquisEncepadoCorrido } from "../editor/CroquisEncepadoCorrido.tsx";
 import { abrirGestor } from "../editor/referencia.tsx";
 import { DespiecePortico, type EstadoVano } from "../editor/DespiecePortico.tsx";
-import { CuadroDespiece } from "../editor/CuadroDespiece.tsx";
+import { CuadroDespiece, DespiecePlegado } from "../editor/CuadroDespiece.tsx";
+import { AlzadoMuro } from "../editor/AlzadoMuro.tsx";
 import { DespieceMuro, fichaConCaras, gruposConCaras } from "../editor/DespieceMuro.tsx";
 import { despieceCorrida, despieceMuro, geometriaCorrida } from "../../../src/comprobaciones/despieceMuros.ts";
 import type { ArmadoEscalera } from "../../../src/comprobaciones/armado.ts";
@@ -396,14 +397,21 @@ function Croquis({ ficha, armado, activo, grande, esfuerzos, sinDespiece }: { /*
   if (g.tipo === "encepadoCorrido") return <CroquisEncepadoCorrido soloPlanta={!!sinDespiece} g={g} armado={armado as Partial<EncepadoCorrido> | undefined} recubrimiento={rec} activo={activo} />;
   if (g.tipo === "micropilote") return <CroquisMicropilote soloPerfil={!!sinDespiece} g={g} armado={armado} activo={activo} />;
   if (g.tipo === "zapataCombinada") return <CroquisCombinada g={g} armado={armado} recubrimiento={rec} activo={activo} />;
+  // El alzado del muro, el de los planos, tramo a tramo (planos.md §16).
   // §16: bajo el croquis del muro y de su zapata corrida, su despiece, con lo que se está escribiendo
-  // §17: el despiece va sobre su alzado, tramo a tramo; el croquis se queda con la sección
+  // §17: el despiece, plegado: sobre su alzado, tramo a tramo
   if (g.tipo === "muros") {
     const despiezado = !sinDespiece && g.despiece ? despieceMuro(g.despiece.geometria, armado as Partial<ArmadoMuro> | undefined, g.despiece.datos) : null;
     const croquis = (parte: "todo" | "alzado" | "seccion") => <CroquisMuro parte={parte} g={g} armado={armado} recubrimiento={rec} activo={activo} pantalla={ficha.armado.tipo === "muros" && !!ficha.armado.pantalla && ((armado as Partial<ArmadoMuro> | undefined)?.pantalla ?? ficha.armado.pantalla.automatica)} />;
     return (
       <>
-        {sinDespiece || !despiezado?.posiciones.length ? croquis(sinDespiece ? "alzado" : "todo") : <DespieceMuro key={ficha.clave} g={g} d={despiezado} armado={armado as Partial<ArmadoMuro> | undefined} activo={activo}>{croquis("seccion")}</DespieceMuro>}
+        {!!despiezado?.posiciones.length && g.despiece && <AlzadoMuro key={ficha.clave} g={{ ...g, despiece: g.despiece }} d={despiezado} armado={armado as Partial<ArmadoMuro> | undefined} recubrimiento={rec} activo={activo} />}
+        {croquis(sinDespiece ? "alzado" : despiezado?.posiciones.length ? "seccion" : "todo")}
+        {!!despiezado?.posiciones.length && (
+          <DespiecePlegado>
+            <DespieceMuro key={ficha.clave} g={g} d={despiezado} armado={armado as Partial<ArmadoMuro> | undefined} activo={activo} />
+          </DespiecePlegado>
+        )}
         {!sinDespiece && despiezado && !despiezado.posiciones.length && <p className="nota">Sin parrillas no hay despiece: «Proponer» pone las de las tablas.</p>}
       </>
     );
@@ -412,7 +420,7 @@ function Croquis({ ficha, armado, activo, grande, esfuerzos, sinDespiece }: { /*
     return (
       <>
         <CroquisCorrida g={g} armado={armado} recubrimiento={rec} activo={activo} />
-        {!sinDespiece && g.despiece && <CuadroDespiece d={despieceCorrida(geometriaCorrida(g.despiece.base, armado as Partial<ZapataCorrida> | undefined), armado as Partial<ZapataCorrida> | undefined, g.despiece.datos)} activo={activo} vacio="Sin canto ni parrilla no hay despiece: «Proponer» los pone." />}
+        {!sinDespiece && g.despiece && <DespiecePlegado><CuadroDespiece d={despieceCorrida(geometriaCorrida(g.despiece.base, armado as Partial<ZapataCorrida> | undefined), armado as Partial<ZapataCorrida> | undefined, g.despiece.datos)} activo={activo} vacio="Sin canto ni parrilla no hay despiece: «Proponer» los pone." /></DespiecePlegado>}
       </>
     );
   if (g.tipo === "vigasCimentacion") {

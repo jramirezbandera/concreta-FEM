@@ -1840,6 +1840,10 @@
   - **`src/hojas/`** (puro) la compone y el PDF es el de los planos. Un carácter que su letra no tiene es un error: se cambia en `SIN_LETRA` (`flujo.ts`).
   - **Quien añada una comprobación que dependa de los esfuerzos** la pone en `DE_ESFUERZOS` (`src/visor/comprobaciones.ts`): si no, sale como regla de armado y no se desarrolla.
   - **JU6-a, confirmada por el usuario el mismo día:** por defecto va sólo la que manda de cada clase. Los bancos de Chrome no se han pasado.
+- **2026-12-25: los planos enseñan el armado, y el despiece es opcional** (de la prueba de uso; `docs/fem3d/planos.md` §16). El cálculo no cambia.
+  - **El alzado de un muro** lleva la parrilla de cada cara con su flecha de lado a lado y los refuerzos en su recuadro, con su ancho y su rótulo (`src/planos/alzadoMuro.ts`). El banco de armado de la app enseña el mismo.
+  - **`planos.despiece`** (por defecto, no) añade las tablas de barras y de acero. **Un despiece nuevo va detrás de esa opción** y, en la app, plegado.
+  - Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

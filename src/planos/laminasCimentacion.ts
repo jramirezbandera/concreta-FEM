@@ -84,7 +84,7 @@ function laminasVigas(p: ProyectoPlanos, vs: ReturnType<typeof vigasCimentacionP
       for (const g of gs) for (const a of g.primero.despiece.acero.porDiametro) kg.set(a.diametro, (kg.get(a.diametro) ?? 0) + a.kg * (1 + g.iguales.length));
       return [
         { titulo: "Datos de las vigas de cimentación", filas: [dato("Hormigón", suHormigon(gs)), dato("Acero de armar", textoGrado(d.fyk)), dato("Recubrimiento", `${d.recubrimientoZapatas} mm`), dato("Exposición", d.exposicion)] },
-        cuadroAcero("Acero de esta lámina", kg),
+        ...(p.planos?.despiece ? [cuadroAcero("Acero de esta lámina", kg)] : []),
         { titulo: "Notas", filas: [`Alzados, a 1:${ESCALA_PORTICOS}; secciones, a 1:${ESCALA_SECCIONES}. Las luces entre ejes, en m; lo demás, en cm.`, "Los apoyos son las zapatas o los encepados de sus extremos, y las barras se anclan en ellos.", "En cada barra, L es su largo total, con sus patillas. Los cercos, con el desarrollo de cada uno (estimado).", "Las que son iguales se dibujan una vez."].map((texto) => ({ tipo: "nota", texto })) },
       ];
     },
@@ -128,16 +128,16 @@ function cuadros(p: ProyectoPlanos, suyas: readonly Pieza[], corridas: readonly 
   const notas = [
     `Medidas en m; las barras, en cm.${suyas.some((x) => x.tipo === "zapata" || x.tipo === "corrida") ? " L es el largo de cada barra con sus patillas (pat.)." : ""}`,
     ...(zapatas ? ["En la planta, una barra de cada dirección y, en perpendicular, el ancho en que se reparten; sus patillas, abatidas. Las de x van debajo.", "Las que tienen las mismas medidas y el mismo armado se dibujan una vez."] : []),
-    ...(encepados ? ["Los tirantes de un encepado van sobre los micropilotes, hasta sus caras, y suben por ellas para anclarse. Su acero no está en el cuadro."] : []),
+    ...(encepados ? ["Los tirantes de un encepado van sobre los micropilotes, hasta sus caras, y suben por ellas para anclarse.", ...(p.planos?.despiece ? ["El acero de los encepados no está en el cuadro."] : [])] : []),
     ...(encepados ? [] : ["Las esperas van desde la parrilla hasta su solape con las barras de arriba."]),
     ...(suyas.some((x) => x.tipo === "corrida") ? ["Las zapatas de los muros, en sección y vistas en el sentido del muro: sus caras y sus tramos, en el esquema de los muros."] : []),
     `${encepados && !zapatas ? "Los encepados" : "Las zapatas"} apoyan sobre una capa de hormigón de limpieza, que no se dibuja.`,
   ];
   return [
     { titulo: "Datos de la cimentación", filas: [dato("Hormigón", hormigon), dato("Acero de armar", textoGrado(d.fyk)), dato("Recubrimiento", `${d.recubrimientoZapatas} mm`), dato("Exposición", d.exposicion), ...(encepados ? [dato("Micropilotes", textoMicropilote(p.armado?.micropilote, mp?.perforacion ?? DATOS_MICROPILOTES.perforacion).replace(/^p/, "P"))] : []), ...(t?.tensionAdmisible && !(encepados && !zapatas) ? [dato("Tensión admisible", `${t.tensionAdmisible} kPa`)] : [])] },
-    cuadroAcero("Acero de esta lámina, sin las esperas", kg),
+    ...(p.planos?.despiece ? [cuadroAcero("Acero de esta lámina, sin las esperas", kg)] : []),
     ...(corridos.length ? [cuadroEsquema(f, corridos)] : []),
     { titulo: "Notas", filas: notas.map((texto) => ({ tipo: "nota", texto })) },
-    ...corridas.map((c) => cuadroDespiece(`Despiece de la zapata de ${c.muro}`, c.despiece.posiciones)),
+    ...(p.planos?.despiece ? corridas : []).map((c) => cuadroDespiece(`Despiece de la zapata de ${c.muro}`, c.despiece.posiciones)),
   ];
 }

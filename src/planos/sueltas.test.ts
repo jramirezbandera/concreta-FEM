@@ -33,12 +33,14 @@ describe.each(["vivienda", "viviendas", "muestrario", "nucleo", "edificio"])("PL
   const { armado: _, ...p } = leer(nombre);
   const proyecto: ProyectoPlanos = { ...p, armado: armadoDe(p.modelo) };
   const q = consultas(p.modelo, p.opciones);
-  const j = juegoPlanos(proyecto, { consultas: q });
-  const ls = j.laminas.filter((l) => SUELTAS.includes(l.tipo));
+  const deTipo = (x: ProyectoPlanos) => juegoPlanos(x, { consultas: q }).laminas.filter((l) => SUELTAS.includes(l.tipo));
+  const ls = deTipo(proyecto);
+  /** Con el despiece, que es opcional. */
+  const conDespiece = deTipo({ ...proyecto, planos: { ...p.planos, despiece: true } });
 
   it("se lee, y cada cota dice lo que mide", () => {
     expect(ls.length).toBeGreaterThan(1);
-    for (const l of ls) {
+    for (const l of [...ls, ...conDespiece]) {
       seLee(l);
       for (const v of l.ventanas)
         for (const c of v.dibujo.primitivas) {
@@ -58,9 +60,18 @@ describe.each(["vivienda", "viviendas", "muestrario", "nucleo", "edificio"])("PL
     for (const m of murosPlano(p.modelo, proyecto.armado, p.obra).muros) m.tramos.forEach((_x, i) => expect(ls.flatMap(textos).some((t) => t.startsWith(`Muro ${m.g.muro}${m.tramos.length > 1 ? `, tramo ${i + 1}` : ""}`))).toBe(true));
   });
 
+  it("sin pedirlo, ni despiece ni acero por diámetros", () => {
+    const ts = ls.flatMap(textos);
+    expect(ts.filter((x) => /^Despiece|^Acero de (esta|estos|M|N)|^Metros$/.test(x))).toEqual([]);
+    expect(conDespiece.flatMap(textos)).toContain("Metros");
+    // Y con él, las láminas del armado siguen siendo las mismas
+    const muros = (xs: readonly Lamina[]) => xs.filter((l) => l.tipo === "muros" && !l.id.includes("despiece")).map((l) => l.ventanas);
+    expect(muros(conDespiece)).toEqual(muros(ls));
+  });
+
   it("las barras de los alzados de los muros son las de sus despieces: ni una de más ni de menos", () => {
     const suma = new Map<string, number>();
-    for (const l of ls.filter((x) => x.tipo === "muros"))
+    for (const l of conDespiece.filter((x) => x.tipo === "muros"))
       for (const v of l.ventanas) for (const t of v.dibujo.primitivas) {
         const m = t.tipo === "texto" ? /^(\d+)Ø(\d+) L=([\d,]+)$/.exec(t.texto) : null;
         if (m) suma.set(m[2]!, (suma.get(m[2]!) ?? 0) + Number(m[1]) * Number(m[3]!.replace(",", ".")));
@@ -71,8 +82,8 @@ describe.each(["vivienda", "viviendas", "muestrario", "nucleo", "edificio"])("PL
     for (const [d, n] of debe) expect(Math.abs(suma.get(d)! - n), `Ø${d}`).toBeLessThanOrEqual(1);
   });
 
-  it("cada refuerzo de un muro dice en su alzado lo que es", () => {
-    const ts = ls.filter((l) => l.tipo === "muros").flatMap(textos);
+  it("en el despiece, cada refuerzo de un muro dice en su alzado lo que es", () => {
+    const ts = conDespiece.filter((l) => l.tipo === "muros").flatMap(textos);
     for (const m of murosPlano(p.modelo, proyecto.armado, p.obra).muros)
       for (const x of m.despiece.posiciones.filter((y) => y.papel === "refuerzo")) expect(ts.some((t) => t.startsWith(`${x.marca}: refuerzo`)), `${m.g.muro}: ${x.marca}`).toBe(true);
     // Sin el número del refuerzo, que no es el de su barra
@@ -81,7 +92,7 @@ describe.each(["vivienda", "viviendas", "muestrario", "nucleo", "edificio"])("PL
 
   it("el acero del cuadro de pilares es el de sus despieces", () => {
     const kg = pilaresDespiezados(q, p.modelo, proyecto.armado, p.obra).reduce((s, x) => s + x.despiece.acero.reduce((t, a) => t + a.kg, 0), 0);
-    const total = ls.filter((l) => l.tipo === "pilares").reduce((s, l) => {
+    const total = conDespiece.filter((l) => l.tipo === "pilares").reduce((s, l) => {
       const t = textos(l);
       const i = t.lastIndexOf("Total");
       return s + (i < 0 ? 0 : Number([...t.slice(i + 1)].find((x) => /^[\d,]+$/.test(x))!.replace(",", ".")));

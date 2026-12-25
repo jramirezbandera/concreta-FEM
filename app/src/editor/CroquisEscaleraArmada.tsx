@@ -9,7 +9,7 @@ import type { GeometriaParte } from "../../../src/visor/comprobaciones.ts";
 import { fmt } from "../fmt.ts";
 import { ru } from "./CroquisArmado.tsx";
 import { useLetra } from "./CroquisForjado.tsx";
-import { CuadroDespiece } from "./CuadroDespiece.tsx";
+import { CuadroDespiece, DespiecePlegado } from "./CuadroDespiece.tsx";
 
 type G = Extract<GeometriaParte, { tipo: "escaleras" }>;
 const vale = (b: Partial<BarrasCada> | undefined): b is BarrasCada => !!b && typeof b.diametro === "number" && b.diametro > 0 && typeof b.separacion === "number" && b.separacion >= 40;
@@ -35,7 +35,9 @@ export function CroquisEscaleraArmada({ g, armado, datos, activo, sinDespiece }:
       {!sinDespiece && completo && (
         <>
           {d.despiece.avisos.map((a) => <p key={a} className="msj warn">{a}</p>)}
-          <CuadroDespiece d={d.despiece} activo={activo} vacio="Sin barras no hay despiece." />
+          <DespiecePlegado>
+            <CuadroDespiece d={d.despiece} activo={activo} vacio="Sin barras no hay despiece." />
+          </DespiecePlegado>
         </>
       )}
     </>

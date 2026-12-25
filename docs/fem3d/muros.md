@@ -648,6 +648,9 @@ De lo que dejó MU5 (§13). El banco de armado de un muro y el de su zapata corr
 De la prueba de uso: el despiece de §16 daba las barras de todo el muro en una lista, y ni en la app ni en los planos se sabía a qué zona iba cada una. El cálculo, las comprobaciones y lo propuesto no cambian; sí el acero del despiece, porque cambia cómo se arman las esquinas.
 
 - **Cada barra tiene su sitio** (`sitios` en `PosicionDespiece`): dónde está en el alzado y de qué cara es. Las horquillas, repartidas por todo el muro, no lo llevan. `alzadoDespiece.ts` reparte las barras por tramos y coloca los números (`posicionesTramo`, `colocarMarcas`).
+
+**Desde el 2026-12-25** (`planos.md` §16), esto es opcional: en la app va plegado y en los planos, en láminas aparte si se pide. Lo que se ve primero es el armado, con sus flechas de reparto.
+
 - **La app** (`app/src/editor/DespieceMuro.tsx`): se elige el tramo y la cara; el alzado dibuja sus barras con su número, y la tabla de debajo da las de ese tramo, con dónde van. Elegir una fila la resalta en el dibujo, y al revés. La lista de todo el muro queda plegada.
 - **Las láminas** (`src/planos/muros.ts`): cada alzado lleva una barra de cada posición con su número, y debajo el despiece de ese tramo. Con más de 22 posiciones, un alzado por cara. Un muro que no cabe a 1:50 va a 1:75 o a 1:100.
 - **Los nombres de las caras** (`carasMuro.ts`): «de tierras» si recibe un empuje; «interior» y «exterior» en un muro cerrado, en un núcleo en U o si sólo hay forjado a un lado; si no, izquierda y derecha. Sólo son nombres: `armado.muros` sigue con izquierda y derecha.

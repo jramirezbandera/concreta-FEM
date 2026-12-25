@@ -35,7 +35,7 @@ export interface LaminaForjado {
   piezas: string[];
 }
 
-type Contexto = { f: ModeloFisico; armado?: ArmadoProyecto | undefined; obra?: ObraProyecto | undefined; planta: string; nombre: string; escala: number; material: (id: string) => string };
+type Contexto = { f: ModeloFisico; armado?: ArmadoProyecto | undefined; obra?: ObraProyecto | undefined; planta: string; nombre: string; escala: number; /** Con el acero de sus refuerzos (`planos.despiece`). */ despiece?: boolean; material: (id: string) => string };
 
 const cm = (x: number) => String(Math.round(x * 100 + 1e-6));
 const dato = (nombre: string, valor: string): FilaCuadro => ({ tipo: "dato", nombre, valor });
@@ -158,7 +158,7 @@ function cuadrosRefuerzos(c: Contexto, losas: readonly LosaDespiezada[], rs: rea
     ...(base.length ? [{ titulo: "Armadura base, no dibujada", filas: base }] : []),
     { titulo: "Símbolos", filas: simbolos.length ? [...simbolos, ...simboloPendiente(losas)] : [{ tipo: "simbolo", dibujo: [caja([[0, 2.5], [10, 2.5]], "armadura")], texto: "Barra de refuerzo" }] },
     ...(conPatilla.length ? [{ titulo: "Patillas, salvo otra en su rótulo", filas: conPatilla.map((o) => dato(`Ø${o}`, `${cm(patillaDeObra(o))} cm`)) }] : []),
-    {
+    ...(!c.despiece ? [] : [{
       titulo: "Acero de estos refuerzos",
       filas: [
         { tipo: "tabla", cabecera: true, celdas: ["Ø", "Barras", "Metros", "kg"] },
@@ -168,8 +168,8 @@ function cuadrosRefuerzos(c: Contexto, losas: readonly LosaDespiezada[], rs: rea
           return { tipo: "tabla", celdas: [`Ø${o}`, String(suyos.reduce((q, r) => q + r.n, 0)), n(kg / pesoBarra(o)), n(kg)] };
         }),
         { tipo: "tabla", celdas: ["Total", "", "", n(total)] },
-      ],
-    },
+      ] as FilaCuadro[],
+    }]),
     { titulo: "Notas", filas: notas.map((texto) => ({ tipo: "nota", texto })) },
   ];
 }

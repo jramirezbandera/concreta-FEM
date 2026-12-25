@@ -5,6 +5,7 @@
  * posición del campo con el foco se resalta.
  */
 import type { Despiece, FormaBarra, PosicionDespiece } from "../../../src/comprobaciones/despieceMuros.ts";
+import type { ReactNode } from "react";
 import { fmt } from "../fmt.ts";
 
 /** La forma de una barra, en un recuadro de w × h px: sus tramos con su largo en cm. */
@@ -86,6 +87,16 @@ export function Forma({ f, papel }: { f: FormaBarra; papel: PosicionDespiece["pa
 }
 
 const resaltada = (origen: string, activo: string | null) => !!activo && (origen === activo || activo.startsWith(`${origen}.`) || origen.startsWith(`${activo}.`));
+
+/** El despiece barra a barra, plegado bajo el croquis: lo que manda es el dibujo del armado. */
+export function DespiecePlegado({ children }: { children: ReactNode }) {
+  return (
+    <details className="dm-todo" data-despiece-plegado>
+      <summary>Despiece barra a barra</summary>
+      {children}
+    </details>
+  );
+}
 
 export function CuadroDespiece({ d, activo, vacio }: { d: Despiece; activo: string | null; vacio: string }) {
   return (

@@ -15,7 +15,7 @@ export function laminasEscaleras(p: ProyectoPlanos, formato: Papel, material: (i
   const { escaleras, sin } = escalerasPlano(p.modelo, p.armado, p.obra);
   const avisos = sin.length ? [`Escaleras sin armado, sin dibujar: ${sin.join(", ")}.`] : [];
   if (!escaleras.length) return { laminas: [], avisos };
-  const { escala, detalles, reparto } = colocarDetalles(escaleras, ESCALAS_ESCALERA, (x, k) => detalleEscalera(x, k, nombre), formato, Math.max(1, escaleras.length));
+  const { escala, detalles, reparto } = colocarDetalles(escaleras, ESCALAS_ESCALERA, (x, k) => detalleEscalera(x, k, nombre, !!p.planos?.despiece), formato, Math.max(1, escaleras.length));
   for (const i of reparto.fuera) avisos.push(`La escalera ${escaleras[i]!.nombre} no cabe en la hoja: usa un formato mayor.`);
   const laminas = reparto.hojas.map((h, i): LaminaSuelta => {
     const suyas = [...new Set(h.map((x) => escaleras[x.i]!))];
@@ -44,7 +44,7 @@ function cuadros(p: ProyectoPlanos, suyas: readonly EscaleraPlano[], kg: Readonl
     "La barra que tira en un rincón no lo sigue: cruza recta y se ancla en la cara de enfrente. Por fuera de un quiebro sí se dobla.",
     "Los peldaños se hormigonan a la vez que la losa. El reparto dobla en los cantos de la losa.",
     "Las esperas entran en el forjado o en el cimiento del arranque; en un forjado, hasta su cara de abajo. El cimiento del arranque y del murete no está en este plano.",
-    ...(suyas.some((x) => x.e.rellano?.apoyo === "muro") ? ["El rellano se une al muro con esperas que hay que dejar en él: no están en este despiece."] : []),
+    ...(suyas.some((x) => x.e.rellano?.apoyo === "muro") ? ["El rellano se une al muro con esperas que hay que dejar en él: no están en este plano."] : []),
     ...(desliza.length ? [`${desliza.join(", ")}: desliza en su llegada. Ninguna barra cruza esa junta, que tiene que abrir lo que se muevan entre sí los dos forjados con el sismo.`] : []),
   ];
   return [
@@ -59,6 +59,6 @@ function cuadros(p: ProyectoPlanos, suyas: readonly EscaleraPlano[], kg: Readonl
     },
     ...suyas.flatMap((x, i): Cuadro[] => (suyas.findIndex((y) => y.e === x.e) === i && x.e.rellano?.apoyo === "viga" && x.armado.viga ? [{ titulo: `Viga del rellano de ${x.e.id}`, filas: [dato("Sección", `${100 * x.e.rellano.b} × ${100 * x.e.rellano.h} cm`), dato("Entre", x.e.rellano.pilares.join(" y ")), { tipo: "nota", texto: textoArmadoViga(x.armado.viga) }] }] : [])),
     { titulo: "Notas", filas: notas.map((texto) => ({ tipo: "nota", texto })) },
-    cuadroAcero(`Acero de ${suyas.map((x) => x.nombre).join(", ")}`, kg),
+    ...(p.planos?.despiece ? [cuadroAcero(`Acero de ${suyas.map((x) => x.nombre).join(", ")}`, kg)] : []),
   ];
 }

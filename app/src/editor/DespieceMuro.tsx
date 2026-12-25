@@ -187,7 +187,33 @@ function Alzado({ g, armado, tramo, ps, marca, onMarca }: { g: GeometriaMuro; ar
   );
 }
 
-export function DespieceMuro({ g, d, armado, activo, children }: { g: GeometriaMuro; d: Despiece; armado: Partial<ArmadoMuro> | undefined; activo: string | null; /** Lo que va debajo de la tabla: la sección. */ children?: ReactNode }) {
+/** Qué tramo se mira, con el muro en planta para elegirlo. */
+export function MandosTramo({ g, tramo: i, onTramo, children }: { g: GeometriaMuro; tramo: number; onTramo: (i: number) => void; children?: ReactNode }) {
+  const eje = g.despiece?.ejes?.[i];
+  return (
+    <div className="dm-cabecera">
+      <div className="dm-mandos">
+        <h4>
+          {g.tramos.length > 1 ? `Tramo ${i + 1}` : "Alzado"}
+          {eje ? ` · eje ${eje}` : ""}
+        </h4>
+        {g.tramos.length > 1 && (
+          <Grupo rol="radiogroup" etiqueta="Tramo del muro" className="seg dm-tramos">
+            {g.tramos.map((_, k) => (
+              <button key={k} type="button" role="radio" aria-checked={k === i} data-on={k === i} onClick={() => onTramo(k)} title={`Tramo ${k + 1}${g.despiece?.ejes?.[k] ? `: eje ${g.despiece.ejes[k]}` : ""}`}>
+                {k + 1}
+              </button>
+            ))}
+          </Grupo>
+        )}
+        {children}
+      </div>
+      {g.tramos.length > 1 && g.despiece?.puntos && <PlantaTramos puntos={g.despiece.puntos} tramo={i} onTramo={onTramo} />}
+    </div>
+  );
+}
+
+export function DespieceMuro({ g, d, armado, activo }: { g: GeometriaMuro; d: Despiece; armado: Partial<ArmadoMuro> | undefined; activo: string | null }) {
   const nombres = g.despiece?.geometria.caras ?? CARAS_POR_DEFECTO;
   const [tramo, setTramo] = useState(0);
   const [cara, setCara] = useState<CaraMuro>("derecha");
@@ -215,7 +241,6 @@ export function DespieceMuro({ g, d, armado, activo, children }: { g: GeometriaM
   }, [activo]);
   const marca = encima ?? (ps.some((x) => x.p.marca === elegida) ? elegida : null);
   const elegir = (k: number | null) => setElegida((y) => (y === k ? null : k));
-  const eje = g.despiece?.ejes?.[i];
   // Sin la cara, que ya está elegida, y con cada cuánto van
   const que = (x: PosicionAlzado) => {
     const t = x.p.que.replace(/, cara [^,]+/, "");
@@ -226,31 +251,15 @@ export function DespieceMuro({ g, d, armado, activo, children }: { g: GeometriaM
   const kg = ps.reduce((t, x) => t + (x.n * d.medicion[x.p.marca - 1]!.kg) / Math.max(1, x.p.n), 0);
   return (
     <div className="despiece-muro" data-despiece-muro>
-      <div className="dm-cabecera">
-        <div className="dm-mandos">
-          <h4>
-            {g.tramos.length > 1 ? `Tramo ${i + 1}` : "Alzado"}
-            {eje ? ` · eje ${eje}` : ""}
-          </h4>
-          {g.tramos.length > 1 && (
-            <Grupo rol="radiogroup" etiqueta="Tramo del muro" className="seg dm-tramos">
-              {g.tramos.map((_, k) => (
-                <button key={k} type="button" role="radio" aria-checked={k === i} data-on={k === i} onClick={() => (setTramo(k), setElegida(null))} title={`Tramo ${k + 1}${g.despiece?.ejes?.[k] ? `: eje ${g.despiece.ejes[k]}` : ""}`}>
-                  {k + 1}
-                </button>
-              ))}
-            </Grupo>
-          )}
-          <Grupo rol="radiogroup" etiqueta="Cara del muro" className="seg">
-            {CARAS.map((c) => (
-              <button key={c} type="button" role="radio" aria-checked={c === cara} data-on={c === cara} onClick={() => (setCara(c), setElegida(null))} title={`Las barras de la cara ${nombres[c]}`}>
-                {mayuscula(nombres[c])}
-              </button>
-            ))}
-          </Grupo>
-        </div>
-        {g.tramos.length > 1 && g.despiece?.puntos && <PlantaTramos puntos={g.despiece.puntos} tramo={i} onTramo={(k) => (setTramo(k), setElegida(null))} />}
-      </div>
+      <MandosTramo g={g} tramo={i} onTramo={(k) => (setTramo(k), setElegida(null))}>
+        <Grupo rol="radiogroup" etiqueta="Cara del muro" className="seg">
+          {CARAS.map((c) => (
+            <button key={c} type="button" role="radio" aria-checked={c === cara} data-on={c === cara} onClick={() => (setCara(c), setElegida(null))} title={`Las barras de la cara ${nombres[c]}`}>
+              {mayuscula(nombres[c])}
+            </button>
+          ))}
+        </Grupo>
+      </MandosTramo>
       <Alzado g={g} armado={armado} tramo={i} ps={ps} marca={marca} onMarca={elegir} />
       <p className="nota">Visto desde la cara {nombres.derecha}. Cada número es una fila de la tabla: pínchela y se ven sus barras.{ps.some((x) => x.p.papel === "refuerzo") ? " El recuadro a trazos es un refuerzo: barras que se añaden sólo en esa zona, donde la parrilla sola no basta." : ""}</p>
       <div className="despiece-cuadro" data-cuadro-despiece>
@@ -313,7 +322,6 @@ export function DespieceMuro({ g, d, armado, activo, children }: { g: GeometriaM
           <CuadroDespiece d={{ ...d, avisos: [] }} activo={null} vacio="" />
         </details>
       </div>
-      {children}
     </div>
   );
 }

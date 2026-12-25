@@ -25,6 +25,8 @@ export interface PlanosProyecto extends DatosCajetin {
   escala?: 50 | 100 | 200;
   /** La tabla de plumas (.ctb) de las presentaciones del DXF, por su nombre; sin ella, la de blanco y negro. */
   plumas?: string;
+  /** Con el despiece barra a barra y los cuadros de acero, para el taller; sin él, los planos sólo llevan el armado. */
+  despiece?: boolean;
   /** Las láminas que no se quieren, por su id. */
   quitadas?: string[];
   /** Los rótulos movidos a mano: cuánto, en mm de papel [derecha, arriba]. */
@@ -44,7 +46,7 @@ export function limpiarPlanos(p: PlanosProyecto | null | undefined): PlanosProye
     let x: unknown = typeof v === "string" ? v.trim() : v;
     if (k === "detalles" && x && typeof x === "object") x = Object.fromEntries(Object.entries(x).filter(([, y]) => Array.isArray(y) && y.length));
     const vacio = Array.isArray(x) ? !x.length : typeof x === "object" && x !== null && !Object.keys(x).length;
-    if (x !== undefined && x !== null && x !== "" && !vacio) r[k] = x;
+    if (x !== undefined && x !== null && x !== "" && x !== false && !vacio) r[k] = x;
   }
   return Object.keys(r).length ? (r as PlanosProyecto) : undefined;
 }

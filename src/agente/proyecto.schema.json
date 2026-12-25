@@ -5576,6 +5576,10 @@
           "type": "string",
           "description": "La tabla de plumas (.ctb) de las presentaciones del DXF, por su nombre; sin ella, la de blanco y negro."
         },
+        "despiece": {
+          "type": "boolean",
+          "description": "Con el despiece barra a barra y los cuadros de acero, para el taller; sin él, los planos sólo llevan el armado."
+        },
         "quitadas": {
           "type": "array",
           "items": {

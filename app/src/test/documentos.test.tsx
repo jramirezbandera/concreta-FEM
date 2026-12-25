@@ -307,10 +307,21 @@ describe("PL · la pestaña Documentos", () => {
     expect(ultimo.planos).toBeUndefined();
   });
 
+  it("el despiece no va si no se pide, y su casilla se guarda", async () => {
+    render(<Pantalla cl={cliente()} />);
+    const casilla = async () => (await screen.findByRole("checkbox", { name: "Con despiece" })) as HTMLInputElement;
+    expect((await casilla()).checked).toBe(false);
+    fireEvent.click(await casilla());
+    await waitFor(() => expect(ultimo.planos).toEqual({ despiece: true }));
+    fireEvent.click(await casilla());
+    await waitFor(() => expect(ultimo.planos).toBeUndefined());
+  });
+
   it("un detalle constructivo se quita y otro se añade con su casilla", async () => {
     render(<Pantalla cl={cliente()} />);
     const casilla = async (n: RegExp) => (await screen.findByRole("checkbox", { name: n, hidden: true })) as HTMLInputElement;
-    const quitar = (await screen.findAllByRole("checkbox", { hidden: true })).find((x) => (x as HTMLInputElement).checked && x.closest(".fila-detalle")) as HTMLInputElement;
+    await waitFor(() => expect(document.querySelector(".fila-detalle")).toBeTruthy());
+    const quitar = screen.getAllByRole("checkbox", { hidden: true }).find((x) => (x as HTMLInputElement).checked && x.closest(".fila-detalle")) as HTMLInputElement;
     const nombre = quitar.closest("label")!.querySelector("span")!.firstChild!.textContent!;
     // Dice por qué toca y en qué lámina está
     expect(quitar.closest("label")!.querySelector("small")!.textContent).not.toBe("");

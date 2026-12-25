@@ -511,7 +511,7 @@ export function detalleCorrida(s: SeccionCorrida, escala: number): Detalle {
     }
   });
   const es = s.esperas.map((e) => `Ø${e.p.diametro}c/${mmACm(e.separacion)} L=${cent(e.p.largo)}${patilla(e.p)}`);
-  for (const t of es.length === 2 && es[0] === es[1] ? [`Esperas ${es[0]} en cada cara`] : s.esperas.map((e, i) => `Esperas, cara ${e.cara}, ${es[i]}`)) {
+  for (const t of es.length === 2 && es[0] === es[1] ? [`Esperas ${es[0]} en cada cara`] : s.esperas.map((e, i) => `Esperas, cara ${s.caras[e.cara]}, ${es[i]}`)) {
     l.texto(t, IZQ, y, H.texto);
     y += 2.9;
   }

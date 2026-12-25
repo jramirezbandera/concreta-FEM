@@ -32,7 +32,8 @@ const proyecto = (es: Escalera[], armados: Record<string, ArmadoEscalera>, h1 = 
   } as unknown as ModeloFisico,
   armado: { escaleras: armados },
 });
-const laminas = (p: ProyectoPlanos): Lamina[] => juegoPlanos(p).laminas.filter((l) => l.tipo === "escaleras");
+/** Con el despiece, que es opcional: aquí se comprueba también que casa con el dibujo. */
+const laminas = (p: ProyectoPlanos, despiece = true): Lamina[] => juegoPlanos({ ...p, planos: { despiece } }).laminas.filter((l) => l.tipo === "escaleras");
 const textos = (l: Lamina) => enPapel(l).flatMap((g) => g.primitivas.flatMap((q) => (q.tipo === "texto" ? [q.texto] : [])));
 
 /** Los números que mide una cota: «8 × 28 = 2,24», «1,00» (m) o «16» (cm). */
@@ -53,6 +54,15 @@ const CASOS: [string, Escalera, ArmadoEscalera][] = [
 describe.each(CASOS)("ES3 · el plano de una escalera %s", (_nombre, e, armado) => {
   const E = JSON.parse(JSON.stringify(e)) as Escalera;
   const [l, ...mas] = laminas(proyecto([E], { ES1: armado }));
+
+  it("sin pedir el despiece, las barras se rotulan sin número", () => {
+    const [x] = laminas(proyecto([E], { ES1: armado }), false);
+    seLee(x!);
+    const ts = textos(x!);
+    expect(ts).not.toContain("Despiece");
+    expect(ts.filter((y) => /^\d+Ø\d+ L=/.test(y))).toEqual([]);
+    expect(ts.some((y) => /^\d+Ø\d+c\//.test(y))).toBe(true);
+  });
 
   it("se lee, a 1:25 y en una lámina, y cada cota dice lo que mide", () => {
     expect(mas).toEqual([]);

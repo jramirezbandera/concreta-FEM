@@ -1,6 +1,6 @@
 /**
  * ES3 (`docs/fem3d/escaleras.md` §12): el plano de una escalera. A la izquierda, su planta con los peldaños; al lado,
- * la sección de cada tramo con su rellano y sus barras, una debajo de otra; al pie, el despiece. Si hay plantas de distinta altura, un
+ * la sección de cada tramo con su rellano y sus barras, una debajo de otra; al pie, si se pide, el despiece. Si hay plantas de distinta altura, un
  * dibujo de cada una.
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
@@ -56,7 +56,7 @@ export function escalerasPlano(f: ModeloFisico, armado: ArmadoProyecto | undefin
   return { escaleras, sin };
 }
 
-export function detalleEscalera(x: EscaleraPlano, escala: number, nombre: (planta: string) => string): Detalle {
+export function detalleEscalera(x: EscaleraPlano, escala: number, nombre: (planta: string) => string, despiece: boolean): Detalle {
   const l = new Lienzo(escala);
   const { e } = x;
   l.texto(`Escalera ${x.nombre}`, 0, 0, H.titulo, { negrita: true });
@@ -68,12 +68,13 @@ export function detalleEscalera(x: EscaleraPlano, escala: number, nombre: (plant
   const U = planta.ancho + 14;
   // Una sección debajo de otra: a lo ancho no cabrían a 1:25 en una hoja corriente
   for (const c of x.piso.cortes) {
-    const r = dibujarCorte(l, x, c, x.piso.tabica, U, v);
+    const r = dibujarCorte(l, x, c, x.piso.tabica, U, v, despiece);
     derecha = Math.max(derecha, U + r.ancho);
     v += r.alto + 7;
   }
   v = Math.max(v, V + planta.alto + 9);
   const columnas = Math.max(1, Math.min(x.piso.posiciones.length, Math.floor((derecha + 6) / COLUMNA)));
+  if (!despiece) return l.dibujo(`escalera-${e.id}-${x.entre[0]![0]}`);
   l.texto("Despiece", 0, v, H.medidas, { negrita: true });
   celdasDespiece(l, x.piso.posiciones, 0, v + H.medidas + 3, columnas, (p) => ({ ...x.de, ruta: p.origen }) as OrigenPlano);
   return l.dibujo(`escalera-${e.id}-${x.entre[0]![0]}`);
@@ -140,7 +141,7 @@ function dibujarPlanta(l: Lienzo, e: Escalera, v0: number): { ancho: number; alt
 }
 
 /** Una sección con sus barras: las de abajo se rotulan por debajo y las de arriba, por encima de los peldaños. */
-function dibujarCorte(l: Lienzo, x: EscaleraPlano, c: CorteEscalera, tabica: number, u0: number, v0: number): { ancho: number; alto: number } {
+function dibujarCorte(l: Lienzo, x: EscaleraPlano, c: CorteEscalera, tabica: number, u0: number, v0: number, numeros: boolean): { ancho: number; alto: number } {
   const { e } = x;
   const todos = [...c.hormigon, ...c.barras.flatMap((b) => b.puntos)];
   const [x0, x1] = [Math.min(...todos.map((p) => p[0])), Math.max(...todos.map((p) => p[0]))];
@@ -212,10 +213,14 @@ function dibujarCorte(l: Lienzo, x: EscaleraPlano, c: CorteEscalera, tabica: num
     const s = puesto.find((y) => libre(y.caja) && fuera(y.caja)) ?? puesto.find((y) => libre(y.caja)) ?? puesto[0]!;
     cajas.push(s.caja);
     l.marcar(de, () => {
-      l.linea("simbolos", [s.pie, [s.m[0] - R_MARCA * n[0], s.m[1] - R_MARCA * n[1]]]);
-      l.circulo("simbolos", s.m[0], s.m[1], R_MARCA);
-      l.texto(String(b.marca), s.m[0], s.m[1], H.texto, { h: "centro", v: "medio", negrita: true });
-      l.texto(t, abajo ? s.m[0] + R_MARCA + 1.2 : s.m[0] - R_MARCA - 1.2, s.m[1], H.texto, { h: abajo ? "izquierda" : "derecha", v: "medio" });
+      // Con su número sólo si debajo va el despiece
+      const r = numeros ? R_MARCA : 0;
+      l.linea("simbolos", [s.pie, [s.m[0] - r * n[0], s.m[1] - r * n[1]]]);
+      if (numeros) {
+        l.circulo("simbolos", s.m[0], s.m[1], R_MARCA);
+        l.texto(String(b.marca), s.m[0], s.m[1], H.texto, { h: "centro", v: "medio", negrita: true });
+      }
+      l.texto(t, abajo ? s.m[0] + r + 1.2 : s.m[0] - r - 1.2, s.m[1], H.texto, { h: abajo ? "izquierda" : "derecha", v: "medio" });
     });
   }
   // Las medidas, debajo y a la derecha

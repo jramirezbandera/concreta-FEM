@@ -181,7 +181,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   // ─── El armado de los forjados ───
   const conPunzonamiento = new Set(Object.keys(p.armado?.punzonamiento ?? {}));
   const punz = o.consultas && conPunzonamiento.size ? comprobarPunzonamientos(o.consultas, p.armado?.forjados, p.armado?.punzonamiento, p.obra?.armado, { ids: [...conPunzonamiento], ...(p.armado?.placas ? { placas: p.armado.placas } : {}) }) : null;
-  const forjados = new Map(plantas.map((q) => [q.id, laminasForjados({ f, armado: p.armado, obra: p.obra, planta: q.id, nombre: nombrePlanta(f, q.id), escala, material: (id) => textoMaterial(f.materiales.find((m) => m.id === id)) }, punz?.valido ? punz.valor.pilares : [])]));
+  const forjados = new Map(plantas.map((q) => [q.id, laminasForjados({ f, armado: p.armado, obra: p.obra, planta: q.id, nombre: nombrePlanta(f, q.id), escala, despiece: !!p.planos?.despiece, material: (id) => textoMaterial(f.materiales.find((m) => m.id === id)) }, punz?.valido ? punz.valor.pilares : [])]));
   /** Los números de las láminas de cada una (de la vuelta anterior: las del principio aún no se saben). */
   let suNumero = new Map<string, string>();
   const cuadroForjados = (planta: string): Cuadro[] => {
