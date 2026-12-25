@@ -426,6 +426,7 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
 
   // ─── 2. Los cercos de los nervios, zona a zona ────────────────────────────────────────────────
   const tabla = tablaCercosNervio();
+  const clave = (f: { id: string; franja?: string; s?: number }) => `${f.id}|${f.franja ?? ""}|${f.s ?? ""}`;
   // Los del usuario, primero: lo que cubren no pide otros
   const cercos: CercosForjado[] = (u?.cercos ?? []).filter((c) => c.fijo);
   a.cercos = cercos;
@@ -435,13 +436,44 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
    */
   /** Las estaciones que han pedido cercos en cada dirección, en todas las pasadas. */
   const pidenCercos: [Set<EstacionLosa>, Set<EstacionLosa>] = [new Set(), new Set()];
+  /**
+   * §8.67: un refuerzo en segunda capa baja también la separación máxima de los cercos (0,75·d), que
+   * `estacionesSinCortante` no mira. Las zonas que ya no cumplen alguna regla de sus cercos buscan otros.
+   */
+  const deCercos = (f: FilaLosa) => f.grupo.startsWith("cercos:");
+  const repasarCercos = (k: 1 | 2) => {
+    const eje = k === 1 ? ("x" as const) : ("y" as const);
+    for (const c of cercos.filter((y) => y.direccion === eje && y.en === undefined && !y.fijo)) {
+      const cubiertas = d.direcciones[k - 1]!.estaciones.filter((e) => cubreCercos(c, e));
+      const ahora = probar({ direccion: k, estaciones: cubiertas }).filas.filter((f) => f.estado === "fail");
+      if (!ahora.some(deCercos)) continue;
+      // Lo que ya fallaba y no es de los cercos no lo tienen que arreglar ellos
+      const antes = new Set(ahora.filter((f) => !deCercos(f)).map(clave));
+      const impide = new Impedimento();
+      const vale = tabla.some((x) => {
+        c.cercos = x;
+        const r = probar({ direccion: k, estaciones: cubiertas });
+        const fs = r.filas.filter((y) => y.estado === "fail" && !antes.has(clave(y)));
+        const pe = r.pendientes[0];
+        if (!fs.length && !pe) return true;
+        impide.anotar(fs, pe?.motivo);
+        return false;
+      });
+      if (vale) continue;
+      cercos.splice(cercos.indexOf(c), 1);
+      sinRefuerzo.push({ zona: `${d.losa}:${eje}:Cb@${c.s[0].toFixed(2)},${c.t[0].toFixed(2)}`, motivo: impide.texto("ningunos cercos de la tabla", "hay que macizar la zona con un ábaco o subir el canto") });
+    }
+  };
   const pasoCercos = (conFlexion: boolean) => {
     for (const k of [1, 2] as const) {
       const eje = k === 1 ? ("x" as const) : ("y" as const);
       // Lo que quedó sin cercos en la pasada anterior se vuelve a mirar ahora: si sigue, se dice una vez
       if (conFlexion) for (let i = sinRefuerzo.length - 1; i >= 0; i--) if (sinRefuerzo[i]!.zona.startsWith(`${d.losa}:${eje}:C@`)) sinRefuerzo.splice(i, 1);
       const fallan = estacionesSinCortante(d, armadoLosa(a, datos), k);
-      if (!fallan.length) continue;
+      if (!fallan.length) {
+        if (conFlexion) repasarCercos(k);
+        continue;
+      }
       // Las zonas de la dirección se rehacen con todo lo que ha pedido cercos, para unirlas con las de antes
       for (const e of fallan) pidenCercos[k - 1].add(e);
       for (let i = cercos.length - 1; i >= 0; i--) if (cercos[i]!.direccion === eje && cercos[i]!.en === undefined && !cercos[i]!.fijo) cercos.splice(i, 1);
@@ -587,12 +619,11 @@ export function proponerLosa(d: DemandasLosa, datos?: DatosArmado, op: OpcionesP
       if (!crece) break;
     }
   }
-  // Un refuerzo en segunda capa baja el canto útil del nervio, y con él su cortante sin cercos: otra pasada
+  // Un refuerzo en segunda capa baja el canto útil del nervio, y con él su cortante sin cercos y la separación máxima de los que ya hay: otra pasada
   if (reticular && refuerzos.length) pasoCercos(true);
 
   // ─── 4. Los cercos de los ábacos y de una maciza (CO3-l): el cortante que el longitudinal no arregla ──
   const tablaLosa = tablaCercosLosa();
-  const clave = (f: { id: string; franja?: string; s?: number }) => `${f.id}|${f.franja ?? ""}|${f.s ?? ""}`;
   for (const k of [1, 2] as const) {
     const eje = k === 1 ? ("x" as const) : ("y" as const);
     const fallan = estacionesSinCortante(d, armadoLosa(a, datos), k, reticular ? ["abaco"] : ["maciza"]);

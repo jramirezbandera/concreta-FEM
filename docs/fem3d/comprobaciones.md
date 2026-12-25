@@ -2190,3 +2190,17 @@ De la prueba de uso «casa 1»: un porche con un faldón al 30 % cuyo empuje rec
 De la prueba de uso: con la tensión admisible cambiada, parecía que había que volver a proponer las zapatas de una en una. «Todo» ya estaba, pero sólo encima de la tabla de «Comprobaciones», y desde «Armado» no se veía.
 
 **«Proponer ▾» en la barra de Comprobación,** desde cualquier pestaña: todo el tipo que se mira (pregunta antes de sustituir y respeta lo fijado), lo que falta en él o lo que falta en toda la obra. Pasa a la tabla, donde se dice lo propuesto. El botón no cambia de ancho mientras se propone: con el «Proponiendo…» de antes la vista parpadeaba (§8.16). El cálculo y lo propuesto no cambian.
+
+### 8.66 «Volver a armar toda la obra…», en el menú del cálculo (2026-12-25)
+
+De la prueba de uso: tras cambiar el modelo y recalcular, el armado sigue siendo el de antes (se comprueba con los esfuerzos nuevos, pero no se propone otro), y no había forma de rehacerlo entero.
+
+**En «Calculado ▾»** (también en la paleta y en «Proponer ▾» de Comprobación): pregunta, lleva a Comprobación y propone de nuevo todos los tipos. Respeta lo fijado con el candado y es un paso de deshacer. Sin la tensión admisible, las zapatas se quedan como están. Recalcular no rehace el armado por su cuenta: es una decisión del usuario.
+
+### 8.67 La separación de los cercos de los nervios, tras los refuerzos (2026-12-25)
+
+Visto al probar §8.66 con la cubierta de la vivienda a 35 cm: lo propuesto para L-CUB no cumplía «Separación máxima entre cercos» (200 mm frente a 199), y la propuesta no lo decía.
+
+**La causa:** los cercos se eligen antes que los refuerzos. Un refuerzo grueso en segunda capa baja el canto útil y, con él, el límite 0,75·d; la pasada de después sólo miraba la resistencia a cortante.
+
+**Ahora** (`repasarCercos`, `armar/losas.ts`), las zonas que dejan de cumplir alguna regla de sus cercos buscan otros en la tabla; si ninguno vale, se dice. Las demás no cambian. En ese caso, las cuatro zonas que pisa el Ø20 pasan de cØ6/200 a cØ6/150. Las referencias de CO3, CO4 y LI5, idénticas. Prueba: `armar/huecos.test.ts`.

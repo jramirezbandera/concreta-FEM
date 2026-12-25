@@ -1240,7 +1240,13 @@ export function cuentaCimentacion(partes: readonly { clave: string; origen: stri
 export function ModoComprobacion({
   automatico = true,
   espera = null,
+  rearmar = false,
+  onRearmar,
 }: {
+  /** §8.66: se ha pedido volver a armar toda la obra (menú «Calculado»): se pregunta aquí. */
+  rearmar?: boolean;
+  /** La petición ya se ha recogido. */
+  onRearmar?: () => void;
   /** §8.14: proponer solo lo que no tiene armado (por defecto, sí). */
   automatico?: boolean;
   /** Sin el cálculo de esta versión del modelo, lo que se ve en su lugar. El cuadro de pilares (§8.60) sigue: sólo le faltan los aprovechamientos. */
@@ -1314,6 +1320,14 @@ export function ModoComprobacion({
   const tareas = useTareas(proyecto.cliente);
   /** CO6-b: «Todo» con partes que ya tienen armado espera a que se confirme. */
   const [sustituir, setSustituir] = useState<number | null>(null);
+  /** §8.66: la pregunta de volver a armar toda la obra, abierta. */
+  const [sustituirObra, setSustituirObra] = useState(rearmar);
+  useEffect(() => {
+    if (!rearmar) return;
+    setSustituirObra(true);
+    onRearmar?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- una vez por petición
+  }, [rearmar]);
   /** Lo que ha hecho «Proponer» en la pieza del banco (§8.16): también si no cambia nada, y por qué. */
   const [avisoPieza, setAvisoPieza] = useState<{ clave: string; texto: string } | null>(null);
   const ed = proyecto.edicion;
@@ -1711,12 +1725,13 @@ export function ModoComprobacion({
   const faltan = d?.resumen.sinArmado ?? 0;
   // (el micropilote de la obra no es un encepado más)
   const cuentas = cuentasEstado((d?.partes ?? []).filter((p) => p.clave !== PIEZA_MICROPILOTE));
+  // EP3: los encepados y su terreno no entran en la huella: los puestos después (o el terreno, al llegar) también se proponen
+  const marca = (t: TipoComprobacion) => `${huella}/${t}${t === "encepados" ? `/${sinTerreno ? "sin" : "con"}/${idsEnEncepado(entero).sort().join(",")}` : ""}`;
   const propon = useRef(proponer);
   propon.current = proponer;
   useEffect(() => {
-    if (!automatico || !activo || !ed || !proyecto.cliente || !d || ocupado) return;
-    // EP3: los encepados y su terreno no entran en la huella: los puestos después (o el terreno, al llegar) también se proponen
-    const marca = (t: TipoComprobacion) => `${huella}/${t}${t === "encepados" ? `/${sinTerreno ? "sin" : "con"}/${idsEnEncepado(entero).sort().join(",")}` : ""}`;
+    // (con la pregunta de volver a armarlo todo abierta, se espera a lo que se conteste)
+    if (!automatico || !activo || !ed || !proyecto.cliente || !d || ocupado || sustituirObra) return;
     if (yaPropuesto(proyecto.fuente, marca(tipo))) return;
     marcarPropuesto(proyecto.fuente, marca(tipo));
     if (!faltan) return;
@@ -1726,7 +1741,7 @@ export function ModoComprobacion({
     if (!nuevos.length) return;
     void propon.current(nuevos, { soloSinArmado: true }, PROPUESTA_SOLA, true);
     // eslint-disable-next-line react-hooks/exhaustive-deps -- al llegar la tabla de un tipo
-  }, [automatico, activo, d, tipo, huella, faltan, ocupado]);
+  }, [automatico, activo, d, tipo, huella, faltan, ocupado, sustituirObra]);
 
   /** Los tipos de «toda la obra»: sin la tensión admisible del terreno, sin las zapatas (no se pueden proponer). */
   const tiposObra = TODOS_LOS_TIPOS.filter((t) => (t !== "zapatas" || !sinTension) && (t !== "encepados" || (conEncepados && !sinTerreno)));
@@ -1747,6 +1762,11 @@ export function ModoComprobacion({
   const tareaTabla = [...tareas].reverse().find((t) => t.pedido.tipo !== "armar");
   const proponerFalta = () => void proponer([tipo], { soloSinArmado: true }, tipo === "punzonamiento" ? "Armado propuesto: punzonamiento sin armadura escrita" : `Armado propuesto: ${varios} sin armado`);
   const proponerObra = () => void proponer(tiposObra, { soloSinArmado: true }, "Armado propuesto: lo que falta en la obra");
+  const rearmarObra = () => {
+    // Es la propuesta de este cálculo: al acabar, el programa no propone otra vez por su cuenta lo que falte
+    marcarPropuesto(proyecto.fuente, ...TODOS_LOS_TIPOS.map(marca));
+    void proponer(tiposObra, {}, "Armado propuesto: toda la obra");
+  };
   const proponerTodo = () => void proponer([tipo], {}, `Armado propuesto: ${nombreTipo}`);
   /** CO6-b: «Todo» pregunta antes de sustituir el armado que ya tengan (escrito a mano o propuesto antes). */
   const pedirTodo = () => {
@@ -1796,6 +1816,9 @@ export function ModoComprobacion({
         )}
         <button type="button" title="Lo ya armado se queda" onClick={desdeBarra(proponerObra)}>
           Lo que falta en toda la obra
+        </button>
+        <button type="button" title="De nuevo desde cero, en todas las piezas (lo pregunta antes); respeta lo que ha fijado usted" onClick={() => setSustituirObra(true)}>
+          Volver a armar toda la obra…
         </button>
       </MenuFlotante>
     </>
@@ -2360,10 +2383,43 @@ export function ModoComprobacion({
     </Dialogo>
   );
 
+  const dialogoObra = sustituirObra && !espera && (
+    <Dialogo
+      titulo="Volver a armar toda la obra"
+      onCerrar={() => setSustituirObra(false)}
+      pie={
+        <>
+          <button type="button" className="btn" onClick={() => setSustituirObra(false)}>
+            Cancelar
+          </button>
+          <button
+            type="button"
+            className="btn btn-peligro"
+            autoFocus
+            disabled={!ed || ocupado || !activo}
+            title={ocupado ? "Ya se está proponiendo un armado: espere a que acabe o cancélelo" : undefined}
+            onClick={() => {
+              setSustituirObra(false);
+              desdeBarra(rearmarObra)();
+            }}
+          >
+            Volver a armar
+          </button>
+        </>
+      }
+    >
+      <p data-sustituir-obra>
+        El armado de toda la obra se propone de nuevo con los esfuerzos del último cálculo, y sustituye al que hay ahora ({TIPOS.filter((t) => tiposObra.includes(t.id)).map((t) => t.nombre.toLowerCase()).join(", ")}). Lo que ha fijado usted (el candado) se respeta. Se deshace con Ctrl+Z.
+      </p>
+      {sinTension && !conEncepados && <p className="msj warn">Las zapatas se quedan como están: falta la tensión admisible del terreno, en Datos de la obra.</p>}
+    </Dialogo>
+  );
+
   if (espera && !cuadro) return espera;
   return (
     <>
       {dialogoSustituir}
+      {dialogoObra}
       <Disposicion
         paneles={pan}
         etiquetaHerramientas="Herramientas de Comprobación"

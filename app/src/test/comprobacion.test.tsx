@@ -84,6 +84,8 @@ const abierto = { fuente: { tipo: "texto", nombre: "obra.json" } };
 interface Registro {
   /** §8.14: que el programa proponga solo lo que falta (en las pruebas de lo demás, no). */
   automatico: boolean;
+  /** §8.66: se entra desde «Volver a armar toda la obra…» del menú «Calculado». */
+  rearmar?: boolean;
   pedidos: Pedido[];
   ediciones: { op: Operacion; etiqueta: string }[];
   elegidos: string[][];
@@ -98,6 +100,7 @@ interface Registro {
 function Montada({ reg }: { reg: Registro }) {
   const [p, setP] = useState(reg.proyecto);
   const [elegidos, setEl] = useState<string[]>(reg.entrada ?? []);
+  const [rearmar, setRearmar] = useState(!!reg.rearmar);
   reg.elegir = (ids) => act(() => setEl(ids));
   const [cliente] = useState(
     () =>
@@ -146,15 +149,15 @@ function Montada({ reg }: { reg: Registro }) {
     >
       <div style={{ display: "flex" }}>
         {/* Como la app: con otro modelo que el calculado, lo que se ve en su lugar */}
-        <ModoComprobacion automatico={reg.automatico} espera={JSON.stringify(p.modelo.pilares) !== JSON.stringify(inicial.modelo.pilares) ? <p data-espera>Los resultados eran de otra versión</p> : null} />
+        <ModoComprobacion automatico={reg.automatico} rearmar={rearmar} onRearmar={() => setRearmar(false)} espera={JSON.stringify(p.modelo.pilares) !== JSON.stringify(inicial.modelo.pilares) ? <p data-espera>Los resultados eran de otra versión</p> : null} />
       </div>
     </ContextoVisor.Provider>
   );
 }
 
 /** `pestana`: la que se pulsa al entrar (por defecto, Pilares; null, ninguna: se elige cualquier pieza). */
-function montar(automatico = false, pestana: string | null = "Pilares", entrada?: string[], proyecto: Proyecto = inicial): Registro & { desmontar: () => void } {
-  const reg: Registro & { desmontar: () => void } = { automatico, pedidos: [], ediciones: [], elegidos: [], proyecto, desmontar() {}, ...(entrada ? { entrada } : {}) };
+function montar(automatico = false, pestana: string | null = "Pilares", entrada?: string[], proyecto: Proyecto = inicial, rearmar = false): Registro & { desmontar: () => void } {
+  const reg: Registro & { desmontar: () => void } = { automatico, pedidos: [], ediciones: [], elegidos: [], proyecto, rearmar, desmontar() {}, ...(entrada ? { entrada } : {}) };
   // El panel de abajo recuerda su pestaña: cada prueba empieza en la tabla
   localStorage.clear();
   const { unmount } = render(
@@ -258,6 +261,23 @@ describe("CO6 · DOM: Comprobación", () => {
     fireEvent.click(screen.getByRole("menuitem", { name: "Todos los pilares…" }));
     await waitFor(() => expect(document.querySelector("[data-sustituir]")).not.toBeNull());
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(reg.ediciones.length).toBe(1);
+  }, 240_000);
+
+  it("§8.66: «Volver a armar toda la obra», desde el menú del cálculo: pregunta, no compite con la propuesta sola y rehace todos los tipos", async () => {
+    abierto.fuente = { ...abierto.fuente };
+    const reg = montar(true, null, undefined, inicial, true);
+    await waitFor(() => expect(document.querySelector("[data-sustituir-obra]")).not.toBeNull());
+    // Con la pregunta abierta, el programa no propone lo que falta por su cuenta
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(reg.pedidos.some((p) => p.tipo === "armar")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Volver a armar" }));
+    await waitFor(() => expect(reg.ediciones.length).toBe(1), { timeout: 180_000 });
+    expect(document.querySelector("[data-sustituir-obra]")).toBeNull();
+    expect(reg.ediciones[0]!.etiqueta).toBe("Armado propuesto: toda la obra");
+    const armar = reg.pedidos.filter((p) => p.tipo === "armar");
+    expect(armar.map((p) => p.tipo === "armar" && [p.tipos.join(), !!p.soloSinArmado, p.ids])).toEqual([["pilares,vigas,losas,punzonamiento,muros", false, undefined]]);
+    await new Promise((r) => setTimeout(r, 500));
     expect(reg.ediciones.length).toBe(1);
   }, 240_000);
 

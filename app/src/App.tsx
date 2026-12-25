@@ -13,7 +13,7 @@
  * - desde I2: F encuadra la vista activa y Ctrl+1…4 cambian la disposición de las vistas.
  */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Download, FolderInput, FolderOpen, History, Moon, MoreHorizontal, Play, Redo2, RefreshCw, Save, Search, Settings, Sun, Undo2, X } from "lucide-react";
+import { Check, ChevronDown, Download, FolderInput, FolderOpen, History, Moon, MoreHorizontal, Play, Redo2, RefreshCw, Save, Search, Settings, Sun, Undo2, Wand2, X } from "lucide-react";
 import { lista, indiceIds } from "../../src/editor/referencias.ts";
 import { DEF_TABLAS, TABLAS, type NombreTabla } from "../../src/editor/tablas.ts";
 import { MenuFlotante, ejeVecino } from "./armazon/Disposicion.tsx";
@@ -88,11 +88,11 @@ function inicial(): { espacio: Espacio; modo: ModoResultados | null } {
 /** Un modelo sin ninguna pieza (recién empezado): se compila y se «calcula», pero no hay nada calculado. */
 const sinPiezas = (e: EstadoSesion): boolean => !!e.estadisticas && !e.estadisticas.barras && !e.estadisticas.laminas;
 
-function Estado({ p, onRevision, onDiagnosticos }: { p: ProyectoAbierto; onRevision: () => void; onDiagnosticos: () => void }) {
+function Estado({ p, onRevision, onRearmar, onDiagnosticos }: { p: ProyectoAbierto; onRevision: () => void; onRearmar: () => void; onDiagnosticos: () => void }) {
   const e = p.estado;
   const cuantos = (s: string) => e?.diagnosticos.filter((d) => d.severidad === s).length ?? 0;
   const [errores, avisos] = [cuantos("error"), cuantos("aviso")];
-  // Calculado y en reposo: la píldora es un menú con lo que se hace con un cálculo (el informe y recalcular)
+  // Calculado y en reposo: la píldora es un menú con lo que se hace con un cálculo (el informe, recalcular y volver a armar)
   const conMenu = !!e?.calculado && !p.desactualizado && p.fase !== "calculando" && p.fase !== "error" && !e.compilando && e.compila && !sinPiezas(e);
   return (
     <span className="flex shrink-0 items-center" data-estado={p.desactualizado ? "desactualizado" : p.fase === "error" ? "error" : !p.estado ? "vacio" : p.estado.compilando ? "compilando" : !p.estado.compila ? "no-compila" : p.estado.calculado ? "calculado" : "sin-calcular"} data-huella={p.estado?.huella ?? ""}>
@@ -100,7 +100,7 @@ function Estado({ p, onRevision, onDiagnosticos }: { p: ProyectoAbierto; onRevis
         <MenuFlotante
           etiqueta="Cálculo"
           boton={({ abierto, alternar, ref }) => (
-            <button ref={ref} type="button" className="pill ok pill-menu" aria-haspopup="menu" aria-expanded={abierto} title={`Calculado: el informe de revisión y recalcular. Versión del modelo ${e!.huella.slice(0, 8)}`} onClick={alternar}>
+            <button ref={ref} type="button" className="pill ok pill-menu" aria-haspopup="menu" aria-expanded={abierto} title={`Calculado: el informe de revisión, recalcular y volver a armar. Versión del modelo ${e!.huella.slice(0, 8)}`} onClick={alternar}>
               Calculado <ChevronDown size={12} aria-hidden="true" />
             </button>
           )}
@@ -111,6 +111,11 @@ function Estado({ p, onRevision, onDiagnosticos }: { p: ProyectoAbierto; onRevis
           <button type="button" role="menuitem" onClick={p.recalcular} title="De nuevo, sin usar los resultados guardados">
             <RefreshCw size={15} /> Recalcular
           </button>
+          {p.edicion && (
+            <button type="button" role="menuitem" data-rearmar onClick={onRearmar} title="El armado de las tablas con los esfuerzos de este cálculo, en toda la obra: lo pregunta antes y respeta lo que ha fijado usted">
+              <Wand2 size={15} /> Volver a armar toda la obra…
+            </button>
+          )}
         </MenuFlotante>
       ) : (
         <TextoEstado p={p} />
@@ -323,6 +328,12 @@ export function App() {
     cambiar(x, { dock: true, pestana: "diagnosticos" });
     irA(x);
   };
+  // §8.66: volver a armar toda la obra: lo pregunta y lo hace Comprobación, que es donde se ve
+  const [rearmar, setRearmar] = useState(false);
+  const volverAArmar = () => {
+    setRearmar(true);
+    irA("comprobacion");
+  };
   const setSeleccion = useCallback((id: string | null) => setElegidos(id ? [id] : []), [setElegidos]);
   const [casoPedido, setCasoPedido] = useState<string | null>(null);
   const verCaso = useCallback((id: string) => {
@@ -460,6 +471,7 @@ export function App() {
     const vivo: Partial<EstadoPaneles> = paneles.vivos.get(clave) ?? {};
     r.push(
       { id: "calcular", grupo: "Proyecto", nombre: e?.calculado ? "Recalcular" : "Calcular", hacer: () => (e?.calculado || !proyecto.calcular ? proyecto.recalcular() : proyecto.calcular()), deshabilitada: !e?.compila || proyecto.fase === "calculando" || (!!ed && proyecto.desactualizado) },
+      ...(ed ? [{ id: "rearmar", grupo: "Proyecto", nombre: "Volver a armar toda la obra…", claves: "proponer armado rearmar", hacer: volverAArmar, deshabilitada: !e?.calculado || proyecto.desactualizado || proyecto.fase === "calculando" || sinPiezas(e) }] : []),
       ...(ed?.modo === "escribir" ? [{ id: "guardar", grupo: "Proyecto", nombre: "Guardar", atajo: "Ctrl+S", hacer: () => void ed.guardar(), deshabilitada: !ed.sinGuardar }] : []),
       ...(ed?.modo === "descargar" && hayAlmacen() ? [{ id: "al-navegador", grupo: "Proyecto", nombre: "Guardar en mis proyectos (en este navegador)", atajo: "Ctrl+S", hacer: () => void ed.alNavegador() }] : []),
       { id: "exportar", grupo: "Proyecto", nombre: "Exportar el proyecto (.json)", hacer: () => ed?.exportar(), deshabilitada: !ed },
@@ -639,7 +651,7 @@ export function App() {
                 SÓLO LECTURA
               </span>
             )}
-            <Estado p={proyecto} onRevision={() => irA("revision")} onDiagnosticos={verDiagnosticos} />
+            <Estado p={proyecto} onRevision={() => irA("revision")} onRearmar={volverAArmar} onDiagnosticos={verDiagnosticos} />
             <BotonCancelar p={proyecto} />
             {/* Calculando, la píldora dice por dónde va y al lado está «Cancelar»: un «Calculando…» más no cabía a 1366 px */}
             {ed && e?.compila && !e.calculado && !proyecto.desactualizado && proyecto.fase !== "calculando" ? (
@@ -818,7 +830,7 @@ export function App() {
               <PantallaError p={proyecto} />
             ) : espacioValido === "comprobacion" ? (
               // §8.60: sin el cálculo de esta versión no se desmonta, porque el cuadro de pilares sigue a la vista y editable
-              <ModoComprobacion espera={sinCalculo ? <EsperaCalculo p={proyecto} donde="Comprobación" onModelo={() => irA("modelo")} /> : null} />
+              <ModoComprobacion rearmar={rearmar} onRearmar={() => setRearmar(false)} espera={sinCalculo ? <EsperaCalculo p={proyecto} donde="Comprobación" onModelo={() => irA("modelo")} /> : null} />
             ) : sinCalculo && e ? (
               <EsperaCalculo p={proyecto} donde={espacioValido === "revision" ? "Revisión" : "Resultados"} onModelo={() => irA("modelo")} />
             ) : espacioValido === "resultados" ? (

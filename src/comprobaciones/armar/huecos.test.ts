@@ -84,3 +84,26 @@ describe("la retícula con núcleo: los refuerzos no cruzan el hueco", () => {
     expect(comp.filas.filter((x) => x.estado === "fail").map((x) => x.id)).toEqual([]);
   });
 });
+
+describe("§8.67: los cercos de los nervios, tras los refuerzos", () => {
+  it("un refuerzo que baja el canto útil baja también la separación máxima de los cercos: lo propuesto cumple", () => {
+    // La cubierta de la vivienda con 35 cm: los cercos a 200 mm pasaban de 0,75·d (199 mm) al ponerse el Ø20
+    const f = (JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "vivienda.json"), "utf8")) as { modelo: ModeloFisico }).modelo;
+    f.losas!.find((l) => l.id === "L-CUB")!.espesor = 0.35;
+    const c = compilar(f, {});
+    if (!c.valido) throw new Error(c.diagnosticos.map((x) => x.mensaje).join("\n"));
+    const r = calcular(c.modelo);
+    if (!r.valido) throw new Error(r.diagnosticos.map((x) => x.mensaje).join("\n"));
+    const d = demandasLosa(new Consultas(f, c, r.casos, {}, r.modal), "L-CUB");
+    if (!d.valido) throw new Error(d.diagnosticos.map((x) => x.mensaje).join("\n"));
+    const p = proponerLosa(d.valor);
+    expect(p.sinRefuerzo).toEqual([]);
+    expect(p.comprobacion!.filas.filter((x) => x.estado === "fail").map((x) => x.id)).toEqual([]);
+    expect(p.comprobacion!.cumple).toBe(true);
+    // Sólo se cierran los de las zonas que pisa ese Ø20; los demás siguen con los primeros de la tabla
+    const grueso = p.armado!.refuerzos!.filter((x) => x.armadura === "y-inf" && x.barras.diametro === 20);
+    expect(grueso).toHaveLength(1);
+    const pisa = (a: readonly number[], b: readonly number[]) => Math.min(a[1]!, b[1]!) - Math.max(a[0]!, b[0]!) > 1e-6;
+    for (const x of p.armado!.cercos!) expect(x.cercos.separacion, `${x.direccion} s=[${x.s}]`).toBe(x.direccion === "y" && pisa(x.s, grueso[0]!.s) && pisa(x.t, grueso[0]!.t) ? 150 : 200);
+  }, 60_000);
+});
