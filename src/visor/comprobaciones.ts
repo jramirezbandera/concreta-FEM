@@ -71,7 +71,8 @@ import { idEncepado } from "../editor/encepados.ts";
 import { idEncepadoCorrido } from "../editor/encepadosCorridos.ts";
 import { idsEnEncepado, puertasDe, type EncepadoCorrido } from "../comprobaciones/armadoEncepadoCorrido.ts";
 import { avisoEmpujeCorridos, type CorridoComprobado } from "../comprobaciones/encepadosCorridos.ts";
-import { datosDespiece, porticoDe, type Portico } from "../comprobaciones/porticos.ts";
+import type { PorticoObra } from "./recorrido.ts";
+import { datosDespiece, porticoDe, porticosNumerados, type Portico } from "../comprobaciones/porticos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { FichaChapa, ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
 import { fichaDeChapa } from "../secciones/chapas.ts";
@@ -354,6 +355,8 @@ export interface DatosComprobaciones {
   diagnosticos: Diagnostico[];
   /** Partes que se han vuelto a comprobar en este pedido (las demás, de la caché). */
   comprobadas: number;
+  /** En las vigas: los pórticos de hormigón, con su número en los planos, para pasar de uno a otro en el banco de armado. */
+  porticos?: PorticoObra[];
 }
 
 // ─── La caché, por consultas ────────────────────────────────────────────────────────────────────
@@ -1540,6 +1543,7 @@ export function datosComprobaciones(s: Sesion, tipo: TipoComprobacion, armado: A
       datos: { ...DATOS_ARMADO, ...s.datosArmado },
       diagnosticos,
       comprobadas: r.valor.comprobadas,
+      ...(tipo === "vigas" && s.q ? { porticos: porticosNumerados(s.q, s.proyecto.modelo).map(({ planta, numero, portico: p }): PorticoObra => ({ nombre: p.nombre, planta, numero, vigas: p.vigas.map((v) => v.id) })) } : {}),
     },
   };
 }

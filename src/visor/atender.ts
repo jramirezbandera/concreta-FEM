@@ -13,9 +13,8 @@ import { claveAlDia, datosComprobacion, datosComprobaciones, datosPortico, esfue
 import type { OpcionesCompilacion, ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { datosDesplomes, datosLosas, datosObjeto, datosPilar, datosPilares, datosVigas, armadoRevisionDe, datosRevision, datosViga, desplazamientos, estacionViga, geometria3D, piezasPlanta, reaccionesPorCaso, type Resultado, valorEnPunto } from "./datos.ts";
-import { punzonamiento3D } from "./armadoPlanta.ts";
+import { punzonamiento3D } from "./punzonamiento3d.ts";
 import { clasesSolido } from "./comprobacionVistas.ts";
-import { armadoLosas3D } from "./armadoLosas3d.ts";
 import { armaduras3D } from "./armaduras3d.ts";
 import { barrasEnNudos, datosNudos } from "./nudos.ts";
 import { datosArmado, datosFranja } from "./franjas.ts";
@@ -101,7 +100,7 @@ export class Atendedor {
         return this.conAlDia(s, p.obra?.armado ?? {}, "vigas", p.armado, p.obraZapatas, () => (s.q ? bien("nudos", datosNudos(s, p.armado, p.obra)) : sin("No hay resultados de esta huella.")));
       case "armaduras-3d":
         if (!p.nudos) return null;
-        return this.conAlDia(s, p.obra?.armado ?? {}, "vigas", p.armado, p.nudos.obraZapatas, () => (s.q ? bien("armaduras-3d", armaduras3D(s.q, s.proyecto.modelo, p.armado, p.obra, s.origen3D, p.de, barrasEnNudos(s, p.armado, p.obra))) : sin("No hay resultados de esta huella.")));
+        return this.conAlDia(s, p.obra?.armado ?? {}, "vigas", p.armado, p.nudos.obraZapatas, () => (s.q ? bien("armaduras-3d", armaduras3D(s.q, s.proyecto.modelo, p.armado, p.obra, s.origen3D, p.de, barrasEnNudos(s, p.armado, p.obra), p.losas)) : sin("No hay resultados de esta huella.")));
       case "comprobacion-solido":
         return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(clasesSolido(s, p.de, p.armado, s.solido(p.casetones !== false, p.armado?.zapatas, p.armado?.vigasCimentacion, p.armado?.zapatasCombinadas, p.armado?.zapatasCorridas, encepadosDibujo(p.armado, p.obraZapatas ?? obraZapatasDe(s))), { barras: p.dibujo === "armado" })));
       case "alzado": {
@@ -308,12 +307,9 @@ export class Atendedor {
         return de(datosArmado(s, p.planta, p.combinaciones, p.armadura, { ...(p.escala ? { escala: p.escala } : {}), ...(p.armado ? { armado: p.armado } : {}), ...(p.soloExceso !== undefined ? { soloExceso: p.soloExceso } : {}), ...(p.filtro ? { filtro: p.filtro } : {}) }));
       case "armado3d":
         return de(s.armado3D(p));
-      case "armado-losas-3d":
-        if (p.datos !== undefined) s.datosArmado = p.datos;
-        return de({ valido: true as const, valor: armadoLosas3D(s.proyecto.modelo, s.origen3D, p.armado, s.datosArmado, { planta: p.planta, ...(p.cara ? { cara: p.cara } : {}), ...(p.base ? { base: true } : {}) }) });
       case "armaduras-3d":
         if (!s.q) return de({ valido: false as const, diagnosticos: [{ codigo: "visor/sin-resultados", severidad: "error" as const, mensaje: "El armado en 3D necesita el modelo calculado." }] });
-        return de({ valido: true as const, valor: armaduras3D(s.q, s.proyecto.modelo, p.armado, p.obra, s.origen3D, p.de) });
+        return de({ valido: true as const, valor: armaduras3D(s.q, s.proyecto.modelo, p.armado, p.obra, s.origen3D, p.de, undefined, p.losas) });
       case "valor-armado":
         return de(s.valorArmado(p));
       case "franja":

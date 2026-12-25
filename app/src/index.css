@@ -1697,6 +1697,10 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .banco-armado[data-tipo="losas"] .banco-comprobaciones { border-left: 0; border-top: 1px solid var(--color-border-sub); }
 .banco-armado[data-tipo="vigas"] { grid-template-columns: minmax(0, 1fr) 404px; grid-template-areas: "cab cab" "avisos avisos" "dibujo form" "comp form"; grid-template-rows: auto auto auto 1fr; }
 .banco-cabecera { grid-area: cab; position: sticky; top: 0; z-index: 3; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 6px 14px; border-bottom: 1px solid var(--color-border-sub); background: var(--color-bg-primary); }
+/* El nombre entre sus flechas (§8.68), con un ancho mínimo: que la segunda no se mueva al pasar de una pieza a otra */
+.banco-pasos { display: inline-flex; align-items: center; gap: 4px; }
+.banco-pasos strong { min-width: 24ch; text-align: center; }
+.banco-pasos small { margin-left: 4px; font-variant-numeric: tabular-nums; }
 .banco-texto { font-size: 12px; color: var(--color-text-primary); }
 .banco-botones { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .banco-avisos { grid-area: avisos; }

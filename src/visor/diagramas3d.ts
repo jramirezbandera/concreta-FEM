@@ -16,6 +16,7 @@
  * Puro: sin IO.
  */
 import type { EntradaLeyenda } from "../agente/render/escena.ts";
+import type { Armaduras3D } from "./armaduras3d.ts";
 import type { ConjuntoCombinaciones } from "../agente/combinaciones.ts";
 import { rotulo } from "../agente/render/escena.ts";
 import { axilSinValor, canonico3D, combinacionEn, envolventeGuardada, extremosCurva, ORDENADA_DIAGRAMA, piezasConDiagrama, por, tramosEspacio, trozosTramo, type TramoEspacio, type V3 } from "../agente/render/diagramas.ts";
@@ -56,8 +57,7 @@ export interface ExtremoDiagrama {
   comb?: string;
 }
 
-/** Clases de una línea (`claseLinea`): la de siempre, más tenue (la armadura base) o del color de los cercos. */
-export const CLASE_BASE = 1;
+/** Clases de una línea (`claseLinea`): la de siempre (0) o la del color de los cercos. */
 export const CLASE_CERCOS = 2;
 /** D1, los muros: un cerco de borde, una horquilla y un borde sin sus cercos. */
 export const CLASE_CERCO = 3;
@@ -79,17 +79,21 @@ export interface Diagramas3D {
   lineas: Float32Array;
   signoLinea: Uint8Array;
   /**
-   * §8.20 (el armado de las losas): lo que se elige con un clic en sus líneas (los ids, los de la
+   * §8.21 (el punzonamiento): lo que se elige con un clic en sus líneas (los ids, los de la
    * planta) y el de cada línea (índice en `objetos`, o `SIN_OBJETO`). Sin ellos, las líneas no se eligen.
    */
   objetos?: string[];
   objetoLinea?: Uint32Array;
-  /** La clase de cada línea (0, la de su signo; `CLASE_BASE`; `CLASE_CERCOS`). */
+  /** La clase de cada línea (0, la de su signo; `CLASE_CERCOS`). */
   claseLinea?: Uint8Array;
   /** §8.21 (el punzonamiento): la pieza de cada objeto: elegida ella, se resaltan también sus objetos. */
   piezaObjeto?: string[];
   /** §8.21: el color de cada línea (r, g, b de 0 a 255), si no es el de su signo ni el de su clase. */
   colorLinea?: Uint8Array;
+  /** El punzonamiento: la pared de cada superficie crítica (translúcida), con el color de cada triángulo (r, g, b de 0 a 255). */
+  paredes?: { triangulos: Float32Array; color: Uint8Array };
+  /** El punzonamiento: las ramas de sus cercos, como las barras de `armaduras-3d`. */
+  armaduras?: Armaduras3D;
   /** D1: la pieza (índice en `ids`) y la planta (índice en `plantas`) de cada línea: con los filtros de la vista, se va con ella. */
   deMuros?: { ids: string[]; plantas: string[]; muro: Uint32Array; planta: Uint16Array };
   /** El máximo y el mínimo de lo que se ve. */

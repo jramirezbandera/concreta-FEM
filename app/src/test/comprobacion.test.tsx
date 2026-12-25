@@ -19,6 +19,7 @@ import { aplicar, type Operacion } from "../../../src/editor/operaciones.ts";
 import { iniciarNucleo } from "../../../src/nucleo/index.ts";
 import { Atendedor } from "../../../src/visor/atender.ts";
 import type { DatosComprobaciones, DatosPortico, FichaComprobacion } from "../../../src/visor/comprobaciones.ts";
+import { paradasDe } from "../../../src/visor/recorrido.ts";
 import { despiecePortico } from "../../../src/comprobaciones/despieceVigas.ts";
 import type { Pedido } from "../../../src/visor/protocolo.ts";
 import type { EstadoSesion } from "../../../src/visor/sesion.ts";
@@ -568,6 +569,52 @@ describe("CO6 · DOM: Comprobación", () => {
       // El formulario, ya del otro vano
       await waitFor(() => expect((screen.getByLabelText("Inferior, en todo el vano: barras") as HTMLInputElement).value).toBe(String(reg.proyecto.armado!.vigas![otra.viga]![otra.vano]!.inferior.n)), { timeout: 60_000 });
     }
+  }, 240_000);
+});
+
+describe("§8.60 · DOM: el cuadro con el panel de abajo maximizado", () => {
+  it("al pedirlo, y al volver a Pilares con él puesto, el panel deja de taparlo", async () => {
+    montar();
+    await waitFor(() => expect(filasTabla().length).toBeGreaterThan(0));
+    const tipo = (n: string) => fireEvent.click(within(screen.getByRole("group", { name: "Qué se comprueba" })).getByRole("button", { name: n }));
+    const maximizar = () => fireEvent.click(screen.getByRole("button", { name: /^Maximizar/ }));
+    maximizar();
+    expect(screen.queryByRole("button", { name: /^Maximizar/ })).toBeNull();
+    fireEvent.click(within(screen.getByRole("group", { name: "Ver" })).getByRole("button", { name: "Cuadro" }));
+    await waitFor(() => expect(document.querySelector("[data-cuadro-pilares]")).not.toBeNull());
+    expect(screen.getByRole("button", { name: /^Maximizar/ })).toBeTruthy();
+    tipo("Vigas");
+    maximizar();
+    tipo("Pilares");
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Maximizar/ })).toBeTruthy());
+  }, 120_000);
+});
+
+describe("§8.68 · DOM: de una pieza a otra sin salir del banco", () => {
+  const flecha = (n: string) => screen.getByRole("button", { name: n }) as HTMLButtonElement;
+  const sitio = () => document.querySelector("[data-pasos]")?.textContent;
+
+  it("en las vigas, las flechas van de pórtico en pórtico, con el número de los planos, y el foco sigue en ellas", async () => {
+    const r = await pedir<{ armado: Proyecto["armado"] }>({ tipo: "armar", tipos: ["vigas"] });
+    montar(false, "Vigas", undefined, { ...inicial, armado: r.armado! });
+    const t = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "vigas", armado: r.armado! });
+    await waitFor(() => expect(filasTabla().length).toBe(t.partes.length), { timeout: 60_000 });
+    const paradas = paradasDe(t.partes, t.porticos);
+    expect(paradas.length).toBeGreaterThan(1);
+    fireEvent.doubleClick(filasTabla()[t.partes.findIndex((p) => p.clave === paradas[0]!.claves[0])]!);
+    await waitFor(() => expect(sitio()).toBe(paradas[0]!.sitio), { timeout: 60_000 });
+    expect(flecha("Anterior").disabled).toBe(true);
+    for (const x of paradas.slice(1)) {
+      fireEvent.click(flecha("Siguiente"));
+      await waitFor(() => expect(sitio()).toBe(x.sitio));
+      const viga = t.partes.find((p) => p.clave === x.claves[0])!.pieza;
+      const dp = await pedir<DatosPortico>({ tipo: "portico", viga });
+      await waitFor(() => expect(document.querySelector("[data-despiece-portico]")?.getAttribute("data-despiece-portico")).toBe(dp.portico.id), { timeout: 60_000 });
+      await waitFor(() => expect((document.activeElement as HTMLElement).dataset.paso).toBeDefined());
+    }
+    expect(flecha("Siguiente").disabled).toBe(true);
+    fireEvent.click(flecha("Anterior"));
+    await waitFor(() => expect(sitio()).toBe(paradas[paradas.length - 2]!.sitio));
   }, 240_000);
 });
 

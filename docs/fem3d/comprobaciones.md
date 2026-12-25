@@ -962,6 +962,8 @@ Lo que quedaba de §8.18: al estirar, mover o añadir en la planta un refuerzo p
 
 ### 8.20 CO6: el armado de las losas en el 3D se elige y se resalta; la armadura base y la retícula, a voluntad (2026-11-23)
 
+> **Cambiado el 2026-12-25:** en el 3D, las losas llevan sus barras de verdad dentro del hormigón translúcido, como los pilares y las vigas (`armado-3d.md` §1). `armadoLosas3d.ts` y su pedido ya no están.
+
 De la quinta prueba de uso: en el 3D del armado de las losas no se podía elegir un refuerzo ni se veía cuál estaba elegido, y ni en la planta ni en el 3D se podía poner la armadura base o quitar la retícula del reticular. El cálculo, las comprobaciones y lo que se propone no cambian.
 
 **Por qué no se elegía:** los refuerzos iban al 3D como líneas sin identidad (la estructura de los diagramas de las barras), así que un clic sólo podía dar la losa de detrás y lo elegido en la tabla no tenía qué resaltar.
@@ -976,6 +978,8 @@ De la quinta prueba de uso: en el 3D del armado de las losas no se podía elegir
 **No hecho:** elegir con ventana en el 3D no coge refuerzos; los refuerzos no se estiran ni se añaden en el 3D (eso, en la planta); la parrilla de los ábacos no se dibuja como base.
 
 ### 8.21 CO6: el punzonamiento en el 3D (2026-11-23)
+
+> **Cambiado el 2026-12-25:** la superficie crítica va en todo el canto y en el plano de los forjados inclinados, con las ramas de los cercos, dentro del hormigón translúcido (`armado-3d.md` §1; `src/visor/punzonamiento3d.ts`).
 
 De la misma prueba de uso que §8.20: con Punzonamiento a la vista, el 3D enseñaba sólo el modelo, sin nada del punzonamiento, y un clic sólo podía dar el pilar. El cálculo, las comprobaciones y lo que se propone no cambian.
 
@@ -2204,6 +2208,15 @@ Visto al probar §8.66 con la cubierta de la vivienda a 35 cm: lo propuesto para
 **La causa:** los cercos se eligen antes que los refuerzos. Un refuerzo grueso en segunda capa baja el canto útil y, con él, el límite 0,75·d; la pasada de después sólo miraba la resistencia a cortante.
 
 **Ahora** (`repasarCercos`, `armar/losas.ts`), las zonas que dejan de cumplir alguna regla de sus cercos buscan otros en la tabla; si ninguno vale, se dice. Las demás no cambian. En ese caso, las cuatro zonas que pisa el Ø20 pasan de cØ6/200 a cØ6/150. Las referencias de CO3, CO4 y LI5, idénticas. Prueba: `armar/huecos.test.ts`.
+
+### 8.68 De un pórtico a otro sin salir del banco (2026-12-25)
+
+De la prueba de uso: para ver el pórtico siguiente había que volver a la tabla. Sólo la app; el cálculo, las comprobaciones y los planos no cambian.
+
+- **Flechas a los lados del nombre, en la cabecera del banco de armado.** En las vigas van de pórtico en pórtico y se abre el vano que no cumple o, si todos cumplen, el primero. En los demás tipos, de fila en fila de la tabla. Al lado, dónde se está: «Pórtico 5 de 10 · CUB».
+- **El número es el de los planos:** `porticosNumerados` pasa de `src/planos/` a `src/comprobaciones/porticos.ts` y lo usan los dos. Las vigas de acero y de madera, las barras y las viguetas van detrás, una a una (`src/visor/recorrido.ts`).
+- **El cuadro de pilares (§8.60) no se veía con el panel de abajo maximizado,** que tapa las vistas. Ahora el panel vuelve a su altura al abrirlo.
+- **Validación:** `recorrido.test.ts`, `comprobacion.test.tsx` y, a mano en la app, la vivienda. Los bancos de Chrome no se han pasado.
 
 ### 8.69 CO2-p: las vigas estrechas, con una sola barra por cara (2026-12-25)
 

@@ -17,6 +17,7 @@ import type { Eleccion, EscenaPreparada, FiltroObjetos } from "./escena.ts";
 import type { Alambrico } from "./alambrico.ts";
 import type { Solido } from "./solido.ts";
 import type { Armaduras3D, PiezasArmadas } from "./armaduras3d.ts";
+import type { OpcionesLosas } from "./armaduras/losas.ts";
 import type { Diagramas3D } from "./diagramas3d.ts";
 import type { DatosNudos } from "./nudos.ts";
 import type { Isovalores3D } from "./isovalores3d.ts";
@@ -34,7 +35,6 @@ import type { EncepadosDibujo } from "../editor/encepados.ts";
 import type { Armadura, FiltroArmado } from "../agente/render/armado.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
-import type { CaraDibujada } from "./armadoPlanta.ts";
 import type { DatosArmar, DatosComprobaciones, DatosEsfuerzosArmado, DatosPortico, FichaComprobacion, ObraZapatas, PedidoArmar, ProgresoTarea, TipoComprobacion } from "./comprobaciones.ts";
 import type { DatosModal, DatosSegundoOrden, DatosSismo, DatosViento } from "./programa.ts";
 import type { ClasesSolido } from "./comprobacionVistas.ts";
@@ -108,10 +108,8 @@ export type Pedido =
   /** AB: el armado en el 3D y el valor de un punto de su mapa. */
   | ({ tipo: "armado3d" } & PedidoArmado3D)
   | ({ tipo: "valor-armado" } & PedidoValorArmado)
-  /** CO6 (§8.16): los refuerzos de las losas, barra a barra, en el 3D (null: todas las plantas). */
-  | { tipo: "armado-losas-3d"; planta: string | null; armado?: ArmadoProyecto; cara?: CaraDibujada; /** También la armadura base (por defecto, no). */ base?: boolean; datos?: DatosArmadoObra }
   /** El armado en 3D: las barras de las clases de pieza de `de` (sin él, de toda la obra), de los mismos despieces que los planos. */
-  | { tipo: "armaduras-3d"; de?: PiezasArmadas[]; armado?: ArmadoProyecto; obra?: ObraProyecto; /** Con las barras colocadas en cada nudo (una tarea: comprueba antes las vigas). */ nudos?: { obraZapatas?: ObraZapatas } }
+  | { tipo: "armaduras-3d"; de?: PiezasArmadas[]; armado?: ArmadoProyecto; obra?: ObraProyecto; /** Con las barras colocadas en cada nudo (una tarea: comprueba antes las vigas). */ nudos?: { obraZapatas?: ObraZapatas }; /** Qué se ve de las losas (por defecto, todo). */ losas?: OpcionesLosas }
   /** Si las barras caben en cada nudo de pilar y vigas. */
   | { tipo: "nudos"; armado?: ArmadoProyecto; obra?: ObraProyecto; obraZapatas?: ObraZapatas }
   /** CO6 (§8.21): el punzonamiento en el 3D: el perímetro crítico y los de cercos de cada unión, en todas las plantas. */
@@ -197,7 +195,6 @@ export interface Respuestas {
   "reacciones-casos": ReaccionesCasos;
   "valor-lamina": ValorLamina | null;
   armado3d: Armado3D;
-  "armado-losas-3d": Diagramas3D;
   "armaduras-3d": Armaduras3D;
   nudos: DatosNudos;
   "punzonamiento-3d": Diagramas3D;

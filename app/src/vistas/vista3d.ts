@@ -73,8 +73,8 @@ import type { Alambrico } from "../../../src/visor/alambrico.ts";
 import { pintarUnion, sitiosUniones, unionEn, type Uniones } from "./uniones.ts";
 import type { Solido } from "../../../src/visor/solido.ts";
 import type { Geometria3D } from "../../../src/visor/datos.ts";
-import type { Armaduras3D } from "../../../src/visor/armaduras3d.ts";
-import { CLASE_BASE, CLASE_CERCO, CLASE_CERCOS, CLASE_FALTA, CLASE_HORQUILLA, SIN_OBJETO, type Diagramas3D } from "../../../src/visor/diagramas3d.ts";
+import { COLORES_BARRAS_3D, type Armaduras3D } from "../../../src/visor/armaduras3d.ts";
+import { CLASE_CERCO, CLASE_CERCOS, CLASE_FALTA, CLASE_HORQUILLA, SIN_OBJETO, type Diagramas3D } from "../../../src/visor/diagramas3d.ts";
 import type { MallaIsovalores } from "../../../src/visor/isovalores3d.ts";
 import { SIN_BANDA, type Pilares3D } from "../../../src/visor/pilares3d.ts";
 import { COLOR_REACCION, type Reacciones3D } from "../../../src/visor/reacciones3d.ts";
@@ -303,6 +303,8 @@ const MAT = {
   // Las cargas: flechas y bloques translúcidos
   cargas: new LineMaterial({ vertexColors: true, linewidth: 1.5, worldUnits: false }),
   bloques: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.2, depthWrite: false }),
+  /** La pared de las superficies críticas del punzonamiento. */
+  paredes: new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, transparent: true, opacity: 0.38, depthWrite: false }),
   /** El alámbrico sin deformar, bajo la deformada. */
   original: new LineMaterial({ linewidth: 1, worldUnits: false, transparent: true, opacity: 0.35 }),
   // I3: el sólido, opaco y translúcido, y sus aristas
@@ -1113,6 +1115,21 @@ export class Vista3D extends Vista {
         o.renderOrder = 5;
         this.objsDiag.push(o);
       }
+      if (d.paredes?.triangulos.length) {
+        const { triangulos, color } = d.paredes;
+        const g = new BufferGeometry();
+        g.setAttribute("position", new BufferAttribute(triangulos, 3));
+        const col = new Float32Array(triangulos.length);
+        const c = new Color();
+        for (let i = 0; i < color.length / 3; i++) {
+          c.setRGB(color[3 * i]! / 255, color[3 * i + 1]! / 255, color[3 * i + 2]! / 255, "srgb");
+          for (let k = 0; k < 3; k++) col.set([c.r, c.g, c.b], 9 * i + 3 * k);
+        }
+        g.setAttribute("color", new BufferAttribute(col, 3));
+        const o = this.situar(new Mesh(g, MAT.paredes), d.origen);
+        o.renderOrder = 5;
+        this.objsDiag.push(o);
+      }
       const v = this.lineasVisibles(d);
       const visibles = v(d.lineas);
       if (visibles.length) {
@@ -1213,17 +1230,15 @@ export class Vista3D extends Vista {
   private coloresCurvas(d: Diagramas3D): Float32Array {
     const t = this.entorno.tema();
     const [cp, cn] = [new Color(pintura("diagrama-positivo", t).stroke ?? "#b91c1c"), new Color(pintura("diagrama-negativo", t).stroke ?? "#1d4ed8")];
-    // §8.20: la armadura base, a medio camino del fondo; los cercos, en su color
-    const fondo = new Color(this.entorno.colores().fondo);
-    const [bp, bn] = [cp.clone().lerp(fondo, 0.55), cn.clone().lerp(fondo, 0.55)];
-    const cc = new Color(pintura("armado-cercos", t).stroke ?? "#0f766e");
+    // Los perímetros de cercos del punzonamiento, como sus ramas
+    const cc = new Color(rellenoTema(COLORES_BARRAS_3D[3]!, t));
     // D1: los cercos de borde y las horquillas de los muros, en los colores de la planta
     const muro = new Map(([[CLASE_CERCO, "armado-borde"], [CLASE_HORQUILLA, "armado-horquilla"], [CLASE_FALTA, "armado-borde-falta"]] as const).map(([k, e]) => [k as number, new Color(k === CLASE_FALTA && t === "dark" ? "#fb923c" : pintura(e, t).stroke)]));
     const propio = new Color();
     const col = new Float32Array(d.lineas.length);
     for (let i = 0; i < d.signoLinea.length; i++) {
       const k = d.claseLinea?.[i] ?? 0;
-      const c = muro.get(k) ?? (k === CLASE_CERCOS ? cc : k === CLASE_BASE ? (d.signoLinea[i] ? bp : bn) : d.colorLinea ? propio.setRGB(d.colorLinea[3 * i]! / 255, d.colorLinea[3 * i + 1]! / 255, d.colorLinea[3 * i + 2]! / 255, "srgb") : d.signoLinea[i] ? cp : cn);
+      const c = muro.get(k) ?? (k === CLASE_CERCOS ? cc : d.colorLinea ? propio.setRGB(d.colorLinea[3 * i]! / 255, d.colorLinea[3 * i + 1]! / 255, d.colorLinea[3 * i + 2]! / 255, "srgb") : d.signoLinea[i] ? cp : cn);
       for (let j = 0; j < 2; j++) col.set([c.r, c.g, c.b], 6 * i + 3 * j);
     }
     return col;

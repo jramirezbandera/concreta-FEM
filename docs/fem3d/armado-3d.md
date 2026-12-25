@@ -14,7 +14,11 @@ En Comprobación, con «Dibujo: Armado» y una vista 3D:
   las piezas de esquina de los muros en morado.
 - Un clic en una barra elige su pieza (o el refuerzo, en una losa) y abre su armado. La cámara no se mueve.
 - Valen los filtros de la vista: aislar, ocultar, plantas y la caja de sección.
-- La pestaña de losas y la de punzonamiento siguen con su dibujo de líneas, salvo con «Toda la obra».
+- **Losas y Punzonamiento, igual** (2026-12-25, de la prueba de uso; antes iban con líneas sobre el modelo en
+  alámbrico). En Losas, la base, los refuerzos y los cercos, con «Se ve», «Base» y «Retícula»; la base, en el 3D,
+  viene puesta, y en la planta no, porque taparía los refuerzos. En Punzonamiento, la superficie crítica de cada
+  unión, a 2·d y en todo el canto de la losa, del color de su aprovechamiento, y las ramas de sus cercos.
+- En un forjado inclinado, todo va en su plano. El perímetro crítico salía horizontal, a la cota de la planta.
 - «Aprovechamiento» deja el 3D por colores de antes.
 
 ## 2. De dónde sale
@@ -27,7 +31,8 @@ En Comprobación, con «Dibujo: Armado» y una vista 3D:
 | Vigas y vigas de cimentación | `numerarPorticos`, `vigasCimentacionPlano` | `vigas.ts` |
 | Muros | `despieceMuro` | `muros.ts` |
 | Zapatas y corridas | `zapatasPlano`, `despieceCorrida` | `cimentacion.ts` |
-| Losas | `losasDespiezadas` y la armadura base | `losas.ts` |
+| Losas | `losasDespiezadas`, la armadura base (en un reticular, también la parrilla de los ábacos) y los cercos donde los pone la planta | `losas.ts` |
+| Punzonamiento | la ficha de cada unión (pedido `punzonamiento-3d`) | `../punzonamiento3d.ts` |
 
 `armaduras3D` (`src/visor/armaduras3d.ts`) las junta en búferes para la GPU: el pedido `armaduras-3d` del
 worker, que lleva el armado y la obra, así que sigue a lo que se edita. Si a una barra le falta un dato para
@@ -44,8 +49,8 @@ El despiece dice cuántas barras hay, su largo y su forma, pero no siempre el mi
 - dos barras que se solapan en el mismo sitio van una junto a otra;
 - las barras de pie junto a una jamba, a su recubrimiento.
 
-**No se dibuja, y la leyenda lo dice:** los cercos del nudo de los pilares, los encepados, los cercos de los
-nervios y la armadura de punzonamiento. Donde se cruzan dos vigas, sus barras salen a la misma altura: el
+**No se dibuja, y la leyenda lo dice:** los cercos del nudo de los pilares, los encepados y, fuera de su
+pestaña, la armadura de punzonamiento. Con más de 1 500 cercos en una zona de losa, uno de cada pocos. Donde se cruzan dos vigas, sus barras salen a la misma altura: el
 proyecto no dice cuál pasa por debajo.
 
 ## 4. Validación
@@ -54,6 +59,8 @@ proyecto no dice cuál pasa por debajo.
   despiece (al 0,5 %; las parrillas de cimentación, al 3 %), están todos los cercos, y las barras (hasta 1 500
   por tipo de pieza) quedan dentro del hormigón del sólido. Se salen, y se sabe por qué: las de un pilar que
   acaban en una planta que no lo toca y las esquinas de tres vigas que acaban en el eje de la punta de un muro.
+- `src/visor/punzonamiento3d.test.ts` (una cubierta a dos aguas, también girada: cada punto en el plano de su
+  faldón, y las ramas dentro del canto) y `armadoBase.test.ts` (los cercos de las losas, uno a uno).
 - En la app: el núcleo, las viviendas y el edificio de 7 plantas armado entero (121 086 barras, 357 727
   tramos): 0,35 s en Node para prepararlo y 30 fotogramas por segundo al acercarse.
 
@@ -68,4 +75,4 @@ proyecto no dice cuál pasa por debajo.
 ## 5. Queda
 
 - La revisión de los nudos, hecha el mismo día para pilares y vigas (`nudos.md`); falta con los muros.
-- Los cercos del nudo, los encepados y la armadura de punzonamiento en el espacio.
+- Los cercos del nudo y los encepados en el espacio, y la armadura de punzonamiento con «Toda la obra».

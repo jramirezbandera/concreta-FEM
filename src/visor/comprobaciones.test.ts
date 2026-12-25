@@ -593,25 +593,19 @@ describe("CO6: las comprobaciones en el worker", () => {
     }
   });
 
-  it("§8.16: el armado de las losas en el 3D: cada refuerzo con su contorno y sus barras, en la cota de su cara", async () => {
+  it("el armado de las losas en el 3D: cada refuerzo se elige por su id, y «Se ve» y «Base» quitan lo suyo", async () => {
     const a = propuesto.armado;
-    const d = await pedir<import("./diagramas3d.ts").Diagramas3D>({ tipo: "armado-losas-3d", planta: null, armado: a });
-    const n = Object.values(a.forjados ?? {}).reduce((t, f) => t + (f.refuerzos?.length ?? 0), 0);
-    if (!n) return;
-    expect(d.lineas.length % 6).toBe(0);
-    expect(d.signoLinea.length).toBe(d.lineas.length / 6);
-    // Los superiores, por encima de los inferiores de la misma losa
-    const zs = (s: number) => [...d.signoLinea.keys()].filter((i) => d.signoLinea[i] === s).map((i) => d.lineas[6 * i + 2]!);
-    const [sup, inf] = [zs(1), zs(0)];
-    if (sup.length && inf.length) expect(Math.min(...sup)).toBeGreaterThan(Math.min(...inf));
-    // Con una sola cara, sólo la suya
-    // El armado en 3D: con sus barras, los mismos refuerzos se eligen
-    const b = await pedir<import("./armaduras3d.ts").Armaduras3D>({ tipo: "armaduras-3d", de: ["losas"], armado: a });
-    expect(b.barras).toBeGreaterThan(0);
-    expect(b.piezas.every((x) => x.que === "losa")).toBe(true);
-    for (const o of b.objetos.filter((x) => /\/R\d+$/.test(x))) expect(d.objetos).toContain(o);
-    const soloInf = await pedir<import("./diagramas3d.ts").Diagramas3D>({ tipo: "armado-losas-3d", planta: null, armado: a, cara: "inferior" });
-    expect([...soloInf.signoLinea].every((x) => x === 0)).toBe(true);
+    const pide = (losas?: object) => pedir<import("./armaduras3d.ts").Armaduras3D>({ tipo: "armaduras-3d", de: ["losas"], armado: a, ...(losas ? { losas } : {}) });
+    const todo = await pide();
+    expect(todo.barras).toBeGreaterThan(0);
+    expect(todo.piezas.every((x) => x.que === "losa")).toBe(true);
+    const debe = Object.entries(a.forjados ?? {}).flatMap(([l, f]) => (f.refuerzos ?? []).map((_, i) => `${l}/R${i + 1}`));
+    expect(todo.objetos.filter((x) => /\/R\d+$/.test(x)).sort()).toEqual(debe.sort());
+    const sinBase = await pide({ base: false });
+    expect(sinBase.barras).toBeLessThan(todo.barras);
+    expect(sinBase.objetos.every((x) => x.includes("/"))).toBe(true);
+    const cercos = await pide({ cara: "cercos" });
+    expect(cercos.objetos.every((x) => /\/C\d+$/.test(x))).toBe(true);
   });
 
   it("§8.21: el punzonamiento en el 3D: el perímetro crítico de cada unión, con su clave y su pilar, sobre su losa", async () => {
@@ -629,8 +623,10 @@ describe("CO6: las comprobaciones en el worker", () => {
     const n = d.lineas.length / 6;
     expect([d.objetoLinea!.length, d.claseLinea!.length, d.colorLinea!.length / 3]).toEqual([n, n, n]);
     expect([...d.objetoLinea!].every((k) => k < d.objetos!.length)).toBe(true);
-    // Cada línea, horizontal; y las de una planta, por encima de las de las plantas de debajo
+    // Sin forjados inclinados, cada línea, horizontal; y una pared por cada tramo comprobado
     for (let i = 0; i < n; i++) expect(d.lineas[6 * i + 2]).toBe(d.lineas[6 * i + 5]);
+    expect(d.paredes!.triangulos.length).toBeGreaterThan(0);
+    expect(d.paredes!.color.length / 3).toBe(d.paredes!.triangulos.length / 9);
     expect(d.leyenda.length).toBeGreaterThan(0);
   });
 

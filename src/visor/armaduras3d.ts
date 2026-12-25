@@ -13,7 +13,7 @@ import type { Consultas } from "../compilador/consultas.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
 import { barrasCimentacion } from "./armaduras/cimentacion.ts";
 import { GRUPOS_BARRAS_3D, type Barra3D } from "./armaduras/espacio.ts";
-import { barrasLosas } from "./armaduras/losas.ts";
+import { barrasLosas, type OpcionesLosas } from "./armaduras/losas.ts";
 import { barrasMuros } from "./armaduras/muros.ts";
 import { barrasPilares } from "./armaduras/pilares.ts";
 import { barrasVigas, barrasVigasCimentacion } from "./armaduras/vigas.ts";
@@ -49,20 +49,38 @@ export interface Armaduras3D {
 }
 
 /** Las barras de las clases de pieza que se piden (por defecto, todas). */
-export function barrasArmado(q: Consultas, f: ModeloFisico, armado: ArmadoProyecto | undefined, obra: ObraProyecto | undefined, de: readonly PiezasArmadas[] = PIEZAS_ARMADAS): Barra3D[] {
+export function barrasArmado(q: Consultas, f: ModeloFisico, armado: ArmadoProyecto | undefined, obra: ObraProyecto | undefined, de: readonly PiezasArmadas[] = PIEZAS_ARMADAS, losas: OpcionesLosas = {}): Barra3D[] {
   const con = new Set(de);
   return [
     ...(con.has("pilares") ? barrasPilares(q, f, armado, obra) : []),
     ...(con.has("vigas") ? barrasVigas(q, f, armado, obra) : []),
-    ...(con.has("losas") ? barrasLosas(f, armado, obra) : []),
+    ...(con.has("losas") ? barrasLosas(f, armado, obra, losas) : []),
     ...(con.has("muros") ? barrasMuros(f, armado, obra) : []),
     ...(con.has("cimentacion") ? [...barrasCimentacion(f, armado, obra), ...barrasVigasCimentacion(f, armado, obra)] : []),
   ];
 }
 
-/** `enNudos`: las de los pilares y las vigas ya colocadas en sus nudos (`barrasEnNudos`), en lugar de las del despiece. */
-export function armaduras3D(q: Consultas, f: ModeloFisico, armado: ArmadoProyecto | undefined, obra: ObraProyecto | undefined, origen: [number, number, number], de: readonly PiezasArmadas[] = PIEZAS_ARMADAS, enNudos?: readonly Barra3D[]): Armaduras3D {
-  const barras = enNudos ? [...enNudos, ...barrasArmado(q, f, armado, obra, de.filter((x) => x !== "pilares" && x !== "vigas"))] : barrasArmado(q, f, armado, obra, de);
+/**
+ * `enNudos`: las de los pilares y las vigas ya colocadas en sus nudos (`barrasEnNudos`), en lugar de las del despiece.
+ * `losas`: qué se ve de las losas (una cara, sin la base).
+ */
+export function armaduras3D(q: Consultas, f: ModeloFisico, armado: ArmadoProyecto | undefined, obra: ObraProyecto | undefined, origen: [number, number, number], de: readonly PiezasArmadas[] = PIEZAS_ARMADAS, enNudos?: readonly Barra3D[], losas: OpcionesLosas = {}): Armaduras3D {
+  const barras = enNudos ? [...enNudos, ...barrasArmado(q, f, armado, obra, de.filter((x) => x !== "pilares" && x !== "vigas"), losas)] : barrasArmado(q, f, armado, obra, de, losas);
+  const r = enBuferes(barras, f, origen);
+  const largas = barras.filter((b) => b.noCabe);
+  if (largas.length) r.notas.push(`${largas.length === 1 ? "Una barra tiene" : `${largas.length} barras tienen`} una patilla que no cabe en el canto de su viga y sale por la otra cara (${[...new Set(largas.map((b) => b.pieza))].slice(0, 6).join(", ")}${new Set(largas.map((b) => b.pieza)).size > 6 ? "…" : ""}).`);
+  if (de.includes("pilares")) r.notas.push("En los nudos no se dibujan los cercos del pilar: el despiece no los tiene.");
+  if (de.includes("vigas") && !enNudos) r.notas.push("Donde se cruzan dos vigas, sus barras salen a la misma altura: el proyecto no dice cuál pasa por debajo.");
+  if (de.includes("losas")) {
+    if (losas.base === false) r.notas.push("La armadura base no se dibuja: se pone con «Base».");
+    r.notas.push("La armadura de punzonamiento va en el 3D de Punzonamiento.");
+  }
+  if (de.includes("cimentacion") && (Object.keys(armado?.encepados ?? {}).length || Object.keys(armado?.encepadosCorridos ?? {}).length)) r.notas.push("El armado de los encepados no se dibuja.");
+  return r;
+}
+
+/** Unas barras en búferes para la GPU, con su leyenda. */
+export function enBuferes(barras: readonly Barra3D[], f: ModeloFisico, origen: [number, number, number]): Armaduras3D {
   const n = barras.reduce((t, b) => t + b.p.length - (b.cerrada ? 0 : 1), 0);
   const r: Armaduras3D = {
     origen,
@@ -105,11 +123,5 @@ export function armaduras3D(q: Consultas, f: ModeloFisico, armado: ArmadoProyect
       r.objeto[k] = io;
     }
   }
-  const largas = barras.filter((b) => b.noCabe);
-  if (largas.length) r.notas.push(`${largas.length === 1 ? "Una barra tiene" : `${largas.length} barras tienen`} una patilla que no cabe en el canto de su viga y sale por la otra cara (${[...new Set(largas.map((b) => b.pieza))].slice(0, 6).join(", ")}${new Set(largas.map((b) => b.pieza)).size > 6 ? "…" : ""}).`);
-  if (de.includes("pilares")) r.notas.push("En los nudos no se dibujan los cercos del pilar: el despiece no los tiene.");
-  if (de.includes("vigas") && !enNudos) r.notas.push("Donde se cruzan dos vigas, sus barras salen a la misma altura: el proyecto no dice cuál pasa por debajo.");
-  if (de.includes("losas")) r.notas.push("Los cercos de los nervios y la armadura de punzonamiento no se dibujan aquí.");
-  if (de.includes("cimentacion") && (Object.keys(armado?.encepados ?? {}).length || Object.keys(armado?.encepadosCorridos ?? {}).length)) r.notas.push("El armado de los encepados no se dibuja.");
   return r;
 }

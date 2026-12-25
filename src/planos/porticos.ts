@@ -11,7 +11,7 @@ import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import { conRefuerzos, ramasDe, type ArmadoVanoViga, type CercosViga, type DatosArmado } from "../comprobaciones/armado.ts";
 import { despiecePortico, type BarraDespiece, type DespiecePortico } from "../comprobaciones/despieceVigas.ts";
 import { armadoDeZona, seccionVigaArmada } from "../comprobaciones/dibujoArmado.ts";
-import { datosDespiece, porticosDe, type Portico, type VanoPortico } from "../comprobaciones/porticos.ts";
+import { datosDespiece, porticosNumerados, type Portico, type VanoPortico } from "../comprobaciones/porticos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { ModeloFisico } from "../compilador/fisico.ts";
 import { anchoTexto, cajaPrimitivas, mPorMm, type AnclaH, type AnclaV, type Capa, type Dibujo, type OrigenVano, type PorticoLamina, type Primitiva, type Vec2 } from "./dibujo.ts";
@@ -42,48 +42,14 @@ export interface GrupoPorticos {
   iguales: PorticoNumerado[];
 }
 
-/** Dos pórticos a menos de esto van en la misma fila al numerarlos, m. */
-const MISMA_FILA = 0.25;
-
 /** Los pórticos de hormigón de cada planta, con su número y su despiece. */
 export function numerarPorticos(q: Consultas, f: ModeloFisico, armado: ArmadoProyecto | undefined, datos: DatosArmado | undefined): PorticoNumerado[] {
-  // Sólo las vigas dibujadas: las de cimentación que entran en el cálculo tienen su plano
-  const puntos = new Map((f.vigas ?? []).map((v) => [v.id, v.puntos as Vec2[]]));
-  const suyos = porticosDe(q)
-    .filter((p) => p.vigas.every((v) => puntos.has(v.id)) && p.vanos.some((v) => v.geometria))
-    .map((p) => {
-      const extremo = (i: number, fin: boolean): Vec2[] => {
-        const v = p.vigas[i]!;
-        const ps = puntos.get(v.id)!;
-        const orden = v.invertida ? [...ps].reverse() : ps;
-        return fin ? [orden[orden.length - 1]!] : orden;
-      };
-      const ini = extremo(0, false);
-      const [a, b] = [ini[0]!, extremo(p.vigas.length - 1, true)[0]!];
-      return { p, a, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Vec2, ancho: Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) };
-    });
-  type Suyo = (typeof suyos)[number];
   // La superior de un apoyo, como corridas más refuerzo: es como se dibuja y como se edita (la sección es la misma)
   const conRef = (a: ArmadoVanoViga | null | undefined) => a && conRefuerzos(a);
-  /** Por filas (o columnas): las de coordenadas seguidas a menos de `MISMA_FILA` son la misma. */
-  const porFilas = (xs: Suyo[], t: (x: Suyo) => number, s: (x: Suyo) => number): Suyo[] => {
-    const o = [...xs].sort((x, y) => t(x) - t(y) || s(x) - s(y) || (x.p.id < y.p.id ? -1 : 1));
-    const filas: Suyo[][] = [];
-    for (const x of o) {
-      const u = filas[filas.length - 1];
-      if (u && t(x) - t(u[u.length - 1]!) <= MISMA_FILA) u.push(x);
-      else filas.push([x]);
-    }
-    return filas.flatMap((x) => x.sort((u, v) => s(u) - s(v) || t(u) - t(v) || (u.p.id < v.p.id ? -1 : 1)));
-  };
-  return [...f.plantas].reverse().flatMap((planta) => {
-    const de = suyos.filter((x) => x.p.planta === planta.id);
-    const orden = [...porFilas(de.filter((x) => x.ancho), (x) => -x.m[1], (x) => x.m[0]), ...porFilas(de.filter((x) => !x.ancho), (x) => x.m[0], (x) => -x.m[1])];
-    return orden.map(({ p }, i): PorticoNumerado => {
-      const armados = Object.fromEntries(p.vanos.map((v) => [v.clave, v.geometria ? conRef(armado?.vigas?.[v.viga]?.[v.vano]) : null]));
-      const d = despiecePortico(p, armados, datosDespiece(p, datos));
-      return { planta: planta.id, numero: i + 1, portico: p, despiece: d, armados, armado: d.barras.length + d.cercos.length > 0 };
-    });
+  return porticosNumerados(q, f).map(({ planta, numero, portico: p }): PorticoNumerado => {
+    const armados = Object.fromEntries(p.vanos.map((v) => [v.clave, v.geometria ? conRef(armado?.vigas?.[v.viga]?.[v.vano]) : null]));
+    const d = despiecePortico(p, armados, datosDespiece(p, datos));
+    return { planta, numero, portico: p, despiece: d, armados, armado: d.barras.length + d.cercos.length > 0 };
   });
 }
 

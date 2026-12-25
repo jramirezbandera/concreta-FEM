@@ -9,7 +9,7 @@
  * (`despieceVigas.ts`) y el dibujo del pórtico de Resultados · Comprobación.
  */
 import type { ApoyoPieza, Consultas } from "../compilador/consultas.ts";
-import type { Vec2 } from "../compilador/fisico.ts";
+import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import { formaSeccion } from "../secciones/forma.ts";
 import { DATOS_ARMADO, DIAMETROS, type DatosArmado } from "./armado.ts";
 import { COT_THETA_CORTANTE } from "./concreta/data/factors.ts";
@@ -326,4 +326,45 @@ export function datosDespiece(p: Portico, d?: DatosArmado): DatosDespiece {
 /** El pórtico de una viga; null si la viga no existe. */
 export function porticoDe(q: Consultas, viga: string): Portico | null {
   return porticosDe(q).find((p) => p.vigas.some((v) => v.id === viga)) ?? null;
+}
+
+/** Dos pórticos a menos de esto van en la misma fila al numerarlos, m. */
+const MISMA_FILA = 0.25;
+
+/**
+ * Los pórticos de hormigón con su número en su planta: es el de los planos y el del banco de armado.
+ * De la planta de abajo a la de arriba y, en cada una, los que van según X por filas (de arriba abajo)
+ * y después los otros por columnas (de izquierda a derecha). `f`, el modelo dibujado: las vigas de
+ * cimentación que entran en el cálculo no están en él y tienen su propio plano.
+ */
+export function porticosNumerados(q: Consultas, f: ModeloFisico): { planta: string; numero: number; portico: Portico }[] {
+  const puntos = new Map((f.vigas ?? []).map((v) => [v.id, v.puntos as Vec2[]]));
+  const suyos = porticosDe(q)
+    .filter((p) => p.vigas.every((v) => puntos.has(v.id)) && p.vanos.some((v) => v.geometria))
+    .map((p) => {
+      const extremo = (i: number, fin: boolean): Vec2 => {
+        const v = p.vigas[i]!;
+        const ps = puntos.get(v.id)!;
+        return fin === v.invertida ? ps[0]! : ps[ps.length - 1]!;
+      };
+      const [a, b] = [extremo(0, false), extremo(p.vigas.length - 1, true)];
+      return { p, m: [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2] as Vec2, ancho: Math.abs(b[0] - a[0]) >= Math.abs(b[1] - a[1]) };
+    });
+  type Suyo = (typeof suyos)[number];
+  /** Por filas (o columnas): las de coordenadas seguidas a menos de `MISMA_FILA` son la misma. */
+  const porFilas = (xs: Suyo[], t: (x: Suyo) => number, s: (x: Suyo) => number): Suyo[] => {
+    const o = [...xs].sort((x, y) => t(x) - t(y) || s(x) - s(y) || (x.p.id < y.p.id ? -1 : 1));
+    const filas: Suyo[][] = [];
+    for (const x of o) {
+      const u = filas[filas.length - 1];
+      if (u && t(x) - t(u[u.length - 1]!) <= MISMA_FILA) u.push(x);
+      else filas.push([x]);
+    }
+    return filas.flatMap((x) => x.sort((u, v) => s(u) - s(v) || t(u) - t(v) || (u.p.id < v.p.id ? -1 : 1)));
+  };
+  return [...f.plantas].reverse().flatMap((planta) => {
+    const de = suyos.filter((x) => x.p.planta === planta.id);
+    const orden = [...porFilas(de.filter((x) => x.ancho), (x) => -x.m[1], (x) => x.m[0]), ...porFilas(de.filter((x) => !x.ancho), (x) => x.m[0], (x) => -x.m[1])];
+    return orden.map(({ p }, i) => ({ planta: planta.id, numero: i + 1, portico: p }));
+  });
 }

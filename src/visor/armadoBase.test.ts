@@ -1,6 +1,6 @@
 /**
  * CO6 (`docs/fem3d/comprobaciones.md` §8.20): la armadura base de una losa, barra a barra; el armado de
- * las losas en el 3D con el objeto de cada línea; y el sólido sin los casetones de los reticulares.
+ * las losas en el 3D, con lo que se ve y lo que se elige; y el sólido sin los casetones de los reticulares.
  */
 import { describe, expect, it } from "vitest";
 import { regionesLosas } from "../agente/render/armado.ts";
@@ -8,9 +8,10 @@ import { nerviosLosa } from "../compilador/abacos.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { Losa, ModeloFisico, Vec2 } from "../compilador/fisico.ts";
 import type { ArmadoForjado } from "../comprobaciones/armado.ts";
+import { cercosDibujados, puntosCercos } from "../comprobaciones/dibujoArmado.ts";
 import { baseDibujada, BARRAS_BASE_MAXIMAS, DESVIO_BASE } from "./armadoBase.ts";
-import { armadoLosas3D } from "./armadoLosas3d.ts";
-import { CLASE_BASE, CLASE_CERCOS, SIN_OBJETO } from "./diagramas3d.ts";
+import type { Barra3D } from "./armaduras/espacio.ts";
+import { barrasLosas } from "./armaduras/losas.ts";
 import { piezasSolido, volumen } from "./solido.ts";
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
@@ -86,40 +87,79 @@ describe("§8.20: la armadura base de una losa, barra a barra", () => {
   });
 });
 
-describe("§8.20: el armado de las losas en el 3D, con el objeto de cada línea", () => {
-  const armado = { forjados: { L1: A_MACIZA, L2: A_RETICULAR } };
-  const O: [number, number, number] = [0, 0, 0];
+describe("la parrilla de los ábacos de un reticular", () => {
+  const A: ArmadoForjado = { ...A_RETICULAR, abacos: { "x-inf": parrilla, "x-sup": { diametro: 16, separacion: 150 }, "y-inf": parrilla, "y-sup": parrilla } };
 
-  it("cada línea lleva su refuerzo o sus cercos, con los ids de la planta", () => {
-    const d = armadoLosas3D(MODELO, O, armado, undefined, { planta: null });
-    expect(d.objetos).toEqual(["L1/R1", "L2/R1", "L2/C1"]);
-    const n = d.lineas.length / 6;
-    expect([d.signoLinea.length, d.objetoLinea!.length, d.claseLinea!.length]).toEqual([n, n, n]);
-    expect([...d.objetoLinea!].every((k) => k < d.objetos!.length)).toBe(true);
-    // Los cercos, en su clase y a media altura de su losa (canto 0,30)
-    const cercos = [...d.objetoLinea!.keys()].filter((i) => d.objetos![d.objetoLinea![i]!] === "L2/C1");
-    expect(cercos.length).toBe(4);
-    for (const i of cercos) {
-      expect(d.claseLinea![i]).toBe(CLASE_CERCOS);
-      expect(d.lineas[6 * i + 2]).toBeCloseTo(cotasPlantas(MODELO.plantas)[0]! - 0.15, 5);
+  it("las dos caras y las dos direcciones, a su separación y dentro del ábaco; los nervios, como sin ella", () => {
+    const b = baseDibujada(RETICULAR, A, regiones.get("L2"));
+    const suyas = b.filter((x) => x.abacos);
+    expect(suyas.map((x) => [x.armadura, x.cara, x.diametro])).toEqual([["x-inf", "inferior", 12], ["x-sup", "superior", 16], ["y-inf", "inferior", 12], ["y-sup", "superior", 12]]);
+    // 1,20 m: 6 barras a 200 y 8 a 150, de borde a borde del ábaco
+    expect(suyas.map((x) => x.tramos.length)).toEqual([6, 8, 6, 6]);
+    for (const t of suyas.flatMap((x) => x.tramos)) {
+      expect(Math.hypot(t[1][0] - t[0][0], t[1][1] - t[0][1])).toBeCloseTo(1.2, 9);
+      for (const q of t) expect(q[0] >= 10 - 1e-9 && q[0] <= 11.2 + 1e-9 && q[1] >= -1e-9 && q[1] <= 1.2 + 1e-9).toBe(true);
     }
-    // El refuerzo por nervio: su contorno y una barra por cada uno de sus dos nervios
-    expect([...d.objetoLinea!].filter((k) => d.objetos![k] === "L2/R1")).toHaveLength(4 + 2);
+    expect(b.filter((x) => !x.abacos)).toEqual(baseDibujada(RETICULAR, A_RETICULAR, regiones.get("L2")));
   });
 
-  it("la base, sólo si se pide: más tenue, sin objeto, y lo demás igual", () => {
-    const sin = armadoLosas3D(MODELO, O, armado, undefined, { planta: null });
-    const con = armadoLosas3D(MODELO, O, armado, undefined, { planta: null, base: true });
-    expect([...sin.claseLinea!].includes(CLASE_BASE)).toBe(false);
-    const base = [...con.claseLinea!.keys()].filter((i) => con.claseLinea![i] === CLASE_BASE);
-    expect(base.length).toBeGreaterThan(50);
-    for (const i of base) expect(con.objetoLinea![i]).toBe(SIN_OBJETO);
-    expect(con.objetos).toEqual(sin.objetos);
-    expect(con.lineas.length - 6 * base.length).toBe(sin.lineas.length);
-    // Con una cara, la base de esa cara
-    const inf = armadoLosas3D(MODELO, O, armado, undefined, { planta: null, base: true, cara: "inferior" });
-    expect([...inf.signoLinea].every((x) => x === 0)).toBe(true);
-    expect(armadoLosas3D(MODELO, O, armado, undefined, { planta: null, base: true, cara: "cercos" }).objetos).toEqual(["L2/C1"]);
+  it("en el 3D, también con los ábacos dados por pilares, y la inferior junto a la cara de abajo", () => {
+    const m = {
+      ...MODELO,
+      secciones: [{ id: "S", forma: "rectangular", b: 0.3, h: 0.3, material: "HA" }],
+      pilares: [{ id: "P", x: 13, y: 2.5, desde: "PB", hasta: "P1", seccion: "S" }],
+      losas: [{ ...RETICULAR, reticular: { intereje: 0.8, nervio: 0.12, capa: 0.05, abacosPilares: { lado: 1.6 } } }],
+    } as unknown as ModeloFisico;
+    const de = (a: ArmadoForjado) => barrasLosas(m, { forjados: { L2: { base: a.base, ...(a.abacos ? { abacos: a.abacos } : {}) } } }, undefined, { cara: "inferior" });
+    const [con, sin] = [de(A), de(A_RETICULAR)];
+    // 1,60 m a 200: 8 según X y 8 según Y
+    const nuevas = con.filter((b) => b.d === 12);
+    expect(nuevas).toHaveLength(16);
+    expect(con.length - sin.length).toBe(16);
+    const abajo = cotasPlantas(m.plantas)[0]! - 0.3;
+    // A 30 mm de recubrimiento y medio Ø12; las de Y, por dentro de las de X
+    expect(new Set(nuevas.map((b) => Math.round((b.p[0]![2] - abajo) * 1e6) / 1e6))).toEqual(new Set([0.036, 0.048]));
+  });
+});
+
+describe("el armado de las losas en el espacio: lo que se ve y lo que se elige", () => {
+  const armado = { forjados: { L1: A_MACIZA, L2: A_RETICULAR } };
+  const de = (o?: Parameters<typeof barrasLosas>[3]) => barrasLosas(MODELO, armado, undefined, o);
+  const arriba = cotasPlantas(MODELO.plantas)[0]!;
+  const deBase = (b: Barra3D) => b.elige === undefined;
+
+  it("cada refuerzo y cada zona de cercos se eligen con los ids de la planta; la base, con su losa", () => {
+    expect([...new Set(de().flatMap((b) => b.elige ?? []))].sort()).toEqual(["L1/R1", "L2/C1", "L2/R1"]);
+    expect(new Set(de().filter(deBase).map((b) => b.grupo))).toEqual(new Set(["longitudinal", "superior"]));
+  });
+
+  it("los cercos de los nervios: uno por punto de la planta, cerrado, de su nervio y dentro del canto", () => {
+    const cs = de({ cara: "cercos" });
+    const z = cercosDibujados(RETICULAR.eje1, A_RETICULAR, true)[0]!;
+    expect(cs).toHaveLength(puntosCercos(z, nerviosLosa(RETICULAR)).length);
+    for (const c of cs) {
+      expect(c).toMatchObject({ cerrada: true, d: 6, grupo: "cercos", pieza: "L2", elige: "L2/C1", tipo: "losa", planta: "P1" });
+      expect(c.p).toHaveLength(4);
+      const zs = c.p.map((p) => p[2]);
+      // A un recubrimiento (30 mm) y medio diámetro de las dos caras
+      expect(Math.max(...zs)).toBeCloseTo(arriba - 0.033, 9);
+      expect(Math.min(...zs)).toBeCloseTo(arriba - 0.3 + 0.033, 9);
+      // Los nervios según Y: el cerco, a través, en los 12 cm del suyo
+      const xs = c.p.map((p) => p[0]);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(0.12 - 0.066, 9);
+    }
+    // Los de una maciza van por metro: rama a rama
+    const maciza = barrasLosas(MODELO, { forjados: { L1: { ...A_MACIZA, cercos: [{ direccion: "x", s: [4, 5], t: [1, 2], cercos: { diametro: 8, separacion: 100, ramas: 5 } }] } } }, undefined, { cara: "cercos" });
+    expect(maciza).toHaveLength(10 * 5);
+    expect(maciza.every((b) => b.p.length === 2 && b.p[0]![0] === b.p[1]![0] && b.p[0]![1] === b.p[1]![1])).toBe(true);
+  });
+
+  it("sin la base, lo demás igual; con una cara, sólo la suya", () => {
+    expect(de({ base: false })).toEqual(de().filter((b) => !deBase(b)));
+    const inf = de({ cara: "inferior" });
+    expect(new Set(inf.map((b) => b.grupo))).toEqual(new Set(["longitudinal", "refuerzo"]));
+    expect(new Set(inf.flatMap((b) => b.elige ?? []))).toEqual(new Set(["L2/R1"]));
+    expect(new Set(de({ cara: "superior", base: false }).map((b) => b.elige))).toEqual(new Set(["L1/R1"]));
   });
 });
 

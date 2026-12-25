@@ -1760,6 +1760,7 @@
   - **Aviso `comprobacion/fabrica-entrega`:** forjado por un solo lado y sin escribir cuánto entra en el muro.
   - **FA4, los casetones, aparcado por el usuario;** lo siguiente es la escalera básica (§9). **FA3-a y FA3-b, confirmadas por el usuario el 2026-12-25.** Los bancos de Chrome no se han pasado.
 - **2026-12-24: una carga lineal hasta el borde de una losa inclinada no compilaba** (de la prueba de uso; `auditoria-4.md` §11). La pendiente de su línea se mide ahora una vez por recta dibujada, no lado a lado. Prueba: `inclinacion.test.ts`.
+- **2026-12-24: la pendiente de los forjados, en la planta** (de la prueba de uso; `docs/fem3d/losas-inclinadas.md` §22). Una flecha hacia donde baja, la cota de los bordes de arriba y de abajo, y la pendiente en el rótulo también en paños y rampas. En la app y en `fem render`. El cálculo no cambia. Los bancos de Chrome no se han pasado.
 - **2026-12-24: CP, las cargas por plantas** (de la prueba de uso; `docs/fem3d/cargas-planta.md`). En Cargas, «Por plantas»: las cargas muertas y el uso de cada planta, de una vez en todos sus forjados.
   - **Sin ningún dato nuevo en el proyecto:** escribe una carga de superficie por forjado y caso, y lo que enseña sale de las que hay (`src/editor/cargasPlanta.ts`). Lo demás (zonas, lineales, otros casos) no se toca.
   - **Un forjado dibujado después** lleva lo que ya llevan todos los de su planta (casilla en Forjado), y la revisión avisa del que se queda sin cargas (`sensatez/forjado-sin-carga`).
@@ -1788,6 +1789,10 @@
 - **2026-12-25: la flexión lateral de las vigas, y las zapatas en el 3D** (de la prueba de uso; `comprobaciones.md` §8.64). El cálculo no cambia.
   - **CO2-o:** una viga de hormigón a la que empuja un forjado inclinado ya no queda «sin comprobar»: flexión esviada con la sección exacta y cortante en las dos direcciones (`comprobar/vigaLateral.ts`). La fisuración y la flecha de lado, no. Auditada y confirmada por el usuario.
   - **Zapata, Zapata corrida y Encepado,** también en el 3D (clic o ventana). Una tensión admisible de menos de 50 kPa avisa de la unidad (`avisoTension`).
+- **2026-12-25: Losas y Punzonamiento, en el 3D como los pilares y las vigas, y la flecha de la pendiente hacia donde sube** (de la prueba de uso; `docs/fem3d/armado-3d.md` §1). El cálculo no cambia.
+  - **El hormigón translúcido con sus barras,** también en esas dos pestañas, y la parrilla de los ábacos, que no se dibujaba en ningún sitio: los cercos de las losas y la superficie crítica del punzonamiento en todo el canto. `src/visor/punzonamiento3d.ts`; `armadoLosas3d.ts` desaparece.
+  - **En un forjado inclinado, el perímetro va en su plano.** Quien dibuje algo sobre una losa toma la cota de `inclinacionFisico(f).cotaLosa`, no la de la planta.
+  - **La flecha de una pendiente señala siempre hacia donde sube** (decisión del usuario, el convenio de arquitectura), en la app y en los planos. Los bancos de Chrome no se han pasado.
 - **2026-12-25: ES1 hecho, las escaleras de hormigón en el cálculo, por `fem`** (`docs/fem3d/escaleras.md` §10). Sin ellas, los mismos bits.
   - **`escaleras`** en el modelo: rectas, en L y en U, con el rellano en un murete suyo, en un muro o en una viga. Se calculan aparte, como vigas que deslizan (`src/compilador/escaleras.ts`), y pasan sus reacciones al edificio como cargas. `fem consultar escaleras`.
   - **Quien lea `modelo.cargas` no ve las suyas:** salen de `resolverEscaleras`, y en las consultas, de `Consultas.escaleras`.
@@ -1803,6 +1808,7 @@
   - **Se propone sólo donde no caben dos.** No vale en vigas de más de 15 cm ni para armar una torsión.
   - **Quien lea `cerco` de `seccionVigaArmada`** tiene que mirar `gancho`: entonces no es un rectángulo cerrado.
   - **Por confirmar por el usuario:** los 15 cm. Los bancos de Chrome no se han pasado.
+- **2026-12-25: de un pórtico a otro sin salir del banco de armado** (de la prueba de uso; `comprobaciones.md` §8.68). Flechas a los lados del nombre, con el número de los planos (`porticosNumerados`); en los demás tipos, de fila en fila. El cuadro de pilares ya no se queda tapado por el panel de abajo maximizado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

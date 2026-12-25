@@ -25,7 +25,7 @@
  * llaman a lo que da la orden de comprobar del agente. El armado va en cada pedido.
  */
 import { TablaEnColumnas } from "../componentes/TablaEnColumnas.tsx";
-import { ChevronDown, Lock, Wand2 } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Lock, Wand2 } from "lucide-react";
 import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import { avisoTension, type ObraProyecto } from "../../../src/agente/obra.ts";
@@ -38,8 +38,10 @@ import type { Operacion } from "../../../src/editor/operaciones.ts";
 import { conElemento, conZona } from "../../../src/editor/refuerzosPlanta.ts";
 import type { CaraDibujada } from "../../../src/visor/armadoPlanta.ts";
 import { COLOR_APROVECHAMIENTO, obraZapatasDeObra, PIEZA_MICROPILOTE, type DatosArmar, type DatosEsfuerzosArmado, type FichaComprobacion, type FilaModulo, type ObraZapatas, type ParteComprobada, type TipoComprobacion } from "../../../src/visor/comprobaciones.ts";
+import { paradasDe, parteDeParada } from "../../../src/visor/recorrido.ts";
 import { CLASES } from "../../../src/visor/comprobacionVistas.ts";
 import type { PiezasArmadas } from "../../../src/visor/armaduras3d.ts";
+import type { OpcionesLosas } from "../../../src/visor/armaduras/losas.ts";
 import type { TipoElegible } from "../../../src/visor/protocolo.ts";
 import { ALTO_DOCK_MINIMIZADO, altoMedioDock, Chip, Disposicion, Herramienta, MenuFlotante, Segmentado, Separador } from "../armazon/Disposicion.tsx";
 import { Situacion } from "../armazon/Situacion.tsx";
@@ -238,7 +240,7 @@ const RETICULA: { id: "si" | "no"; nombre: string; title: string }[] = [
   { id: "no", nombre: "No", title: "Sin los casetones, en la planta y en el 3D: sólo el armado" },
 ];
 const BASE: { id: "si" | "no"; nombre: string; title: string }[] = [
-  { id: "si", nombre: "Sí", title: "También la armadura base, barra a barra y más fina, en la planta y en el 3D: en un reticular, una línea por nervio" },
+  { id: "si", nombre: "Sí", title: "También la armadura base, barra a barra: en la planta, más fina; en el 3D, con su diámetro" },
   { id: "no", nombre: "No", title: "Sólo los refuerzos y los cercos: la armadura base es de toda la losa y va en la leyenda" },
 ];
 const EN_3D: { id: "pestana" | "obra"; nombre: string; title: string }[] = [
@@ -310,43 +312,33 @@ const motivoCorto = (s: string) => {
   return i > 0 ? s.slice(0, i) : s;
 };
 
-/**
- * §8.16: el 3D de Comprobación con las losas a la vista: los refuerzos de las losas barra a barra, en la
- * cota de su cara (los superiores en rojo y los inferiores en azul), sobre el modelo en alámbrico.
- */
-function Armado3DLosas({ armado, cara, datos, base, reticula }: { armado: ArmadoProyecto | undefined; cara: CaraDibujada; datos: DatosArmado; base: boolean; reticula: boolean }) {
-  const { proyecto } = useVisor();
-  const r = usePedido(proyecto.cliente, { tipo: "armado-losas-3d", planta: null, ...(armado ? { armado } : {}), ...(cara !== "todas" ? { cara } : {}), ...(base ? { base } : {}), datos });
-  return <Fuente3DModelo casetones={reticula} elegibles={ELEGIBLES.losas} resultados={{ diagramas: r.datos, leyenda: r.datos ? { leyenda: r.datos.leyenda, tituloLeyenda: "Armado de las losas", notas: r.datos.notas } : null, cargando: r.cargando }} />;
-}
-
 /** Las piezas cuyas barras dibuja el 3D de cada pestaña; de las demás no hay despiece en el espacio. */
-const BARRAS_3D: Partial<Record<TipoComprobacion, PiezasArmadas[]>> = { pilares: ["pilares"], vigas: ["vigas"], muros: ["muros"], zapatas: ["cimentacion"] };
+const BARRAS_3D: Partial<Record<TipoComprobacion, PiezasArmadas[]>> = { pilares: ["pilares"], vigas: ["vigas"], losas: ["losas"], muros: ["muros"], zapatas: ["cimentacion"] };
 
 /** El armado en 3D: las barras de la pestaña, o las de toda la obra (sin `de`), dentro del hormigón translúcido. */
-function Armaduras3DComprobacion({ de, tipo, armado, obra, nudos }: { de?: PiezasArmadas[]; /** Las barras, colocadas en cada nudo. */ nudos?: { obraZapatas: ObraZapatas }; tipo: TipoComprobacion; armado: ArmadoProyecto | undefined; obra: ObraProyecto | undefined }) {
+function Armaduras3DComprobacion({ de, tipo, armado, obra, nudos, losas, reticula = false }: { /** Qué se ve de las losas. */ losas?: OpcionesLosas; /** Con los casetones de los reticulares. */ reticula?: boolean; de?: PiezasArmadas[]; /** Las barras, colocadas en cada nudo. */ nudos?: { obraZapatas: ObraZapatas }; tipo: TipoComprobacion; armado: ArmadoProyecto | undefined; obra: ObraProyecto | undefined }) {
   const { proyecto } = useVisor();
-  const r = usePedido(proyecto.cliente, { tipo: "armaduras-3d", ...(de ? { de } : {}), ...(nudos ? { nudos } : {}), ...(armado ? { armado } : {}), ...(obra ? { obra } : {}) });
+  const r = usePedido(proyecto.cliente, { tipo: "armaduras-3d", ...(de ? { de } : {}), ...(nudos ? { nudos } : {}), ...(losas ? { losas } : {}), ...(armado ? { armado } : {}), ...(obra ? { obra } : {}) });
   const encepados = encepadosDibujo(armado, obra);
   return (
     <Fuente3DModelo
-      casetones={false}
+      casetones={reticula}
       elegibles={tipo === "zapatas" || tipo === "encepados" ? [...ELEGIBLES[tipo], "zapata"] : ELEGIBLES[tipo]}
       zapatas={armado?.zapatas ?? {}}
       vigasCimentacion={armado?.vigasCimentacion ?? {}}
       zapatasCombinadas={armado?.zapatasCombinadas ?? {}}
       zapatasCorridas={armado?.zapatasCorridas ?? {}}
       {...(encepados ? { encepados } : {})}
-      resultados={{ armaduras: r.datos ?? null, leyenda: r.datos ? { leyenda: r.datos.leyenda, tituloLeyenda: "Armado", notas: r.datos.notas } : null, cargando: r.cargando, ...(r.datos && !r.datos.barras ? { aviso: "No hay barras que dibujar: ninguna pieza tiene su armado." } : {}) }}
+      resultados={{ armaduras: r.datos ?? null, leyenda: r.datos ? { leyenda: r.datos.leyenda, tituloLeyenda: "Armado", notas: r.datos.notas } : null, cargando: r.cargando, ...(r.datos && !r.datos.barras ? { aviso: losas && Object.keys(armado?.forjados ?? {}).length ? "No hay barras que dibujar de lo que se ve: mire «Se ve» y «Base»." : "No hay barras que dibujar: ninguna pieza tiene su armado." } : {}) }}
     />
   );
 }
 
-/** §8.21: el 3D de Comprobación con el punzonamiento a la vista: el perímetro crítico y los de cercos de cada unión, sobre su losa. */
+/** §8.21: el 3D de Comprobación con el punzonamiento a la vista: la superficie crítica de cada unión y las ramas de sus cercos, dentro del hormigón translúcido. */
 function Punzonamiento3D({ armado, datos }: { armado: ArmadoProyecto | undefined; datos: DatosArmado }) {
   const { proyecto } = useVisor();
   const r = usePedido(proyecto.cliente, { tipo: "punzonamiento-3d", ...(armado ? { armado } : {}), datos });
-  return <Fuente3DModelo elegibles={ELEGIBLES.punzonamiento} resultados={{ diagramas: r.datos, leyenda: r.datos ? { leyenda: r.datos.leyenda, tituloLeyenda: "Punzonamiento", notas: r.datos.notas } : null, cargando: r.cargando }} />;
+  return <Fuente3DModelo casetones={false} elegibles={ELEGIBLES.punzonamiento} resultados={{ diagramas: r.datos, armaduras: r.datos?.armaduras ?? null, leyenda: r.datos ? { leyenda: r.datos.leyenda, tituloLeyenda: "Punzonamiento", notas: r.datos.notas } : null, cargando: r.cargando }} />;
 }
 
 const COLORES_CLASES = CLASES.map((c) => COLOR_APROVECHAMIENTO[c]);
@@ -657,6 +649,68 @@ function EsfuerzosVano({ ficha, esfuerzos }: { ficha: FichaComprobacion; esfuerz
   );
 }
 
+/** Las flechas del banco (§8.68): dónde se está y a dónde llevan (null, no hay más). */
+interface PasosBanco {
+  sitio: string;
+  anterior: string | null;
+  siguiente: string | null;
+  ir: (paso: -1 | 1) => void;
+}
+
+/** La flecha que se acaba de usar: el banco de la pieza siguiente es otro (y se monta más de una vez mientras llega), y el foco sigue en ella hasta que se pulsa en otro sitio. */
+let flechaUsada: -1 | 1 | null = null;
+
+/** El nombre de la pieza entre sus dos flechas. */
+function TituloBanco({ pasos, children }: { pasos?: PasosBanco | null; children: ReactNode }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (flechaUsada === null || (document.activeElement && document.activeElement !== document.body)) return;
+    const b = ref.current?.querySelector<HTMLButtonElement>(`[data-paso="${flechaUsada}"]`);
+    if (!b) return;
+    // (en el último, la otra flecha)
+    (b.disabled ? ref.current?.querySelector<HTMLButtonElement>("[data-paso]:not(:disabled)") : b)?.focus({ preventScroll: true });
+  });
+  useEffect(() => {
+    const soltar = (e: PointerEvent) => {
+      if (!(e.target as Element | null)?.closest?.("[data-paso]")) flechaUsada = null;
+    };
+    window.addEventListener("pointerdown", soltar, true);
+    return () => window.removeEventListener("pointerdown", soltar, true);
+  }, []);
+  const flecha = (paso: -1 | 1) => {
+    const a = paso < 0 ? pasos!.anterior : pasos!.siguiente;
+    const nombre = paso < 0 ? "Anterior" : "Siguiente";
+    return (
+      <button
+        type="button"
+        className="ib"
+        data-paso={paso}
+        aria-label={nombre}
+        disabled={a === null}
+        title={a === null ? undefined : `${nombre}: ${a}`}
+        onClick={() => {
+          flechaUsada = paso;
+          pasos!.ir(paso);
+        }}
+      >
+        {paso < 0 ? <ChevronLeft size={16} /> : <ChevronRight size={16} />}
+      </button>
+    );
+  };
+  const nombre = <strong className="mono text-[13px] text-text-primary">{children}</strong>;
+  if (!pasos) return nombre;
+  return (
+    <span ref={ref} className="banco-pasos">
+      {flecha(-1)}
+      {nombre}
+      {flecha(1)}
+      <small className="text-text-tertiary" data-pasos>
+        {pasos.sitio}
+      </small>
+    </span>
+  );
+}
+
 /**
  * El banco de armado de una parte, en el panel de abajo. Arriba, la pieza, su estado y los botones.
  * Debajo, a lo ancho: su dibujo a escala (el despiece del pórtico de una viga; el croquis de las
@@ -665,6 +719,7 @@ function EsfuerzosVano({ ficha, esfuerzos }: { ficha: FichaComprobacion; esfuerz
  */
 function BancoArmado({
   tipo,
+  pasos,
   ficha: propia,
   probar,
   proponer,
@@ -687,6 +742,8 @@ function BancoArmado({
   vigente: ArmadoProyecto | undefined;
   /** Con una propuesta en marcha no se edita: se escribe al acabar. */
   bloqueado?: boolean;
+  /** §8.68: al pórtico o a la pieza anterior y siguiente, sin volver a la tabla. */
+  pasos?: PasosBanco | null;
   /** Se está comprobando (lo último escrito, o el vano recién elegido). */
   cargando?: boolean;
   /** De una viga: los apoyos del vano, de izquierda a derecha en el despiece, y si va dibujada al revés. */
@@ -795,9 +852,9 @@ function BancoArmado({
   return (
     <div ref={banco} className="banco-armado" data-banco-armado data-tipo={tipo}>
       <header className="banco-cabecera">
-        <strong className="mono text-[13px] text-text-primary">
+        <TituloBanco pasos={pasos}>
           {ficha.pieza} · {ficha.parte}
-        </strong>
+        </TituloBanco>
         <span className={`pill ${e.tono}`}>
           {e.texto}
           {ficha.aprovechamiento !== null ? ` · ${aprov(ficha.aprovechamiento)}` : ""}
@@ -1290,12 +1347,21 @@ export function ModoComprobacion({
   const [dibujo, setDibujo] = useState<Dibujo>("armado");
   const [verPilares, setVerPilares] = useState<VerPilares>(leerVerPilares);
   const enCuadro = modo === "pilares" && verPilares === "cuadro";
+  // El cuadro va en el sitio de las vistas: con el panel de abajo maximizado no se vería (también al entrar en Pilares con él puesto)
+  const quitarMaximizado = () => {
+    if (panVivo.current.dock && panVivo.current.max) panVivo.current.poner({ max: false });
+  };
+  useEffect(() => {
+    if (enCuadro) quitarMaximizado();
+  }, [enCuadro]);
   // «Armado | Aprovechamiento» sólo donde cambia algo: la planta; en las losas, también el 3D; en los muros, las tres
   const vistas = useVistas();
   const [cara, setCara] = useState<CaraDibujada>("todas");
   /** Los casetones de los reticulares, de fondo del armado de las losas. */
   const [reticula, setReticula] = useState(true);
+  // La armadura base: en la planta taparía los refuerzos; en el 3D es el armado de la losa
   const [base, setBase] = useState(false);
+  const [base3D, setBase3D] = useState(true);
   const [anadir, setAnadir] = useState<string>("");
   const [anadirEn, setAnadirEn] = useState<"nervios" | "abacos">("nervios");
   const [avisoPlanta, setAvisoPlanta] = useState<string | null>(null);
@@ -1362,6 +1428,7 @@ export function ModoComprobacion({
   // (con todas las piezas de acero o de madera no hay armado que dibujar)
   const sinArmado = !!d && d.partes.length > 0 && d.partes.every((p) => p.origen === "acero" || p.origen === "madera" || p.origen === "fabrica" || p.origen === "no-aplica") && tipo !== "punzonamiento";
   const en3D = vistas.vistas.slice(0, vistasDe(vistas.disposicion)).some((v) => v.tipo === "3d");
+  const activa3D = vistas.vistas[vistas.activa]?.tipo === "3d";
   // El armado en 3D: las barras de la pestaña o las de toda la obra
   const [todaLaObra, setTodaLaObra] = useState(false);
   // Los nudos: con su pestaña abierta, el 3D lleva las barras de pilares y vigas donde caben
@@ -1846,6 +1913,7 @@ export function ModoComprobacion({
           valor={verPilares}
           onCambio={(v) => {
             setVerPilares(v);
+            quitarMaximizado();
             try {
               localStorage.setItem(CLAVE_VER_PILARES, v);
             } catch {
@@ -1857,7 +1925,7 @@ export function ModoComprobacion({
       {modo && conDibujo && !enCuadro && <Segmentado etiqueta="Dibujo" opciones={DIBUJOS} valor={dibujo} onCambio={setDibujo} />}
       {modo && en3D && dibujo === "armado" && !enCuadro && <Segmentado etiqueta="En 3D" opciones={EN_3D} valor={todaLaObra ? "obra" : "pestana"} onCambio={(v) => setTodaLaObra(v === "obra")} />}
       {tipo === "losas" && dibujo === "armado" && <Segmentado etiqueta="Se ve" opciones={CARAS} valor={cara} onCambio={setCara} />}
-      {tipo === "losas" && dibujo === "armado" && <Segmentado etiqueta="Base" opciones={BASE} valor={base ? "si" : "no"} onCambio={(v) => setBase(v === "si")} />}
+      {tipo === "losas" && dibujo === "armado" && <Segmentado etiqueta="Base" opciones={BASE} valor={(activa3D ? base3D : base) ? "si" : "no"} onCambio={(v) => (activa3D ? setBase3D : setBase)(v === "si")} />}
       {tipo === "losas" && dibujo === "armado" && hayReticular && <Segmentado etiqueta="Retícula" opciones={RETICULA} valor={reticula ? "si" : "no"} onCambio={(v) => setReticula(v === "si")} />}
       {editable && (
         <div role="group" aria-label="Añadir a una losa" className="flex items-center gap-1.5">
@@ -2202,6 +2270,23 @@ export function ModoComprobacion({
   );
   const avisos = !modo ? <Vacio titulo="Elija una pieza">Los avisos son los de lo que se comprueba: elija una pieza o el tipo, en la barra.</Vacio> : d && diagnosticos.length > 0 ? <ListaDiagnosticos ds={diagnosticos} onObjeto={(id) => setElegidos([id])} acciones={{ "nudo/no-caben": irANudos, "nudo/viga-por-dentro": irANudos }} /> : <Vacio titulo="Sin avisos" />;
 
+  // §8.68: las flechas del banco. En las vigas, de pórtico en pórtico, con el número de los planos; en lo demás, de fila en fila de la tabla
+  const paradas = useMemo(() => (d ? paradasDe(d.partes, d.porticos) : []), [d]);
+  const parada = elegida ? paradas.findIndex((x) => x.claves.includes(elegida.clave)) : -1;
+  const pasos: PasosBanco | null =
+    parada < 0 || !d || paradas.length < 2
+      ? null
+      : {
+          sitio: paradas[parada]!.sitio,
+          anterior: paradas[parada - 1]?.nombre ?? null,
+          siguiente: paradas[parada + 1]?.nombre ?? null,
+          ir: (paso) => {
+            const x = paradas[parada + paso];
+            const p = x && d.partes.find((y) => y.clave === parteDeParada(x, d.partes));
+            if (p) elegir(p);
+          },
+        };
+
   // Al pasar de un vano a otro del pórtico, el banco no espera a la comprobación: su armado ya se sabe
   const fichaBanco: FichaComprobacion | null = ficha ?? (elegida && portico && elegida.origen !== "acero" ? { ...elegida, filas: [], datos: [], pendientes: [], armado: { tipo: "vigas" }, geometria: { tipo: "vigas", luz: 0, apoyos: [null, null] }, recubrimiento: d?.datos.recubrimiento ?? 30 } as unknown as FichaComprobacion : null);
   const vanoDelBanco = elegida && portico ? portico.portico.vanos.find((v) => v.clave === elegida.clave) : undefined;
@@ -2218,13 +2303,22 @@ export function ModoComprobacion({
       Aquí se dibuja a escala{tipo === "vigas" ? ", con el despiece de su pórtico (la alineación entera de la que forma parte)," : ""} y se {sinArmado ? "prueban otras secciones" : "cambia su armado"}.
     </Vacio>
   ) : !fichaBanco ? (
-    <p className="nota">{f.diagnosticos ? f.diagnosticos.map((x) => textoApp(x.mensaje)).join(" ") : "Comprobando…"}</p>
+    // (las flechas siguen en su sitio mientras llega la ficha: se puede pasar de largo)
+    <>
+      <header className="banco-cabecera">
+        <TituloBanco pasos={pasos}>
+          {elegida.pieza} · {elegida.parte}
+        </TituloBanco>
+      </header>
+      <p className="nota">{f.diagnosticos ? f.diagnosticos.map((x) => textoApp(x.mensaje)).join(" ") : "Comprobando…"}</p>
+    </>
   ) : (
     <BancoArmado
       // (los vanos de un pórtico, en el mismo banco: el dibujo y lo que se edita en él siguen al pasar de uno a otro)
       key={portico ? `vigas/${portico.portico.id}` : `${tipo}/${fichaBanco.clave}`}
       tipo={tipo}
       ficha={fichaBanco}
+      pasos={pasos}
       cargando={f.cargando || !ficha}
       vano={vanoBanco}
       vigente={vigente}
@@ -2441,14 +2535,14 @@ export function ModoComprobacion({
               dibuja: "La comprobación",
               elegibles,
               // CO6-d: la planta, con cada parte del color de su aprovechamiento (la escena del worker)
-              ...(barras3D ? { barras3D } : {}),
-              ...(tipo === "losas" && dibujo === "armado" && !proponiendose ? { tresD: () => <Armado3DLosas armado={armado} cara={cara} datos={datosObra} base={base} reticula={reticula} /> } : {}),
+              // (también el punzonamiento va dentro del hormigón translúcido)
+              ...(barras3D || (tipo === "punzonamiento" && !proponiendose) ? { barras3D: true } : {}),
               ...(tipo === "punzonamiento" && !proponiendose ? { tresD: () => <Punzonamiento3D armado={armado} datos={datosObra} /> } : {}),
               // VC3: pilares, vigas, losas (sin el armado dibujado) y zapatas, el sólido del color de su aprovechamiento
               ...(tipo !== "punzonamiento" && !(tipo === "losas" && dibujo === "armado") && !proponiendose ? { tresD: () => <Comprobacion3D tipo={tipo} armado={armado} datos={datosObra} obraZapatas={obraZapatas} /> } : {}),
               // VC3: en el alzado, lo que el plano ve de cada parte, del color de su aprovechamiento (mientras se propone, el modelo)
               alzado: (v: EstadoVista) => <FuenteEscena fuente={v.eje ? { tipo: "alzado", plano: planoAlzado(v.eje, v), ...(!proponiendose ? { comprobacion: { de: tipo, ...(armado ? { armado } : {}), datos: datosObra, obraZapatas, ...(tipo === "muros" && dibujo === "armado" ? { dibujo } : {}) } } : {}) } : null} elegibles={elegibles} />,
-              ...(barras3D ? { tresD: () => <Armaduras3DComprobacion {...(todaLaObra ? {} : { de: enNudos ? (["pilares", "vigas"] as PiezasArmadas[]) : BARRAS_3D[tipo]! })} {...(enNudos ? { nudos: { obraZapatas } } : {})} tipo={tipo} armado={armado3D} obra={proyecto.edicion?.proyecto.obra} /> } : {}),
+              ...(barras3D ? { tresD: () => <Armaduras3DComprobacion {...(todaLaObra ? {} : { de: enNudos ? (["pilares", "vigas"] as PiezasArmadas[]) : BARRAS_3D[tipo]! })} {...(enNudos ? { nudos: { obraZapatas } } : {})} {...(tipo === "losas" ? { losas: { cara, base: base3D }, reticula } : {})} tipo={tipo} armado={armado3D} obra={proyecto.edicion?.proyecto.obra} /> } : {}),
               // Mientras se propone, el modelo, para no enseñar lo de antes
               ...(proponiendose ? { tresD: () => <Fuente3DModelo elegibles={elegibles} /> } : {}),
               // (mientras se propone el armado de lo que se mira, la planta del modelo: la de su armado sale al acabar)
