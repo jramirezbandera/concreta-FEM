@@ -9,7 +9,7 @@
  * acota; una vista, por su dibujo; un cuadro, por su lámina y su título. Puro.
  */
 import type { PlanosProyecto } from "./datos.ts";
-import { cajaPrimitivas, enPapel, esquinasTexto, mPorMm, partesCota, type Caja, type CotaPlano, type Dibujo, type Lamina, type Primitiva, type TextoPlano, type Vec2, type Ventana } from "./dibujo.ts";
+import { esPlanta, cajaPrimitivas, enPapel, esquinasTexto, mPorMm, partesCota, type Caja, type CotaPlano, type Dibujo, type Lamina, type Primitiva, type TextoPlano, type Vec2, type Ventana } from "./dibujo.ts";
 import { mover as desplazar } from "./formato.ts";
 import { claveVista } from "./hojas.ts";
 import { claveOrigen } from "./zonas.ts";
@@ -138,7 +138,7 @@ const NUMEROS = /\uE000E-\d+/g;
 
 /** Una planta se nombra por su lámina; las secciones de los pórticos, también; las demás vistas, por su dibujo (valen en la lámina a la que pasen). */
 function claveDeVista(l: Lamina, v: Ventana): string {
-  if (l.tipo === "replanteo" || l.tipo === "forjados") return `vista|${l.id}`;
+  if (esPlanta(l)) return `vista|${l.id}`;
   return `vista|${/^secciones-\d+$/.test(v.dibujo.id) ? `${l.id}|secciones` : claveVista(l.grupo ?? l.tipo, v.dibujo.id)}`;
 }
 const claveDeCuadro = (clave: string) => `cuadro|${clave}`;
@@ -157,7 +157,7 @@ const pisa = (a: Caja, b: Caja) => Math.min(a[2], b[2]) - Math.max(a[0], b[0]) >
 
 const marcoDe = (l: Lamina): Caja => [20, 10, l.ancho - 10, l.alto - 10];
 /** Por dónde se puede mover una vista: por la hoja o, una planta, por su ventana, que es todo el hueco del dibujo. */
-const limiteVista = (l: Lamina, v: Ventana): Caja => (l.tipo === "replanteo" || l.tipo === "forjados" ? [v.rect[0], v.rect[1], v.rect[0] + v.rect[2], v.rect[1] + v.rect[3]] : marcoDe(l));
+const limiteVista = (l: Lamina, v: Ventana): Caja => (esPlanta(l) ? [v.rect[0], v.rect[1], v.rect[0] + v.rect[2], v.rect[1] + v.rect[3]] : marcoDe(l));
 /** Un desplazamiento, sin que la caja se salga de su límite (si es mayor que él, sin moverse en ese sentido). */
 export function dentroDe(limite: Caja, c: Caja, v: Vec2): Vec2 {
   const uno = (i: 0 | 1) => {
@@ -175,7 +175,7 @@ function colocar(l: Lamina, movidos: NonNullable<PlanosProyecto["movidos"]>, caj
     const m = v.fija ? undefined : movidos[claveDeVista(l, v)];
     let r = v;
     if (m) {
-      const planta = l.tipo === "replanteo" || l.tipo === "forjados";
+      const planta = esPlanta(l);
       const c = cajaVista(v);
       const d = dentroDe(limiteVista(l, v), c, m);
       const k = mPorMm(v.dibujo.escala);

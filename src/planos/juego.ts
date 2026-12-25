@@ -18,7 +18,10 @@ import type { Material, ModeloFisico } from "../compilador/fisico.ts";
 import { mPorMm, type Caja, type Dibujo, type Lamina, type Primitiva, type Vec2, type Ventana } from "./dibujo.ts";
 import { ESCALAS, hoja, marcoYCajetin, ponerCuadros, rectangulo, type Cuadro, type Disposicion, type FilaCuadro, type Formato, type Papel } from "./formato.ts";
 import type { PlanosProyecto } from "./datos.ts";
-import { motivosPiezas, motivosVigas, type MotivosBorrador } from "./estado.ts";
+import { claveBarra, claveViga, motivosPiezas, motivosVigas, type MotivosBorrador } from "./estado.ts";
+import { cuadrosCubierta, tituloCubierta } from "./cuadrosCubierta.ts";
+import { cubiertas, dibujoCubierta, type PlantaCubierta } from "./cubierta.ts";
+import { tablasPerfiles } from "./laminaPerfiles.ts";
 import { laminasForjados, SIMBOLO_PENDIENTE, TEXTO_PENDIENTE } from "./laminasForjados.ts";
 import { laminasViguetas, panosArmables } from "./viguetas.ts";
 import { aplicarAjustes, MARCA_NUMERO } from "./ajustes.ts";
@@ -92,9 +95,14 @@ const cabe = (r: Pick<Replanteo, "dibujo">, w: number, h: number) => {
 
 export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   const f = p.modelo;
-  const plantas = [...f.plantas].reverse().filter((x) => plantaConObra(f, x.id));
+  // Las cubiertas de barras, en su lámina; si el usuario la ha quitado, sus piezas vuelven al replanteo
+  const deCubierta = cubiertas(f);
+  const puestas = deCubierta.filter((c) => !p.planos?.quitadas?.some((id) => id === `cubierta-${c.planta}` || /^-\d+$/.test(id.replace(`cubierta-${c.planta}`, ""))));
+  const enCubierta = new Set(puestas.flatMap((c) => c.piezas.filter((x) => !x.viga).map((x) => x.id)));
+  const sinCubierta: ModeloFisico = enCubierta.size ? { ...f, barras: (f.barras ?? []).filter((b) => !enCubierta.has(b.id)) } : f;
+  const plantas = [...f.plantas].reverse().filter((x) => plantaConObra(sinCubierta, x.id));
   const vacio: Juego = { laminas: [], formato: p.planos?.formato ?? "A2", escala: p.planos?.escala ?? 50, automatico: true, avisos: [], quitadas: [], alzados: [], detalles: [] };
-  if (!plantas.length) return vacio;
+  if (!plantas.length && !deCubierta.length) return vacio;
 
   // Los pórticos: su número va también en el replanteo de su planta
   const numerados = o.consultas ? numerarPorticos(o.consultas, f, p.armado, p.obra?.armado) : [];
@@ -103,7 +111,13 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   const de = (planta: string, escala: number) => {
     const k = `${escala} ${planta}`;
     let r = guardados.get(k);
-    if (!r) guardados.set(k, (r = replanteo(f, p.armado, planta, escala, dePlanta(planta).map((x) => ({ numero: x.numero, vigas: x.portico.vigas.map((v) => v.id) })), undefined, p.obra, p.planos?.alzados?.lineas)));
+    if (!r) guardados.set(k, (r = replanteo(f, p.armado, planta, escala, dePlanta(planta).map((x) => ({ numero: x.numero, vigas: x.portico.vigas.map((v) => v.id) })), undefined, p.obra, p.planos?.alzados?.lineas, enCubierta.size ? { sinBarras: enCubierta } : {})));
+    return r;
+  };
+  const cubiertasDe = new Map<number, PlantaCubierta[]>();
+  const deCub = (escala: number) => {
+    let r = cubiertasDe.get(escala);
+    if (!r) cubiertasDe.set(escala, (r = deCubierta.map((c) => dibujoCubierta(f, c, escala))));
     return r;
   };
   // El primer formato en que cabe la planta mayor
@@ -112,7 +126,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   const candidatos = Fdado && Edada ? [[Fdado, Edada] as [Formato, number]] : Fdado ? ESCALAS.slice(0, 2).map((e): [Formato, number] => [Fdado, e]) : Edada ? (["A2", "A1", "A0"] as const).map((x): [Formato, number] => [x, Edada]) : orden;
   const papelDe = (x: Formato): Papel => ({ formato: x, ...(o.cajetin ? { cajetin: [o.cajetin.ancho, o.cajetin.alto] } : {}) });
   const disposicion = (r: Pick<Replanteo, "dibujo">, x: Formato): Disposicion | null => (["columna", "franja"] as const).find((d) => cabe(r, hoja(papelDe(x), d).dibujo[2], hoja(papelDe(x), d).dibujo[3])) ?? null;
-  const elegido = candidatos.find(([x, e]) => plantas.every((q) => disposicion(de(q.id, e), x)));
+  const elegido = candidatos.find(([x, e]) => plantas.every((q) => disposicion(de(q.id, e), x)) && deCub(e).every((r) => disposicion(r, x)));
   const [formato, escala] = elegido ?? (Fdado || Edada ? candidatos[candidatos.length - 1]! : (["A1", 100] as [Formato, number]));
   const pliego = papelDe(formato);
 
@@ -195,6 +209,8 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   const forjados = new Map(plantas.map((q) => [q.id, laminasForjados({ f, armado: p.armado, obra: p.obra, planta: q.id, nombre: nombrePlanta(f, q.id), escala, despiece: !!p.planos?.despiece, material: (id) => textoMaterial(f.materiales.find((m) => m.id === id)) }, punz?.valido ? punz.valor.pilares : []).concat(o.consultas ? laminasViguetas({ f, q: o.consultas, armado: p.armado, obra: p.obra, planta: q.id, nombre: nombrePlanta(f, q.id), escala, despiece: !!p.planos?.despiece, material: (id) => textoMaterial(f.materiales.find((m) => m.id === id)) }) : [])]));
   /** Los números de las láminas de cada una (de la vuelta anterior: las del principio aún no se saben). */
   let suNumero = new Map<string, string>();
+  const numeroCubierta = new Map<string, string>();
+  const cuadroCubierta = (planta: string): Cuadro[] => (puestas.some((c) => c.planta === planta) ? [{ titulo: "Cubierta", filas: [{ tipo: "dato", nombre: "Pares, correas y diagonales", valor: numeroCubierta.get(planta) ?? "E-00" }] }] : []);
   const cuadroForjados = (planta: string): Cuadro[] => {
     const xs = forjados.get(planta) ?? [];
     if (xs.length) return [{ titulo: "Armado de los forjados", filas: xs.map((x): FilaCuadro => ({ tipo: "dato", nombre: x.corto, valor: suNumero.get(x.id) ?? "E-00" })) }];
@@ -208,6 +224,9 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   const muros = laminasMuros(p, pliego, material, (id) => nombrePlanta(f, id));
   const escaleras = laminasEscaleras(p, pliego, material, (id) => nombrePlanta(f, id));
   const alzados = laminasAlzados(p, o.consultas, pliego, material);
+  const perfiles = tablasPerfiles(p, o.consultas, material);
+  const tiposPerfil = new Set(f.materiales.filter((m) => perfiles.tablas.some((t) => t.titulo.endsWith(`: ${material(m.id)}`))).map((m) => m.tipo));
+  const tituloPerfiles = tiposPerfil.has("acero") && tiposPerfil.has("madera") ? "Tabla de perfiles y escuadrías" : tiposPerfil.has("madera") ? "Tabla de escuadrías" : "Tabla de perfiles";
   const sueltas: LaminaSuelta[] = [...(cimentacion?.laminas ?? []), ...muros.laminas, ...(pilares?.laminas ?? []), ...escaleras.laminas, ...alzados.laminas];
 
   // ─── Los detalles constructivos: los últimos ───
@@ -220,7 +239,9 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   const [gx, gy, gw, gh] = [hg.dibujo[0] + 8, hg.dibujo[1] + 8, hg.dibujo[2] - 16, hg.dibujo[3] - 16];
   const nc = Math.max(1, Math.floor((gw + 10) / 215));
   const wc = (gw - (nc - 1) * 10) / nc;
-  const repartidas = (alto: number) => ponerTablas(generales.tablas, Array.from({ length: nc }, (_, i) => [gx + i * (wc + 10), gy + gh - alto, wc, alto] as const));
+  const columnasTablas = (alto: number) => Array.from({ length: nc }, (_, i) => [gx + i * (wc + 10), gy + gh - alto, wc, alto] as const);
+  const repartidas = (alto: number) => ponerTablas(generales.tablas, columnasTablas(alto));
+  const hojasP = perfiles.tablas.length ? ponerTablas(perfiles.tablas, columnasTablas(gh)) : [];
   let hojasG = repartidas(gh);
   // Si sobra sitio, las columnas parejas: el menor alto con el que caben en la misma hoja sin partir ninguna tabla
   const partida = (hs: readonly Primitiva[][]) => hs.some((ps) => ps.some((q) => q.tipo === "texto" && q.texto.includes("(sigue)")));
@@ -250,9 +271,15 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
       const r = de(q.id, escala);
       const cimentacion = r.simbolos.has("zapata") || r.simbolos.has("encepado") || (f.losas ?? []).some((l) => l.planta === q.id && l.cimentacion);
       const titulo = cimentacion ? `Replanteo de cimentación${/ciment/i.test(nombrePlanta(f, q.id)) ? "" : `: ${nombrePlanta(f, q.id)}`}` : `Replanteo: ${nombrePlanta(f, q.id)}`;
-      const cuadros = cuadrosPlanta(p, q.id, cotas.get(q.id) ?? null, r, escala, propuestosNota(r)).concat(cuadroForjados(q.id), cuadroNumeros(q.id, base));
+      const cuadros = cuadrosPlanta(p, q.id, cotas.get(q.id) ?? null, r, escala, propuestosNota(r)).concat(cuadroCubierta(q.id), cuadroForjados(q.id), cuadroNumeros(q.id, base));
       enLaminas(r, { id: `replanteo-${q.id}`, tipo: "replanteo", planta: q.id, titulo, borrador: [...(o.borrador?.["*"] ?? []), ...(o.borrador?.[q.id] ?? [])] }, cuadros);
     }
+    deCubierta.forEach((c, i) => {
+      const r = deCub(escala)[i]!;
+      const n = laminas.length;
+      enLaminas({ dibujo: r.dibujo, avisos: [...c.avisos, ...r.avisos] }, { id: `cubierta-${c.planta}`, tipo: "cubiertas", planta: c.planta, titulo: tituloCubierta(c), borrador: motivosPiezas(o.borrador, c.piezas.map((x) => (x.viga ? claveViga : claveBarra)(x.id))) }, cuadrosCubierta(p, c, r, escala, material));
+      numeroCubierta.set(c.planta, laminas[n]!.numero + (laminas.length > n + 1 ? ` a ${laminas[laminas.length - 1]!.numero}` : ""));
+    });
     let siguen: Cuadro[] = [];
     for (const [n, { piezas, cuadros, llena: _, ...l }] of sueltas.entries()) {
       const borrador = motivosPiezas(o.borrador, piezas);
@@ -262,6 +289,10 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
       if (siguen.length) continue;
       for (let i = 0; sobran.length && i < 20; i++) sobran = nueva({ ...l, id: `${l.id}-cuadros${i ? `-${i + 1}` : ""}`, titulo: `${l.titulo}: cuadros`, ventanas: [], escala: "sin escala", avisos: [], borrador }, "cuadros", sobran);
     }
+    hojasP.forEach((ps, i) => {
+      nueva({ id: `perfiles${i ? `-${i + 1}` : ""}`, tipo: "perfiles", titulo: `${tituloPerfiles}${hojasP.length > 1 ? ` (${i + 1} de ${hojasP.length})` : ""}`, ventanas: [], escala: "sin escala", borrador: motivosPiezas(o.borrador, perfiles.claves), avisos: i ? [] : perfiles.avisos }, "columna", []);
+      laminas[laminas.length - 1]!.papel.push(...ps);
+    });
     const numeros = new Map<string, string>();
     for (const q of plantas)
       for (const x of forjados.get(q.id) ?? []) {
@@ -274,7 +305,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   // Los replanteos dicen en qué lámina va lo demás, y eso depende de cuántas haya antes: se cuentan y se rehacen
   montar(0);
   nG = Math.max(nG, indice([...deIndice(), ...reparto.hojas.map(() => ["E-00", "Pórticos: el nombre de sus plantas (1 de 2)"]), ...deDetalles.laminas.map((l) => ["E-00", l.titulo])]).length);
-  if (nG > hojasG.length || reparto.hojas.length || [...forjados.values()].some((x) => x.length)) {
+  if (nG > hojasG.length || deCubierta.length || reparto.hojas.length || [...forjados.values()].some((x) => x.length)) {
     if (nG > hojasG.length) montar(0);
     montar(laminas.length);
   }
@@ -327,7 +358,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   if (raros.length) avisos.push(`No hay ningún detalle constructivo con ese nombre: ${raros.join(", ")}.`);
   if (!o.consultas && (f.vigas ?? []).length) avisos.push("Los pórticos salen con el modelo calculado.");
   if (!o.consultas && (f.pilares ?? []).length) avisos.push("El cuadro de pilares sale con el modelo calculado.");
-  avisos.push(...reparto.avisos);
+  avisos.push(...reparto.avisos, ...perfiles.faltan);
   const ajustadas = aplicarAjustes(laminas, p.planos, ambitos, numeroDe, [hg.cajetin[0], hg.cajetin[1], hg.cajetin[0] + hg.cajetin[2], hg.cajetin[1] + hg.cajetin[3]]);
   const enLamina = new Map(ajustadas.laminas.filter((l) => l.tipo === "detalles" || l.tipo === "alzados").flatMap((l) => l.ventanas.map((v) => [v.dibujo.id, { id: l.id, numero: l.numero }] as const)));
   const suAlzado = (x: AlzadoListado) => enLamina.get(`alzado-${x.linea ? "linea-" : ""}${x.id}`);

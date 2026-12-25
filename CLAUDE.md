@@ -1856,7 +1856,7 @@
   - Los bancos de Chrome no se han pasado.
 - **2026-12-25: los alzados por ejes en los planos** (pedido por el usuario; `docs/fem3d/planos.md` §18). Salen solos los de los ejes con diagonales o con pórticos de acero o de madera, y en Documentos se quitan, se añaden o se sacan por una línea marcada en planta (`planos.alzados`). Sin las uniones, que no se calculan. El cálculo no cambia.
   - **El dibujo sale de `vistaAlzado`,** la escena del alzado de la app: lo que cambie allí cambia también el plano.
-  - **De PL8 quedan** las plantas de cubierta y la tabla de perfiles. Los bancos de Chrome no se han pasado.
+  - Los bancos de Chrome no se han pasado.
 - **2026-12-25: las comprobaciones de incendio, con las demás** (de la prueba de uso; `docs/fem3d/incendio.md` §11). Cada una es una fila más de la pieza, en la tabla y en la hoja en PDF, con su desarrollo. El cálculo y los resultados no cambian.
   - **En la madera pueden mandar:** quien enseñe el aprovechamiento o la que manda de una pieza los toma de `mandaDe` (`src/visor/incendioParte.ts`), no de `p.aprovechamiento` ni `p.manda`, que son los de la estructura.
   - **La que cumple y no llega a su R** sale como «Necesita protección», en ámbar, y no cuenta entre las que cumplen.
@@ -1875,13 +1875,17 @@
   - **Las vistas, los cuadros y las cotas se mueven** en Documentos, y una vista se pasa a otra lámina (`planos.movidos`, `planos.vistas`). **Una lámina nueva con vistas sueltas** pasa por `recolocar` (`src/planos/hojas.ts`) y lleva su `grupo`; si no, sus vistas no se pueden pasar.
   - **El banco de detalles, de 42 a 65:** viguetas, madera, punzonamiento, piscinas y reformas. Los dos últimos no salen nunca solos.
   - **Por confirmar por el usuario:** PL-Va…PL-Vc (el largo de los negativos) y los detalles nuevos. Los bancos de Chrome no se han pasado.
+- **2026-12-26: las plantas de cubierta y la tabla de perfiles en los planos** (pedido por el usuario; `docs/fem3d/planos.md` §22 y §23). Con esto, PL8 está hecho. El cálculo no cambia.
+  - **Las barras que van en el plano de un faldón salen del replanteo** y van en su lámina de cubierta, salvo que el usuario la quite: quien dibuje barras en planta tiene que mirar `cubiertas(f)`.
+  - **La medición** (`src/comprobaciones/medicionPerfiles.ts`) va a ejes, sin uniones, y no cuenta las secciones escritas por sus propiedades.
+  - Los bancos de Chrome no se han pasado.
 - **2026-12-26: «Fábrica», aparte de «Muro»** (de la prueba de uso: los muros de ladrillo se metían con la herramienta de los de hormigón y parecían de hormigón; `docs/fem3d/fabrica.md` §14). El cálculo y los ficheros no cambian.
   - **La herramienta** pide la pieza, el espesor por pies y el mortero, con la fk a la vista, y crea el material. Sus muros se llaman MF1, MF2…, con su lista, su tabla (`murosFabrica`) y su ficha.
   - **En el modelo siguen en `muros`.** La tabla de un objeto se pide con `tablaDeObjeto(m, id)`, no por su colección.
   - **Se dibujan con sus juntas** en planta, alzado, 3D y planos (`src/agente/render/aparejo.ts`), y en los planos van en sus capas.
   - **Corregido:** los datos de la planta de los planos no nombraban los muros que la atraviesan. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
-  - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario; y lo que queda de PL8 (plantas de cubierta y tabla de perfiles), PL6 y PL7;
+  - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario; y PL6 (mediciones) y PL7;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);

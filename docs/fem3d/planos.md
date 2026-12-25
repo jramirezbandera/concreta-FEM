@@ -120,7 +120,7 @@ El orden va por lo que antes sirve en una obra. Cada tramo acaba en láminas que
 | **PL5** | Los cuadros generales (materiales, anclajes, acciones), el cajetín propio, las láminas de detalles y el ajuste a mano con memoria | medio |
 | **PL6** | **Mediciones:** el despiece de toda la obra por diámetro, hormigón y encofrado, en tabla, Excel y BC3 | medio |
 | **PL7** | **La memoria de cálculo:** normas, materiales, acciones, combinaciones, método, desplazamientos, sismo, comprobaciones por pieza y el listado completo como anexo. En Word y en PDF | grande; con su propio plan |
-| **PL8** | Acero y madera: plantas de cubierta, alzados por el eje que se elija (**hechos**, §18) y tabla de perfiles, sin uniones | medio |
+| **PL8** | Acero y madera: alzados por el eje que se elija (**hechos**, §18), plantas de cubierta (**hechas**, §22) y tabla de perfiles (**hecha**, §23), sin uniones | medio |
 
 **Encepados:** sus planos van en PL4 (§13).
 
@@ -268,7 +268,7 @@ Las láminas del armado de los forjados, entre los replanteos y los pórticos. E
   - La patilla se dibuja abatida; su medida va en un cuadro por diámetro y, si es otra, en su rótulo.
   - Los cercos de los nervios, uno a uno, con su rótulo. En una zona maciza, sus ramas. Los perímetros de punzonamiento, a su distancia de la cara del pilar o de su placa, sólo donde hay losa.
 - **`src/planos/laminasForjados.ts`:** qué láminas salen. Cada cara, en una si son 12 refuerzos o menos, los de X no se cruzan con los de Y y sus rótulos caben sin pisarse; si no, una por dirección (PL-b). Sobre un pilar siempre se cruzan, así que las superiores casi siempre van en dos. Los cercos y el punzonamiento, en la suya. En cada una, la armadura base, los símbolos, las patillas, el acero de los refuerzos por diámetro y las notas.
-- **Los forjados inclinados se ven inclinados** (a petición del usuario), en el replanteo y en las láminas de armado: una flecha hacia donde suben, con la pendiente, y la cota de su cara superior en los lados de arriba y de abajo. En los cuadros, la pendiente y las dos cotas. Vale también para las rampas, los graderíos y los paños de viguetas; las cubiertas de barras (faldones), con PL8.
+- **Los forjados inclinados se ven inclinados** (a petición del usuario), en el replanteo y en las láminas de armado: una flecha hacia donde suben, con la pendiente, y la cota de su cara superior en los lados de arriba y de abajo. En los cuadros, la pendiente y las dos cotas. Vale también para las rampas, los graderíos y los paños de viguetas; las cubiertas de barras (faldones) van en su lámina (§22).
 - **El replanteo** dice en qué lámina está el armado de su planta, o que sólo lleva la armadura base.
 - **«BORRADOR»** sólo si no vale lo que esa lámina dibuja (`claveLosa`, `clavePunzonamiento`).
 - La app (apartado «Forjados»), `fem planos`, el MCP y la skill. El punzonamiento sale sólo con el modelo calculado.
@@ -568,7 +568,7 @@ Pedidos por el usuario (§11) y decididos con él: salen solos, se quitan o se a
 - El DXF, sin errores en ezdxf. No se ha abierto en un programa de CAD, y los bancos de Chrome no se han pasado.
 - **En el cine queda algún rótulo pisado** en los enlaces de 17 cm entre un pilar y su refuerzo; la lámina lo avisa.
 
-**De PL8 quedan** las plantas de cubierta (faldones) y la tabla de perfiles de toda la obra.
+Las plantas de cubierta y la tabla de perfiles, en §22 y §23.
 
 ## 19. Los forjados de viguetas y de chapa colaborante, hechos (2026-12-25)
 
@@ -617,3 +617,30 @@ El banco pasa de 42 a 65 detalles, con cinco familias nuevas y las reglas de §1
 - Pruebas: `detalles.test.ts`. En una obra real grande salen los mismos de antes, porque sus forjados son placas.
 
 **No hechos:** los bancos de Chrome y abrir el DXF en un programa de CAD.
+
+## 22. Las plantas de cubierta, hechas (2026-12-26)
+
+En el replanteo de su planta, los pares, las correas y las diagonales de una cubierta de barras caían sobre las vigas de debajo, como líneas sueltas y apartadas de su sitio. Ahora van en su propia lámina, «Cubierta: FA1 y FA2» (`src/planos/cubierta.ts` y `cuadrosCubierta.ts`). El cálculo no cambia.
+
+- **Una lámina por planta con faldones.** Si un faldón no está dibujado en el modelo, se toma el que se ve en las barras, el mismo que propone «Cubierta ligera».
+- **Lleva lo que va en el plano de un faldón:** pares, correas, hilera, limas, durmientes y diagonales, en su sitio y con su ancho. La que pasa por encima tapa a la de debajo. Los pilares van a trazos.
+- **Cada faldón,** con su flecha hacia donde sube, su pendiente, la altura del alero y de la cumbrera, y las cotas entre correas o, sin ellas, entre pares.
+- **En los cuadros,** la superficie real de cada faldón, la separación medida por el faldón y las piezas con su número y su largo.
+- **El replanteo de esa planta** deja de llevar esas barras y dice en qué lámina están. Los tirantes, los nudillos y los enanos siguen en él y en los alzados. Si el usuario quita la lámina de cubierta, las barras vuelven al replanteo.
+- **Las alturas** son las del plano de los ejes de las piezas en que apoya el tablero, no las de la cara de la teja: lo dice la lámina.
+
+Pruebas: `cubierta.test.ts`. Miradas a dos y a cuatro aguas, con un porche y con la planta girada 30°.
+
+## 23. La tabla de perfiles y escuadrías, hecha (2026-12-26)
+
+Una lámina de toda la obra, si lleva acero o madera (`src/planos/laminaPerfiles.ts`; la medición, en `src/comprobaciones/medicionPerfiles.ts`, que servirá también a PL6).
+
+- **Por material, dos tablas:** el resumen por sección (piezas, metros, y kg en acero o m³ en madera) y la lista de piezas por su largo.
+- **Los largos van a ejes,** los reales en una pieza inclinada, sin descontar encuentros ni cortes. Un pilar cuenta una pieza por cada sección que lleva.
+- **Las de más de 12 m** se nombran: llevan empalmes, que no se calculan.
+- **No cuenta** las secciones escritas por sus propiedades (suelen ser brazos rígidos del cálculo) ni las uniones, y la lámina lo dice. Las viguetas necesitan el modelo calculado.
+- **Sale con «BORRADOR»** si alguna de sus piezas no cumple o está sin comprobar: su perfil puede cambiar.
+
+Pruebas: `medicionPerfiles.test.ts`, con cuentas a mano. Mirada en una obra real grande, de unas 500 piezas.
+
+**No hecho:** los bancos de Chrome y abrir el DXF en un programa de CAD.

@@ -126,7 +126,7 @@ export function ponerCuadros(cuadros: readonly Cuadro[], columnas: readonly (rea
       const f = q.filas[i]!;
       const w = COLUMNA - 2 * MARGEN_CUADRO;
       const NOMBRE = 34;
-      const lineas = f.tipo === "dato" ? Math.max(renglones(f.valor, H.texto, w - NOMBRE).length, renglones(f.nombre, H.texto, NOMBRE - 2).length) : f.tipo === "nota" ? renglones(f.texto, H.texto, w).length : f.tipo === "simbolo" ? Math.max(1, renglones(f.texto, H.texto, w - 13).length) : 1;
+      const lineas = f.tipo === "dato" ? Math.max(renglones(f.valor, H.texto, w - NOMBRE, true).length, renglones(f.nombre, H.texto, NOMBRE - 2).length) : f.tipo === "nota" ? renglones(f.texto, H.texto, w).length : f.tipo === "simbolo" ? Math.max(1, renglones(f.texto, H.texto, w - 13).length) : 1;
       const alto = f.tipo === "dibujo" ? f.alto + 1 : f.tipo === "simbolo" ? Math.max(6, lineas * PASO + 1) : lineas * PASO + (f.tipo === "tabla" ? 0.4 : 0.6);
       const total = alto + (puesto ? 0 : H.titulo + 2.6);
       while (c < columnas.length && y - total < columnas[c]![1] + 1) {
@@ -152,7 +152,7 @@ export function ponerCuadros(cuadros: readonly Cuadro[], columnas: readonly (rea
       if (f.tipo === "dato") {
         for (const t of renglones(f.nombre, H.texto, NOMBRE - 2)) (texto(x, t, H.texto), (y -= PASO));
         y = y0;
-        for (const t of renglones(f.valor, H.texto, w - NOMBRE)) (texto(x + NOMBRE, t, H.texto, { negrita: true }), (y -= PASO));
+        for (const t of renglones(f.valor, H.texto, w - NOMBRE, true)) (texto(x + NOMBRE, t, H.texto, { negrita: true }), (y -= PASO));
       } else if (f.tipo === "nota") for (const t of renglones(f.texto, H.texto, w)) (texto(x, t, H.texto), (y -= PASO));
       else if (f.tipo === "simbolo") {
         for (const p of f.dibujo) P.push(mover(p, [x, y0 - 5]));

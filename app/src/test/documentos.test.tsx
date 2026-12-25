@@ -110,10 +110,12 @@ const TTF = { regularTtf, negritaTtf };
 
 describe("PL · la pestaña Documentos", () => {
   it("la lista va por apartados, con el forjado de cada planta en el suyo y ningún nombre perdido", () => {
-    const l = (tipo: "replanteo" | "forjados" | "porticos", titulo: string) => ({ tipo, titulo });
+    const l = (tipo: "replanteo" | "forjados" | "porticos" | "cubiertas" | "perfiles", titulo: string) => ({ tipo, titulo });
     const g = agruparLaminas([
       l("replanteo", "Replanteo de cimentación (zona 1 de 2)"),
       l("replanteo", "Replanteo: Planta baja"),
+      l("cubiertas", "Cubierta: FA1 y FA2"),
+      l("perfiles", "Tabla de perfiles"),
       l("forjados", "Planta baja: refuerzos inferiores en X"),
       l("forjados", "Planta baja: cercos (zona 2 de 2)"),
       l("forjados", "Cubierta: refuerzos superiores en Y"),
@@ -122,6 +124,8 @@ describe("PL · la pestaña Documentos", () => {
     ]);
     expect(g.map((x) => [x.nombre, x.laminas.map((y) => y.texto)])).toEqual([
       ["Replanteo", ["Cimentación (zona 1 de 2)", "Planta baja"]],
+      ["Cubierta", ["FA1 y FA2"]],
+      ["Perfiles y escuadrías", ["Tabla de perfiles"]],
       ["Forjado de Planta baja", ["Inferiores en X", "Cercos (zona 2 de 2)"]],
       ["Forjado de Cubierta", ["Superiores en Y"]],
       ["Forjados", ["Otra cosa"]],

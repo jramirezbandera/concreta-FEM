@@ -195,7 +195,7 @@ export interface PorticoLamina {
 export interface Lamina {
   id: string;
   /** El apartado del juego al que pertenece. */
-  tipo: "generales" | "replanteo" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros" | "escaleras" | "alzados" | "detalles" | "hoja";
+  tipo: "generales" | "replanteo" | "cubiertas" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros" | "escaleras" | "alzados" | "perfiles" | "detalles" | "hoja";
   /** La planta que dibuja (la primera, si son varias) y todas las suyas. */
   planta?: string;
   plantas?: string[];
@@ -220,6 +220,9 @@ export interface Lamina {
   borrador: string[];
   avisos: string[];
 }
+
+/** ¿Es la planta entera de un nivel (una vista que llena su lámina)? */
+export const esPlanta = (l: Pick<Lamina, "tipo">): boolean => l.tipo === "replanteo" || l.tipo === "cubiertas" || l.tipo === "forjados";
 
 /** m del modelo por mm de papel. */
 export const mPorMm = (escala: number) => escala / 1000;

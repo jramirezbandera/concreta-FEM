@@ -63,6 +63,8 @@ export function agruparLaminas<T extends Pick<LaminaListada, "tipo" | "titulo">>
   for (const l of laminas) {
     if (l.tipo === "generales") en("Datos generales", l, l.titulo.replace(/^Datos generales \((\d+) de \d+\)$/, "Hoja $1").replace(/^Datos generales$/, "Materiales, cargas e índice"));
     else if (l.tipo === "replanteo") en("Replanteo", l, mayuscula(l.titulo.replace(/^Replanteo: /, "").replace(/^Replanteo de cimentación: /, "Cimentación: ").replace(/^Replanteo de /, "")));
+    else if (l.tipo === "cubiertas") en("Cubierta", l, l.titulo.replace(/^Cubierta: /, ""));
+    else if (l.tipo === "perfiles") en("Perfiles y escuadrías", l, l.titulo);
     else if (l.tipo === "cimentacion") en("Cimentación", l, mayuscula(l.titulo.replace(/^Cimentación: /, "")));
     else if (l.tipo === "muros") en("Muros", l, l.titulo.replace(/^Muros: /, ""));
     else if (l.tipo === "escaleras") en("Escaleras", l, l.titulo.replace(/^Escaleras: /, ""));
@@ -593,7 +595,7 @@ export function EspacioDocumentos() {
                 onPasar={(x, a) => void pasar(x, a)}
               />
             )}
-            {ed && lamina && !moviendo && lamina.tipo !== "replanteo" && lamina.tipo !== "generales" && lamina.tipo !== "detalles" && lamina.tipo !== "alzados" && <p className="nota">Un clic en una barra o en unos cercos los cambia en la obra, y la lámina se rehace. Lo que cambie queda con candado: «Proponer» lo respeta.</p>}
+            {ed && lamina && !moviendo && lamina.tipo !== "replanteo" && lamina.tipo !== "generales" && lamina.tipo !== "detalles" && lamina.tipo !== "alzados" && lamina.tipo !== "cubiertas" && lamina.tipo !== "perfiles" && <p className="nota">Un clic en una barra o en unos cercos los cambia en la obra, y la lámina se rehace. Lo que cambie queda con candado: «Proponer» lo respeta.</p>}
             {!comprobado && <p className="nota">Comprobando el armado…</p>}
             {lamina && lamina.borrador.length > 0 && (
               <div className="msj warn">
