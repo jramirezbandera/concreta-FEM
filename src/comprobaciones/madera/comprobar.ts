@@ -40,6 +40,7 @@ import { incendioMadera, type DemandaIncendio } from "./incendio.ts";
 import type { DatosMadera } from "./datos.ts";
 import { claseServicioDe, factoresMadera, filaMadera, piezaMadera, RecogerMadera, type ContextoMadera, type PiezaMadera } from "./pieza.ts";
 import { prepararSeccion, type EntradaSeccion, type SeccionPreparada } from "./seccion.ts";
+import { apuntar } from "../origenFila.ts";
 import { trozoEn, type PandeoBarra } from "../pandeoBarras.ts";
 
 export const escrito = (x: number | undefined): x is number => x !== undefined && Number.isFinite(x) && x >= 0;
@@ -217,6 +218,18 @@ export interface OpcionesVanoMadera {
 export const FLECHA_CONFORT = 350;
 export const FLECHA_APARIENCIA = 300;
 
+/** JU5: de qué sale una de las tres flechas (m). */
+export interface OrigenFlechaMadera {
+  que: "flecha-madera";
+  tipo: "integridad" | "confort" | "apariencia";
+  f: FlechaVano;
+  kdef: number;
+  valor: number;
+  s: number;
+  comb: string;
+  denominador: number;
+}
+
 /** Las tres flechas de un vano de madera (MD-h), con la fluencia kdef. */
 export function flechasMadera(f: FlechaVano, kdef: number, denominador: number): { fila: CheckRow; comb: string; s: number }[] {
   type Pico = { valor: number; s: number; comb: string };
@@ -242,10 +255,11 @@ export function flechasMadera(f: FlechaVano, kdef: number, denominador: number):
       mirar(confort, Math.abs(x - g), s, c.comb);
     }
   }
-  const fila = (id: string, description: string, p: Pico, den: number, article: string) => {
+  const fila = (id: `flecha-${OrigenFlechaMadera["tipo"]}`, description: string, p: Pico, den: number, article: string) => {
     const adm = f.luz / den;
     const u = adm > 0 ? p.valor / adm : Infinity;
     const row: CheckRow = { id, description, value: `δ = ${dec(1000 * p.valor, 1)} mm`, limit: `${f.voladizo ? "2L" : "L"}/${den} = ${dec(1000 * adm, 1)} mm`, utilization: u, status: toStatus(u), article };
+    apuntar(row, { que: "flecha-madera", tipo: id.slice(7) as OrigenFlechaMadera["tipo"], f, kdef, valor: p.valor, s: p.s, comb: p.comb, denominador: den } satisfies OrigenFlechaMadera);
     return { fila: row, comb: p.comb, s: p.s };
   };
   const k = `kdef = ${dec(kdef, 2)}`;

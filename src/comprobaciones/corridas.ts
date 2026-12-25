@@ -61,7 +61,7 @@ import { corridaCompleta, textoZapataCorrida, tierrasCorrida, vuelosDeTramo, typ
 import { CANTOS, tablaBarrasZapata, tablaDe } from "./armar/zapatas.ts";
 import { areaPorMetro, cortanteResistente, momentoResistente } from "./combinadas.ts";
 import { capacidadFranja } from "./comprobar/muros.ts";
-import { comprobarComun, geometriaComun, proponerComun } from "./corridaComun.ts";
+import { comprobarComun, geometriaComun, proponerComun, type OrigenComun } from "./corridaComun.ts";
 import { AreasEquivalentes, bloquesEsquina } from "./esquinasCorrida.ts";
 import { bloqueJunta, contactosMuros, type ContactoMuros, type MuroCorrida, type MuroEje } from "./juntasMuros.ts";
 import { ANGULO_CENTRADORA, datosZapata, limiteDe, valorDe, type CentradoraZapata, type DatosZapata, type EsfuerzoCentradora } from "./comprobar/zapatas.ts";
@@ -71,10 +71,11 @@ import { getConcrete, getFyd } from "./concreta/data/materials.ts";
 import { asMinRectangular } from "./concreta/lib/calculations/cuantiaMinima.ts";
 import type { CheckStatus } from "./concreta/lib/calculations/types.ts";
 import type { Paso } from "./pasos.ts";
-import { comprobarVigaCimentacion, proponerVigaCimentacion, type DemandasVigaCimentacion } from "./vigasAtado.ts";
+import { comprobarVigaCimentacion, proponerVigaCimentacion, type DemandasVigaCimentacion, type FilaAtado } from "./vigasAtado.ts";
+import { apuntar, origenDe } from "./origenFila.ts";
 import { coeficientesTerreno } from "./terrenoSituacion.ts";
 import { salidaCentradora, tramosDeMuro } from "./corridasEnCalculo.ts";
-import { torsionRC } from "./comprobar/torsion.ts";
+import { torsionRC, type TorsionRC } from "./comprobar/torsion.ts";
 import { cimentacionDe } from "./enCalculo.ts";
 import { presionCorridaModelo, vigaDelModelo, type PresionTerreno } from "./terrenoEnCalculo.ts";
 
@@ -812,6 +813,42 @@ const m1 = (x: number) => x.toFixed(1).replace(".", ",");
 const m2 = (x: number) => x.toFixed(2).replace(".", ",");
 const f1 = (x: number) => x.toFixed(1).replace(".", ",");
 
+/** JU5: con qué se ha sacado una fila (`justificar/corridas.ts`). */
+export type OrigenCorrida =
+  | ({ que: "vuelco" } & VentanaCorrida)
+  | ({ que: "deslizamiento" } & VentanaCorrida)
+  | ({ que: "equilibrio" } & VentanaCorrida)
+  | ({ que: "presion"; adm: number } & VentanaCorrida)
+  | ({ que: "tirante" | "cortante"; lado: CaraMuro; conPeso: boolean; valor: number } & VentanaCorrida)
+  | ({ que: "flexion"; lado: CaraMuro; conPeso: boolean; valor: number; S1: number } & VentanaCorrida)
+  | ({ que: "arranque"; arranque: ArranqueMuro; tracciona: CaraMuro; MRd: number | null } & VentanaCorrida)
+  | { que: "cuelga"; largo: number; g: number; tierras: number; despega?: true }
+  | { que: "levantamiento"; T: number; W: number; g: number }
+  | { que: "solido"; c: CargaCorrida & { ML: number }; W: number; momW: number; L: number; sec: SeccionCorrida; uniforme: boolean; adm?: number }
+  | { que: "hueco"; q: number; L: number; B: number; superior?: true }
+  | { que: "largo"; cual: "inferior" | "superior" | "cortante"; S: number[]; A: number[]; q: number; Lh: number; barra: boolean; B: number; tor?: TorsionRC | null }
+  | { que: "bloque"; N: number; W: number; A: number; Ae: number; largo: number; uniforme: boolean; adm: number; sismo: boolean }
+  | { que: "viga"; dem: DemandasVigaCimentacion; viga: CentradoraCompleta; fila: FilaAtado }
+  | { que: "cuantia"; barras: BarrasZapata; /** También la geométrica (la zapata común). */ geometrica?: true }
+  | { que: "reparto" }
+  | { que: "separacion"; s: number }
+  | { que: "anclaje"; vuelo: number; uso: number }
+  | { que: "dato" }
+  | OrigenComun;
+/** Una ventana de 1 m en una combinación: su carga (con M en la cara inferior de la zapata) y lo que da el muro por caso base. */
+export interface VentanaCorrida {
+  c: CargaCorrida;
+  v: Float64Array;
+  sec: SeccionCorrida;
+  W: number;
+  momW: number;
+  modo: ModoCorrida;
+  Hs: number | null;
+  donde: string;
+  centradora: boolean;
+}
+export type CentradoraCompleta = { b: number; h: number; armado: ArmadoVanoViga };
+
 /** Las centradoras de una corrida en sus tramos, con el trozo de muro de cada una. */
 function repartoCentradoras(D: DemandasCorrida, z: ZapataCorrida, secciones: readonly SeccionCorrida[], E: EntornoCorrida, pendiente: (m: string) => void): { pilar: string; tramo: number; s: number; a: number; b: number; luz: number }[] {
   const r: { pilar: string; tramo: number; s: number; a: number; b: number; luz: number }[] = [];
@@ -921,10 +958,13 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
     if (!pendientes.some((p) => p.motivo === motivo)) pendientes.push({ motivo, ...(comb ? { comb } : {}) });
   };
   const peso = (y: FilaCorrida) => (y.estado === "fail" ? 1 : 0);
-  const fila = (f: Omit<FilaCorrida, "estado"> & { estado?: CheckStatus }) => {
+  const fila = (f: Omit<FilaCorrida, "estado"> & { estado?: CheckStatus }, origen: () => OrigenCorrida) => {
     const x: FilaCorrida = { ...f, estado: f.estado ?? (f.aprovechamiento <= 1 + 1e-9 ? "ok" : "fail") };
     const prev = filas.get(x.id);
-    if (!prev || peso(x) > peso(prev) || (peso(x) === peso(prev) && x.aprovechamiento > prev.aprovechamiento)) filas.set(x.id, x);
+    if (!prev || peso(x) > peso(prev) || (peso(x) === peso(prev) && x.aprovechamiento > prev.aprovechamiento)) {
+      apuntar(x, origen());
+      filas.set(x.id, x);
+    }
   };
   // Si una fila con ese aprovechamiento sustituiría a la que hay: para no escribir sus textos en balde
   // (al proponer, el terreno se repite con cada vuelo, ventana y combinación)
@@ -1056,6 +1096,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
       } else if (modo === "centradoras") pendiente(`el tramo ${i + 1} tiene centradoras, pero no cubren toda su base`);
       const donde = `${T}, de ${m2(w.desde)} a ${m2(w.hasta)} m`;
       // ── El terreno ──
+      const ventana = (c: CargaCorrida) => ({ c, v, sec, W, momW, modo, Hs, donde: `de ${m2(w.desde)} a ${m2(w.hasta)} m del tramo ${i + 1}`, centradora: !!x });
       const terreno = (c: CargaCorrida) => {
           if (d.tensionAdmisible === undefined) return;
           const Nt = c.N + W;
@@ -1069,16 +1110,16 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
           } else {
             const e = (c.M + momW) / Nt - sec.yc;
             qb = Math.abs(e) < sec.B / 2 ? Nt / (sec.B - 2 * Math.abs(e)) : Infinity;
-            if (gana(ID.vuelco, (4 * Math.abs(e)) / sec.B, sujeta)) fila({ id: `${T}:vuelco`, descripcion: `Vuelco (${donde})${sujeta ? ": un forjado sujeta el muro" : ""}`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (4 * Math.abs(e)) / sec.B, comb: c.comb, grupo: "vuelos", tramo: i, valor: `e = ${m2(Math.abs(e))} m`, limite: `B/4 = ${m2(sec.B / 4)} m`, ...(sujeta ? { informativa: true as const, estado: "neutral" as const } : {}) });
+            if (gana(ID.vuelco, (4 * Math.abs(e)) / sec.B, sujeta)) fila({ id: `${T}:vuelco`, descripcion: `Vuelco (${donde})${sujeta ? ": un forjado sujeta el muro" : ""}`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (4 * Math.abs(e)) / sec.B, comb: c.comb, grupo: "vuelos", tramo: i, valor: `e = ${m2(Math.abs(e))} m`, limite: `B/4 = ${m2(sec.B / 4)} m`, ...(sujeta ? { informativa: true as const, estado: "neutral" as const } : {}) }, () => ({ que: "vuelco", ...ventana(c) }));
           }
           if (!deEsquina) {
-            if (gana(ID.presion, qb / adm, false)) fila({ id: `${T}:presion`, descripcion: `Presión sobre el terreno (${donde}, ${uniforme ? "uniforme" : "sobre el ancho equivalente B − 2e"})`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: qb / adm, comb: c.comb, grupo: "vuelos", tramo: i, valor: `${m1(qb)} kPa`, limite: `${m1(adm)} kPa` });
+            if (gana(ID.presion, qb / adm, false)) fila({ id: `${T}:presion`, descripcion: `Presión sobre el terreno (${donde}, ${uniforme ? "uniforme" : "sobre el ancho equivalente B − 2e"})`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: qb / adm, comb: c.comb, grupo: "vuelos", tramo: i, valor: `${m1(qb)} kPa`, limite: `${m1(adm)} kPa` }, () => ({ que: "presion", ...ventana(c), adm }));
             if (Number.isFinite(qb) && (!presion || qb / adm > presion.qb / presion.tensionAdmisible)) presion = { qb, tensionAdmisible: adm, comb: c.comb, tramo: i, desde: w.desde };
           }
           const informa = sujeta && modo !== "uniforme";
           // R5 (F14): γR de la situación (CTE DB SE-C, tabla 2.1: 1,5; con sismo, 1,1)
           const gR = coeficientesTerreno(c.situacion);
-          if (gana(ID.deslizamiento, (gR.deslizamiento * Hd) / (d.rozamiento * Nt), informa)) fila({ id: `${T}:deslizamiento`, descripcion: `Deslizamiento (${donde})${modo === "uniforme" ? ", con el tirante de la zapata excéntrica" : informa ? ": un forjado sujeta el muro" : ""}`, articulo: "CTE DB SE-C 4.4.1 (tabla 2.1)", aprovechamiento: (gR.deslizamiento * Hd) / (d.rozamiento * Nt), comb: c.comb, grupo: "vuelos", tramo: i, valor: `H = ${m1(Hd)} kN/m`, limite: `μ·N/${gR.textoDeslizamiento} = ${m1((d.rozamiento * Nt) / gR.deslizamiento)} kN/m`, ...(informa ? { informativa: true as const, estado: "neutral" as const } : {}) });
+          if (gana(ID.deslizamiento, (gR.deslizamiento * Hd) / (d.rozamiento * Nt), informa)) fila({ id: `${T}:deslizamiento`, descripcion: `Deslizamiento (${donde})${modo === "uniforme" ? ", con el tirante de la zapata excéntrica" : informa ? ": un forjado sujeta el muro" : ""}`, articulo: "CTE DB SE-C 4.4.1 (tabla 2.1)", aprovechamiento: (gR.deslizamiento * Hd) / (d.rozamiento * Nt), comb: c.comb, grupo: "vuelos", tramo: i, valor: `H = ${m1(Hd)} kN/m`, limite: `μ·N/${gR.textoDeslizamiento} = ${m1((d.rozamiento * Nt) / gR.deslizamiento)} kN/m`, ...(informa ? { informativa: true as const, estado: "neutral" as const } : {}) }, () => ({ que: "deslizamiento", ...ventana(c) }));
       };
       for (const c of D.cargas(v, h, D.geo)) {
         llamadas++;
@@ -1104,17 +1145,18 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
             const g = c.situacion === "ELU-PT" ? 1.35 : 1;
             const Ms = (g * (PESO_HORMIGON_CORRIDA * h + d.pesoEspecifico * tierras[lado]) * vuelo * vuelo) / 2;
             const Mcr = (((0.7 * conc.fctm) / 1.5) * 1000 * h * h) / 6;
-            if (gana(ID.traccion, Ms / Mcr, false)) fila({ id: `${T}:traccion-superior`, descripcion: `Cara superior del vuelo que cuelga del muro que tira (${m2(vuelo)} m; ${donde}): sin armadura superior`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Ms / Mcr, comb: c.comb, grupo: "canto", tramo: i, valor: `MEd = ${m1(Ms)} kN·m/m`, limite: `fctd·h²/6 = ${m1(Mcr)} kN·m/m` });
+            if (gana(ID.traccion, Ms / Mcr, false)) fila({ id: `${T}:traccion-superior`, descripcion: `Cara superior del vuelo que cuelga del muro que tira (${m2(vuelo)} m; ${donde}): sin armadura superior`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Ms / Mcr, comb: c.comb, grupo: "canto", tramo: i, valor: `MEd = ${m1(Ms)} kN·m/m`, limite: `fctd·h²/6 = ${m1(Mcr)} kN·m/m` }, () => ({ que: "cuelga", largo: vuelo, g, tierras: tierras[lado] }));
           }
           continue;
         }
         maxNd = Math.max(maxNd, c.N);
+        let conPeso = false;
         let p = presionCorrida(sec, c.N, c.M, uniforme);
         // Con poco axil, la resultante de lo que da el muro sale de la zapata aunque con su peso no
         // vuelque: entonces, del lado seguro, la presión total (sin descontar el peso) arma los vuelos
-        if (p.vuelca) p = presionCorrida(sec, c.N + W, c.M + momW, uniforme);
+        if (p.vuelca) [p, conPeso] = [presionCorrida(sec, c.N + W, c.M + momW, uniforme), true];
         if (p.vuelca) {
-          if (gana(ID.equilibrio, Infinity, false)) fila({ id: `${T}:equilibrio`, descripcion: `La resultante de cálculo cae fuera de la zapata (${donde})`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: Infinity, comb: c.comb, grupo: "vuelos", tramo: i });
+          if (gana(ID.equilibrio, Infinity, false)) fila({ id: `${T}:equilibrio`, descripcion: `La resultante de cálculo cae fuera de la zapata (${donde})`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: Infinity, comb: c.comb, grupo: "vuelos", tramo: i }, () => ({ que: "equilibrio", ...ventana(c) }));
           continue;
         }
         for (const lado of ["izquierda", "derecha"] as const) {
@@ -1130,7 +1172,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
             const Td = Math.max(0, (F * (x1 - 0.25 * sec.t)) / (0.85 * (dt / 1000)));
             const u = (Td * 1000) / (AsT * fyd);
             utilT = Math.max(utilT, u);
-            if (gana(IDS[lado].tirante, u, false)) fila({ id: `${T}:tirante-${lado}`, descripcion: `Armadura transversal del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (biela y tirante; ${donde})`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: u, comb: c.comb, grupo: "transversal", tramo: i, valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsT * fyd) / 1000)} kN/m` });
+            if (gana(IDS[lado].tirante, u, false)) fila({ id: `${T}:tirante-${lado}`, descripcion: `Armadura transversal del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (biela y tirante; ${donde})`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: u, comb: c.comb, grupo: "transversal", tramo: i, valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsT * fyd) / 1000)} kN/m` }, () => ({ que: "tirante", ...ventana(c), lado, conPeso, valor: Td }));
           } else {
             const ref = sg * (0.5 - S1) * sec.t;
             const { F, S } = entre(ref, borde);
@@ -1138,11 +1180,11 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
             const r = momentoResistente(AsT, 1000, dt, conc.fcd, fyd);
             const u = r.sobrearmada ? Infinity : Md / Math.max(r.MRd, 1e-9);
             if (Number.isFinite(u)) utilT = Math.max(utilT, u);
-            if (gana(IDS[lado].flexion, u, false)) fila({ id: `${T}:flexion-${lado}`, descripcion: `Flexión del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (a ${m2(S1)}·t dentro de la cara; ${donde})`, articulo: "CE Anejo 19 §6.1 (EHE-08 58.4.2.1.1)", aprovechamiento: u, comb: c.comb, grupo: r.sobrearmada ? "canto" : "transversal", tramo: i, valor: `MEd = ${m1(Md)} kN·m/m`, limite: `MRd = ${m1(r.MRd)} kN·m/m` });
+            if (gana(IDS[lado].flexion, u, false)) fila({ id: `${T}:flexion-${lado}`, descripcion: `Flexión del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (a ${m2(S1)}·t dentro de la cara; ${donde})`, articulo: "CE Anejo 19 §6.1 (EHE-08 58.4.2.1.1)", aprovechamiento: u, comb: c.comb, grupo: r.sobrearmada ? "canto" : "transversal", tramo: i, valor: `MEd = ${m1(Md)} kN·m/m`, limite: `MRd = ${m1(r.MRd)} kN·m/m` }, () => ({ que: "flexion", ...ventana(c), lado, conPeso, valor: Md, S1 }));
             if (vuelo > dt / 1000) {
               const Vd = entre(sg * (sec.t / 2 + dt / 1000), borde).F;
               const VRd = cortanteResistente(1000, dt, AsT / (1000 * dt), d.fck);
-              if (gana(IDS[lado].cortante, Vd / VRd, false)) fila({ id: `${T}:cortante-${lado}`, descripcion: `Cortante del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"}, a un canto útil de la cara (${donde})`, articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vd / VRd, comb: c.comb, grupo: "canto", tramo: i, valor: `VEd = ${m1(Vd)} kN/m`, limite: `VRd,c = ${m1(VRd)} kN/m` });
+              if (gana(IDS[lado].cortante, Vd / VRd, false)) fila({ id: `${T}:cortante-${lado}`, descripcion: `Cortante del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"}, a un canto útil de la cara (${donde})`, articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vd / VRd, comb: c.comb, grupo: "canto", tramo: i, valor: `VEd = ${m1(Vd)} kN/m`, limite: `VRd,c = ${m1(VRd)} kN/m` }, () => ({ que: "cortante", ...ventana(c), lado, conPeso, valor: Vd }));
             }
           }
         }
@@ -1153,7 +1195,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
           if (L > 1e-9) {
             const Ms = (1.35 * (PESO_HORMIGON_CORRIDA * h + d.pesoEspecifico * tierras[p.lado]) * L * L) / 2;
             const Mcr = (((0.7 * conc.fctm) / 1.5) * 1000 * h * h) / 6;
-            if (gana(ID.traccion, Ms / Mcr, false)) fila({ id: `${T}:traccion-superior`, descripcion: `Cara superior del vuelo que despega (${m2(L)} m; ${donde}): sin armadura superior`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Ms / Mcr, comb: c.comb, grupo: "canto", tramo: i, valor: `MEd = ${m1(Ms)} kN·m/m`, limite: `fctd·h²/6 = ${m1(Mcr)} kN·m/m` });
+            if (gana(ID.traccion, Ms / Mcr, false)) fila({ id: `${T}:traccion-superior`, descripcion: `Cara superior del vuelo que despega (${m2(L)} m; ${donde}): sin armadura superior`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Ms / Mcr, comb: c.comb, grupo: "canto", tramo: i, valor: `MEd = ${m1(Ms)} kN·m/m`, limite: `fctd·h²/6 = ${m1(Mcr)} kN·m/m` }, () => ({ que: "cuelga", largo: L, g: 1.35, tierras: tierras[p.lado!], despega: true }));
           }
         }
         // MU-j: el arranque del muro con el par de la zapata excéntrica
@@ -1168,7 +1210,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
           else if (Math.abs(m) > 1e-9) {
             const [ten, com] = m > 0 ? [a.izquierda, a.derecha] : [a.derecha, a.izquierda];
             const cap = capacidadFranja({ b: 1000, h: sec.t * 1000, fck: a.fck, fyk: a.fyk, yComp: com.c, AsComp: com.As, yTens: sec.t * 1000 - ten.c, AsTens: ten.As }, c.N);
-            if (gana(ID.arranque, cap.mode === "ok" ? Math.abs(m) / Math.max(cap.MRd, 1e-9) : Infinity, false)) fila({ id: `${T}:arranque-muro`, descripcion: `Arranque del muro con el par de la zapata excéntrica (tracciona su cara ${m > 0 ? "izquierda" : "derecha"}; ${donde})`, articulo: "CE Anejo 19 §6.1", aprovechamiento: cap.mode === "ok" ? Math.abs(m) / Math.max(cap.MRd, 1e-9) : Infinity, comb: c.comb, grupo: "muro", tramo: i, valor: `MEd = ${m1(Math.abs(m))} kN·m/m, N = ${m1(c.N)} kN/m`, limite: `MRd = ${m1(cap.MRd)} kN·m/m` });
+            if (gana(ID.arranque, cap.mode === "ok" ? Math.abs(m) / Math.max(cap.MRd, 1e-9) : Infinity, false)) fila({ id: `${T}:arranque-muro`, descripcion: `Arranque del muro con el par de la zapata excéntrica (tracciona su cara ${m > 0 ? "izquierda" : "derecha"}; ${donde})`, articulo: "CE Anejo 19 §6.1", aprovechamiento: cap.mode === "ok" ? Math.abs(m) / Math.max(cap.MRd, 1e-9) : Infinity, comb: c.comb, grupo: "muro", tramo: i, valor: `MEd = ${m1(Math.abs(m))} kN·m/m, N = ${m1(c.N)} kN/m`, limite: `MRd = ${m1(cap.MRd)} kN·m/m` }, () => ({ que: "arranque", ...ventana(c), arranque: a, tracciona: m > 0 ? "izquierda" : "derecha", MRd: cap.mode === "ok" ? cap.MRd : null }));
           }
         }
       }
@@ -1188,7 +1230,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
           // Vale la tracción que tapa el peso de la zapata y de sus tierras, con los coeficientes de
           // estabilidad del DB SE-C (tabla 2.1: 0,9 lo que estabiliza; 1,8 lo que no, 1,2 con sismo)
           const g = c.situacion === "GEO-SIS" ? 1.2 : 1.8;
-          if (gana(`${T}:levantamiento`, Wt > 0 ? (g * -c.N) / (0.9 * Wt) : Infinity, false)) fila({ id: `${T}:levantamiento`, descripcion: `El muro tira de su zapata (${donde}): la tracción, con el peso de la zapata y de sus tierras`, articulo: "CTE DB SE-C 2.4.2.2", aprovechamiento: Wt > 0 ? (g * -c.N) / (0.9 * Wt) : Infinity, comb: c.comb, grupo: "vuelos", tramo: i, valor: `${f1(g)}·T = ${m1(g * -c.N)} kN`, limite: `0,9·W = ${m1(0.9 * Wt)} kN` });
+          if (gana(`${T}:levantamiento`, Wt > 0 ? (g * -c.N) / (0.9 * Wt) : Infinity, false)) fila({ id: `${T}:levantamiento`, descripcion: `El muro tira de su zapata (${donde}): la tracción, con el peso de la zapata y de sus tierras`, articulo: "CTE DB SE-C 2.4.2.2", aprovechamiento: Wt > 0 ? (g * -c.N) / (0.9 * Wt) : Infinity, comb: c.comb, grupo: "vuelos", tramo: i, valor: `${f1(g)}·T = ${m1(g * -c.N)} kN`, limite: `0,9·W = ${m1(0.9 * Wt)} kN` }, () => ({ que: "levantamiento", T: -c.N, W: Wt, g }));
           if (!(Nt > 0)) continue;
         }
         const adm = c.situacion === "GEO-SIS" ? (d.tensionAdmisibleSismo ?? d.tensionAdmisible) : d.tensionAdmisible;
@@ -1196,8 +1238,8 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
         const eB = uniforme ? 0 : (c.M + momWt) / Nt - sec.yc;
         const [Le, Be] = [L - 2 * Math.abs(eL), sec.B - 2 * Math.abs(eB)];
         const qb = Le > 0 && Be > 0 ? Nt / (Le * Be) : Infinity;
-        if (gana(`${T}:solido-vuelco`, (4 * Math.abs(eL)) / L, false)) fila({ id: `${T}:solido-vuelco`, descripcion: `Vuelco a lo largo del muro (${donde}, como sólido rígido)`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (4 * Math.abs(eL)) / L, comb: c.comb, grupo: "vuelos", tramo: i, valor: `e = ${m2(Math.abs(eL))} m`, limite: `L/4 = ${m2(L / 4)} m` });
-        if (gana(`${T}:solido-presion`, qb / adm, false)) fila({ id: `${T}:solido-presion`, descripcion: `Presión sobre el terreno (${donde}, como sólido rígido, sobre el área equivalente)`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: qb / adm, comb: c.comb, grupo: "vuelos", tramo: i, valor: `${m1(qb)} kPa`, limite: `${m1(adm)} kPa` });
+        if (gana(`${T}:solido-vuelco`, (4 * Math.abs(eL)) / L, false)) fila({ id: `${T}:solido-vuelco`, descripcion: `Vuelco a lo largo del muro (${donde}, como sólido rígido)`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (4 * Math.abs(eL)) / L, comb: c.comb, grupo: "vuelos", tramo: i, valor: `e = ${m2(Math.abs(eL))} m`, limite: `L/4 = ${m2(L / 4)} m` }, () => ({ que: "solido", c, W: Wt, momW: momWt, L, sec, uniforme }));
+        if (gana(`${T}:solido-presion`, qb / adm, false)) fila({ id: `${T}:solido-presion`, descripcion: `Presión sobre el terreno (${donde}, como sólido rígido, sobre el área equivalente)`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: qb / adm, comb: c.comb, grupo: "vuelos", tramo: i, valor: `${m1(qb)} kPa`, limite: `${m1(adm)} kPa` }, () => ({ que: "solido", c, W: Wt, momW: momWt, L, sec, uniforme, adm }));
       }
     }
     if (op.soloTerreno) continue;
@@ -1209,10 +1251,10 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
       if (!(L > 0.05) || !(maxNd > 0)) return;
       const r = momentoResistente(AsL * sec.B, sec.B * 1000, dl, conc.fcd, fyd);
       const Ma = (maxNd * L * L) / 12;
-      fila({ id: `${T}:hueco-${k + 1}-inferior`, descripcion: `Bajo el hueco de ${m2(a)} a ${m2(b)} m: la zapata como viga entre las jambas, armadura longitudinal`, articulo: "CE Anejo 19 §6.1", aprovechamiento: r.sobrearmada ? Infinity : Ma / Math.max(r.MRd, 1e-9), grupo: "longitudinal", tramo: i, valor: `MEd = ${m1(Ma)} kN·m`, limite: `MRd = ${m1(r.MRd)} kN·m` });
+      fila({ id: `${T}:hueco-${k + 1}-inferior`, descripcion: `Bajo el hueco de ${m2(a)} a ${m2(b)} m: la zapata como viga entre las jambas, armadura longitudinal`, articulo: "CE Anejo 19 §6.1", aprovechamiento: r.sobrearmada ? Infinity : Ma / Math.max(r.MRd, 1e-9), grupo: "longitudinal", tramo: i, valor: `MEd = ${m1(Ma)} kN·m`, limite: `MRd = ${m1(r.MRd)} kN·m` }, () => ({ que: "hueco", q: maxNd, L, B: sec.B }));
       const Mc = (maxNd * L * L) / 24;
       const Mcr = (((0.7 * conc.fctm) / 1.5) * 1000 * sec.B * h * h) / 6;
-      fila({ id: `${T}:hueco-${k + 1}-superior`, descripcion: `Bajo el hueco de ${m2(a)} a ${m2(b)} m: la cara superior en el centro, sin armadura superior`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Mc / Mcr, grupo: "canto", tramo: i, valor: `MEd = ${m1(Mc)} kN·m`, limite: `fctd·B·h²/6 = ${m1(Mcr)} kN·m` });
+      fila({ id: `${T}:hueco-${k + 1}-superior`, descripcion: `Bajo el hueco de ${m2(a)} a ${m2(b)} m: la cara superior en el centro, sin armadura superior`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Mc / Mcr, grupo: "canto", tramo: i, valor: `MEd = ${m1(Mc)} kN·m`, limite: `fctd·B·h²/6 = ${m1(Mcr)} kN·m` }, () => ({ que: "hueco", q: maxNd, L, B: sec.B, superior: true }));
     });
     // ── Las vigas centradoras del tramo ──
     for (const { c, casos } of deTrozo) {
@@ -1267,9 +1309,9 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
       else pendiente(`la centradora a ${c.pilar} no tiene sección o armado (armado.zapatasCorridas.${D.muro}.centradoras): no se comprueba`);
       for (const p of cv?.pendientes ?? []) pendiente(`la centradora a ${c.pilar}: ${p.motivo}`);
       for (const f of cv?.filas ?? [])
-        fila({ id: `centradora-${c.pilar}/${f.id}`, descripcion: `Centradora a ${c.pilar}: ${f.descripcion}`, articulo: f.articulo, aprovechamiento: f.aprovechamiento, estado: f.estado, grupo: "viga", centradora: c.pilar, tramo: i, ...(f.comb ? { comb: f.comb } : {}), ...(valorDe(f.fila) ? { valor: valorDe(f.fila) } : {}), ...(limiteDe(f.fila) ? { limite: limiteDe(f.fila) } : {}), ...(f.informativa ? { informativa: true as const } : {}) });
+        fila({ id: `centradora-${c.pilar}/${f.id}`, descripcion: `Centradora a ${c.pilar}: ${f.descripcion}`, articulo: f.articulo, aprovechamiento: f.aprovechamiento, estado: f.estado, grupo: "viga", centradora: c.pilar, tramo: i, ...(f.comb ? { comb: f.comb } : {}), ...(valorDe(f.fila) ? { valor: valorDe(f.fila) } : {}), ...(limiteDe(f.fila) ? { limite: limiteDe(f.fila) } : {}), ...(f.informativa ? { informativa: true as const } : {}) }, () => ({ que: "viga", dem, viga: viga as CentradoraCompleta, fila: f }));
       // El par de su trozo llega a la viga a lo largo del muro y de la zapata: su torsor, como información
-      if (peor) fila({ id: `centradora-${c.pilar}/torsor`, descripcion: `Centradora a ${c.pilar}: el par de su trozo de muro (de ${m2(c.a)} a ${m2(c.b)} m) llega a la viga a lo largo del muro y de la zapata; no se comprueba`, articulo: "—", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "viga", centradora: c.pilar, tramo: i, comb: peor.comb, valor: `T ≈ ${m1((peor.Vd * (luz - Math.abs(sec.yc))) / 2)} kN·m a cada lado` });
+      if (peor) fila({ id: `centradora-${c.pilar}/torsor`, descripcion: `Centradora a ${c.pilar}: el par de su trozo de muro (de ${m2(c.a)} a ${m2(c.b)} m) llega a la viga a lo largo del muro y de la zapata; no se comprueba`, articulo: "—", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "viga", centradora: c.pilar, tramo: i, comb: peor.comb, valor: `T ≈ ${m1((peor.Vd * (luz - Math.abs(sec.yc))) / 2)} kN·m a cada lado` }, () => ({ que: "dato" }));
       centradoras.push({ pilar: c.pilar, tramo: i, s: c.s, tributaria: [c.a, c.b], luz, cara, casos, descarga: cz.descarga!, Vd: peor?.Vd ?? 0, Md: peor?.Md ?? 0, ...(viga ? { viga } : {}), origen, cumple: !!cv?.cumple });
     }
   }
@@ -1295,7 +1337,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
       else pendiente(`la centradora a ${pilar} no tiene armado (armado.zapatasCorridas.${D.muro}.centradoras): no se comprueba`);
       for (const p of cv?.pendientes ?? []) pendiente(`la centradora a ${pilar}: ${p.motivo}`);
       for (const f of cv?.filas ?? [])
-        fila({ id: `centradora-${pilar}/${f.id}`, descripcion: `Centradora a ${pilar} (en el cálculo): ${f.descripcion}`, articulo: f.articulo, aprovechamiento: f.aprovechamiento, estado: f.estado, grupo: "viga", centradora: pilar, tramo, ...(f.comb ? { comb: f.comb } : {}), ...(valorDe(f.fila) ? { valor: valorDe(f.fila) } : {}), ...(limiteDe(f.fila) ? { limite: limiteDe(f.fila) } : {}), ...(f.informativa ? { informativa: true as const } : {}) });
+        fila({ id: `centradora-${pilar}/${f.id}`, descripcion: `Centradora a ${pilar} (en el cálculo): ${f.descripcion}`, articulo: f.articulo, aprovechamiento: f.aprovechamiento, estado: f.estado, grupo: "viga", centradora: pilar, tramo, ...(f.comb ? { comb: f.comb } : {}), ...(valorDe(f.fila) ? { valor: valorDe(f.fila) } : {}), ...(limiteDe(f.fila) ? { limite: limiteDe(f.fila) } : {}), ...(f.informativa ? { informativa: true as const } : {}) }, () => ({ que: "viga", dem, viga: viga as CentradoraCompleta, fila: f }));
       const zonas = dem.modelo?.zonas ?? [];
       const Md = Math.max(0, ...zonas.flatMap((y) => [Math.abs(y.positivo.valor), Math.abs(y.negativo.valor)]));
       const Vd = Math.max(0, ...zonas.map((y) => Math.abs(y.cortante.valor)));
@@ -1330,17 +1372,17 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
           const tira = Math.max(0, S[3]! + A[3]!);
           const Mi = Math.max(0, S[2]! + A[2]! + (q * Lh * Lh) / 12);
           const Fi = (Mi * 1000) / z9 + tira;
-          if (gana(idI, Fi / FRdInf, false)) fila({ id: idI, descripcion: `Armadura longitudinal de abajo: ${x.barra ? "la flexión de la zapata a lo largo del muro y el tirante de la base" : "el tirante de la base del muro (articulada: la flexión a lo largo es del muro)"} (${donde}${q ? ", junto a la puerta" : ""})`, articulo: "CE Anejo 19 §6.1", aprovechamiento: Fi / FRdInf, grupo: "longitudinal", comb: c.comb, tramo: t.tramo, valor: x.barra ? `M/z + T = ${m1((Mi * 1000) / z9)} + ${m1(tira)} kN` : `T = ${m1(tira)} kN`, limite: `As·fyd = ${m1(FRdInf)} kN` });
+          if (gana(idI, Fi / FRdInf, false)) fila({ id: idI, descripcion: `Armadura longitudinal de abajo: ${x.barra ? "la flexión de la zapata a lo largo del muro y el tirante de la base" : "el tirante de la base del muro (articulada: la flexión a lo largo es del muro)"} (${donde}${q ? ", junto a la puerta" : ""})`, articulo: "CE Anejo 19 §6.1", aprovechamiento: Fi / FRdInf, grupo: "longitudinal", comb: c.comb, tramo: t.tramo, valor: x.barra ? `M/z + T = ${m1((Mi * 1000) / z9)} + ${m1(tira)} kN` : `T = ${m1(tira)} kN`, limite: `As·fyd = ${m1(FRdInf)} kN` }, () => ({ que: "largo", cual: "inferior", S, A, q, Lh, barra: x.barra, B }));
           if (!x.barra) continue;
           const Ms = Math.max(0, A[2]! - S[2]! + (q * Lh * Lh) / 24);
           const us = sup ? (Ms * 1000) / zs / FRdSup : Ms / Mcr;
-          if (gana(idS, us, false)) fila({ id: idS, descripcion: `Cara de arriba de la zapata a lo largo del muro (${donde}${q ? ", bajo la puerta" : ""}): ${sup ? "armadura longitudinal superior" : "sin armadura superior"}`, articulo: sup ? "CE Anejo 19 §6.1" : "CE Anejo 19 §12.6.1", aprovechamiento: us, grupo: "superior", comb: c.comb, tramo: t.tramo, valor: `MEd = ${m1(Ms)} kN·m`, limite: sup ? `MRd = ${m1((FRdSup * zs) / 1000)} kN·m` : `fctd·B·h²/6 = ${m1(Mcr)} kN·m` });
+          if (gana(idS, us, false)) fila({ id: idS, descripcion: `Cara de arriba de la zapata a lo largo del muro (${donde}${q ? ", bajo la puerta" : ""}): ${sup ? "armadura longitudinal superior" : "sin armadura superior"}`, articulo: sup ? "CE Anejo 19 §6.1" : "CE Anejo 19 §12.6.1", aprovechamiento: us, grupo: "superior", comb: c.comb, tramo: t.tramo, valor: `MEd = ${m1(Ms)} kN·m`, limite: sup ? `MRd = ${m1((FRdSup * zs) / 1000)} kN·m` : `fctd·B·h²/6 = ${m1(Mcr)} kN·m` }, () => ({ que: "largo", cual: "superior", S, A, q, Lh, barra: true, B }));
           // Sin cercos: con el tirante, el cortante que aguanta el hormigón baja (6.2)
           const V = Math.abs(S[0]!) + A[0]! + (q * Lh) / 2;
           const Tx = Math.abs(S[1]!) + A[1]!;
           const VRd = Math.max(1e-9, VRdc - (0.15 * tira * dl) / hmm);
           const uv = V / VRd + (tor ? Tx / tor.TRdC : Tx > 1e-9 ? Infinity : 0);
-          if (gana(idV, uv, false)) fila({ id: idV, descripcion: `Cortante y torsión de la zapata a lo largo del muro, sin cercos (${donde}${q ? ", junto a la puerta" : ""})`, articulo: "CE Anejo 19 §6.3.2(5)", aprovechamiento: uv, grupo: "canto", comb: c.comb, tramo: t.tramo, valor: `V = ${m1(V)} kN, T = ${m1(Tx)} kN·m`, limite: `VRd,c = ${m1(VRd)} kN, TRd,c = ${tor ? m1(tor.TRdC) : "—"} kN·m` });
+          if (gana(idV, uv, false)) fila({ id: idV, descripcion: `Cortante y torsión de la zapata a lo largo del muro, sin cercos (${donde}${q ? ", junto a la puerta" : ""})`, articulo: "CE Anejo 19 §6.3.2(5)", aprovechamiento: uv, grupo: "canto", comb: c.comb, tramo: t.tramo, valor: `V = ${m1(V)} kN, T = ${m1(Tx)} kN·m`, limite: `VRd,c = ${m1(VRd)} kN, TRd,c = ${tor ? m1(tor.TRdC) : "—"} kN·m` }, () => ({ que: "largo", cual: "cortante", S, A, q, Lh, barra: true, B, tor }));
         }
       }
     }
@@ -1369,7 +1411,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
         d,
       );
       llamadas += r.llamadas;
-      for (const f of r.filas) if (gana(f.id, f.aprovechamiento, false)) fila(f);
+      for (const f of r.filas) if (gana(f.id, f.aprovechamiento, false)) fila(f, () => origenDe<OrigenCorrida>(f)!);
       if (r.peor && (!presion || r.peor.qb / r.peor.tensionAdmisible > presion.qb / presion.tensionAdmisible)) presion = r.peor;
     }
   // ── §15: el terreno bajo el bloque de cada junta con la zapata de otro muro ──
@@ -1402,7 +1444,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
         d,
       );
       llamadas += r.llamadas;
-      for (const f of r.filas) if (gana(f.id, f.aprovechamiento, false)) fila(f);
+      for (const f of r.filas) if (gana(f.id, f.aprovechamiento, false)) fila(f, () => origenDe<OrigenCorrida>(f)!);
       if (r.peor && (!presion || r.peor.qb / r.peor.tensionAdmisible > presion.qb / presion.tensionAdmisible)) presion = r.peor;
       const f = filas.get(id);
       if (f && !filasJuntas.some((x) => x.id === id)) filasJuntas.push({ otro: suyo.muro, id, estado: f.estado });
@@ -1410,16 +1452,16 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
   // ── Reglas de armado ──
   if (!op.soloTerreno) {
     const asMin = asMinRectangular(1000, h * 1000, conc.fctm, fyd);
-    fila({ id: "cuantia-min-transversal", descripcion: "Cuantía mínima de la armadura transversal", articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: asMin / Math.max(AsT, 1e-9), grupo: "transversal", valor: `${asMin.toFixed(0)} mm²/m`, limite: `${AsT.toFixed(0)} mm²/m` });
+    fila({ id: "cuantia-min-transversal", descripcion: "Cuantía mínima de la armadura transversal", articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: asMin / Math.max(AsT, 1e-9), grupo: "transversal", valor: `${asMin.toFixed(0)} mm²/m`, limite: `${AsT.toFixed(0)} mm²/m` }, () => ({ que: "cuantia", barras: tr }));
     // La de reparto: la geométrica y el 20 % de la principal
     const asRep = Math.max(cuantiaGeometrica(d.fyk) * 1000 * h * 1000, 0.2 * AsT);
-    fila({ id: "cuantia-min-longitudinal", descripcion: "Armadura longitudinal de reparto (la geométrica mínima y el 20 % de la transversal)", articulo: "CE Anejo 19 §9.3.1.1(2)", aprovechamiento: asRep / Math.max(AsL, 1e-9), grupo: "longitudinal", valor: `${asRep.toFixed(0)} mm²/m`, limite: `${AsL.toFixed(0)} mm²/m` });
+    fila({ id: "cuantia-min-longitudinal", descripcion: "Armadura longitudinal de reparto (la geométrica mínima y el 20 % de la transversal)", articulo: "CE Anejo 19 §9.3.1.1(2)", aprovechamiento: asRep / Math.max(AsL, 1e-9), grupo: "longitudinal", valor: `${asRep.toFixed(0)} mm²/m`, limite: `${AsL.toFixed(0)} mm²/m` }, () => ({ que: "reparto" }));
     for (const [id, que, b, grupo] of [["separacion-transversal", "transversales", tr, "transversal"], ["separacion-longitudinal", "longitudinales", lg, "longitudinal"]] as const)
-      fila({ id, descripcion: `Separación de las barras ${que}`, articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: b.separacion / S_MAX, grupo, valor: `${b.separacion} mm`, limite: `${S_MAX} mm` });
+      fila({ id, descripcion: `Separación de las barras ${que}`, articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: b.separacion / S_MAX, grupo, valor: `${b.separacion} mm`, limite: `${S_MAX} mm` }, () => ({ que: "separacion", s: b.separacion }));
     if (z.superior) {
       const AsS = areaPorMetro(z.superior);
-      fila({ id: "cuantia-min-superior", descripcion: "Cuantía mínima de la armadura longitudinal superior", articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: asMin / Math.max(AsS, 1e-9), grupo: "superior", valor: `${asMin.toFixed(0)} mm²/m`, limite: `${AsS.toFixed(0)} mm²/m` });
-      fila({ id: "separacion-superior", descripcion: "Separación de las barras longitudinales superiores", articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: z.superior.separacion / S_MAX, grupo: "superior", valor: `${z.superior.separacion} mm`, limite: `${S_MAX} mm` });
+      fila({ id: "cuantia-min-superior", descripcion: "Cuantía mínima de la armadura longitudinal superior", articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: asMin / Math.max(AsS, 1e-9), grupo: "superior", valor: `${asMin.toFixed(0)} mm²/m`, limite: `${AsS.toFixed(0)} mm²/m` }, () => ({ que: "cuantia", barras: z.superior! }));
+      fila({ id: "separacion-superior", descripcion: "Separación de las barras longitudinales superiores", articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: z.superior.separacion / S_MAX, grupo: "superior", valor: `${z.superior.separacion} mm`, limite: `${S_MAX} mm` }, () => ({ que: "separacion", s: z.superior!.separacion }));
     }
     // Anclaje de la transversal desde la cara del muro (CE A19 §8.4 y §9.8.2.1); si la recta no cabe y la patilla sí, aviso
     const vuelo = Math.max(...secciones.flatMap((s) => [s.vi, s.vd]));
@@ -1430,13 +1472,13 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
       const disponible = Math.max(vuelo * 1000 + 0.35 * D.espesor * 1000 - d.recubrimiento, 1);
       const u = lbd / disponible;
       const patilla = 0.7 * lbd <= disponible;
-      fila({ id: "anclaje-transversal", descripcion: `Anclaje de la armadura transversal${u > 1 ? (patilla ? ": recta no cabe, detallar con patilla" : ": no cabe ni con patilla") : ""}`, articulo: "CE Anejo 19 §8.4 y §9.8.2.1", aprovechamiento: u, estado: u <= 1 ? "ok" : "warn", informativa: true, grupo: "vuelos", valor: `lbd = ${lbd.toFixed(0)} mm`, limite: `disp. = ${disponible.toFixed(0)} mm` });
+      fila({ id: "anclaje-transversal", descripcion: `Anclaje de la armadura transversal${u > 1 ? (patilla ? ": recta no cabe, detallar con patilla" : ": no cabe ni con patilla") : ""}`, articulo: "CE Anejo 19 §8.4 y §9.8.2.1", aprovechamiento: u, estado: u <= 1 ? "ok" : "warn", informativa: true, grupo: "vuelos", valor: `lbd = ${lbd.toFixed(0)} mm`, limite: `disp. = ${disponible.toFixed(0)} mm` }, () => ({ que: "anclaje", vuelo, uso: utilT }));
     }
-    if (tirante) fila({ id: "tirante-forjado", descripcion: `El forjado que sujeta el muro, como tirante del par de la zapata excéntrica (tramo ${tirante.tramo + 1}): no se comprueba aquí`, articulo: "—", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "muro", comb: tirante.comb, valor: `T = ${m1(tirante.valor)} kN/m` });
+    if (tirante) fila({ id: "tirante-forjado", descripcion: `El forjado que sujeta el muro, como tirante del par de la zapata excéntrica (tramo ${tirante.tramo + 1}): no se comprueba aquí`, articulo: "—", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "muro", comb: tirante.comb, valor: `T = ${m1(tirante.valor)} kN/m` }, () => ({ que: "dato" }));
   }
   // Con el muro tirando, sus esperas tienen que anclar esa tracción en la zapata: no se comprueba aquí
   for (const [i, x] of D.fabrica ? [] : [...tirones].sort((p, q) => p[0] - q[0]))
-    fila({ id: `T${i + 1}:arranque-traccion`, descripcion: `El muro tira de su zapata (hasta ${f1(-x.N)} kN/m en ${x.donde}): se comprueba el tramo entero como sólido rígido (el muro reparte a lo largo); el anclaje de sus esperas en la zapata no se comprueba aquí`, articulo: "CE Anejo 19 §8.4", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "muro", comb: x.comb, tramo: i, valor: `T = ${f1(-x.N)} kN/m` });
+    fila({ id: `T${i + 1}:arranque-traccion`, descripcion: `El muro tira de su zapata (hasta ${f1(-x.N)} kN/m en ${x.donde}): se comprueba el tramo entero como sólido rígido (el muro reparte a lo largo); el anclaje de sus esperas en la zapata no se comprueba aquí`, articulo: "CE Anejo 19 §8.4", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "muro", comb: x.comb, tramo: i, valor: `T = ${f1(-x.N)} kN/m` }, () => ({ que: "dato" }));
   const lista = [...filas.values()];
   const cumple = !pendientes.length && lista.length > 0 && !lista.some((f) => f.estado === "fail") && centradoras.every((c) => c.cumple);
   for (const x of filasJuntas) x.estado = filas.get(x.id)?.estado ?? x.estado;
@@ -1536,17 +1578,20 @@ function terrenoBloque(b: BloqueTerreno, geo: readonly CombinacionCorrida[], blo
     const Nt = c.N + W;
     const adm: number = c.situacion === "GEO-SIS" ? (d.tensionAdmisibleSismo ?? d.tensionAdmisible!) : d.tensionAdmisible!;
     let qb: number;
+    let Ae = A;
     if (b.uniforme) qb = Nt / A;
     else {
       const p: [number, number] = [G[0] + (c.Mx + SW[0]) / Nt, G[1] + (c.My + SW[1]) / Nt];
       // Con un área mayor que ésta no llega a la peor: no hace falta calcularla
       if (peor && areas.pasa(p, (Nt / (adm * (peor.qb / peor.tensionAdmisible))) * (1 + 1e-9) + 1e-6)) continue;
-      const Ae = areas.area(p);
+      Ae = areas.area(p);
       qb = Ae > 1e-9 ? Nt / Ae : Infinity;
     }
     const u = qb / adm;
-    if (!fila || u > fila.aprovechamiento)
+    if (!fila || u > fila.aprovechamiento) {
       fila = { id: b.id, descripcion: `Presión sobre el terreno ${b.donde} (de una pieza: ${m2(largo)} m de muro, ${m2(A)} m² de zapata; ${b.uniforme ? "uniforme" : "sobre el área equivalente"})`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: u, estado: u <= 1 + 1e-9 ? "ok" : "fail", comb: c.comb, grupo: "vuelos", tramo: b.tramo, valor: Number.isFinite(qb) ? `${m1(qb)} kPa` : "la carga cae fuera", limite: `${m1(adm)} kPa` };
+      apuntar(fila, { que: "bloque", N: c.N, W, A, Ae, largo, uniforme: b.uniforme, adm, sismo: c.situacion === "GEO-SIS" } satisfies OrigenCorrida);
+    }
     if (Number.isFinite(qb) && (!peor || u > peor.qb / peor.tensionAdmisible)) peor = { qb, tensionAdmisible: adm, comb: c.comb, tramo: b.tramo, desde: b.desde };
   }
   if (fila) filas.push(fila);
@@ -1807,6 +1852,8 @@ export interface OpcionesCorridas {
   armadoMuros?: Record<string, ArmadoMuro>;
   /** Lo que la zapata de un pilar interior tapa de una centradora desde su eje, m. */
   caraPilar?(pilar: string): number;
+  /** JU5: con qué se comprueba la de cada muro pedido, con sus filas recién hechas (la justificación). */
+  ver?: (muro: string, x: { zapata: CorridaCompleta; datos: DatosZapata; espesor: number; filas: readonly FilaCorrida[] }) => void;
 }
 
 export const AGOTAMIENTO = /:(presion|vuelco|vuelco-u|vuelco-n|deslizamiento|levantamiento|solido-presion|solido-vuelco|tirante-vuelo|flexion-vuelo|cortante-vuelo|interior-superior|interior-cortante|tirante-|flexion-|cortante-|traccion-superior|arranque-muro|hueco-|largo-|equilibrio)|^centradora-/;
@@ -2024,6 +2071,7 @@ export function* pasosCorridas(q: Consultas, corridas: Record<string, ZapataCorr
     if (!D.enCalculo) for (const y of c?.centradoras ?? []) valor.descargas.set(y.pilar, [...(valor.descargas.get(y.pilar) ?? []), { de: muro, geo: y.descarga.geo, elu: y.descarga.elu, casos: y.casos }]);
     if (!pedido) continue;
     const filas = c?.filas ?? [];
+    if (c && zapata) op.ver?.(muro, { zapata: zapata as CorridaCompleta, datos: x.d, espesor: D.espesor, filas });
     if (zapata && filas.some((f) => f.id.endsWith(":levantamiento"))) lastre.push(muro);
     // MU4-i: un muro con la base empotrada y sujeto por un forjado, cuya zapata pierde la mitad de
     // su ancho o más (e ≥ B/4) por el momento de su base, que es de compatibilidad (la fila del vuelco

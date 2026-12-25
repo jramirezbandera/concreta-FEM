@@ -45,7 +45,8 @@ import { resistencias } from "./gammas.ts";
 import { bajaTraccion, cortanteLateral, superficieViga, usoLateral } from "./vigaLateral.ts";
 import { combinaCortantes } from "./torsionPilar.ts";
 import { filaSuspension } from "./suspension.ts";
-import { filaTorsionCompatibilidad, filasTorsion, torsionRC } from "./torsion.ts";
+import { filaTorsionCompatibilidad, filasTorsion, torsionRC, type EstadoTorsion, type TorsionRC } from "./torsion.ts";
+import { apuntar } from "../origenFila.ts";
 
 export type { ArmadoVanoViga, ArmadoViga } from "../armado.ts";
 
@@ -314,6 +315,20 @@ export function flechaConFactor(f: FlechaVano, fluencia: number, factor: (M: num
   return { kDiferida: dif.k, kInstantanea: kInst, kPesoPropio: kPp, zeta: dif.zeta, total, activa };
 }
 
+/** JU5: con qué se ha sacado una fila de las que juntan esfuerzos (`justificar/vigasMas.ts`). */
+export type OrigenVigaHormigon =
+  | { que: "traccion"; N: number; M: number; mn: ReturnType<typeof beamMNCapacity>; traccion: BarrasSeccion; compresion: BarrasSeccion; cercos: CercosViga }
+  | { que: "esviada"; zona: ArmaduraDeZona; axil: number; My: number; Mz: number; M: number; MRd: number }
+  | { que: "lateral"; zona: ArmaduraDeZona; axil: number; Vy: number; Vz: number; abajo: boolean; VRdY: number; VRdZ: number }
+  | { que: "compatibilidad"; t: TorsionRC; cPrima: number; TEd: number; VEd: number; VRdC: number }
+  | { que: "torsion"; t: TorsionRC; cPrima: number; e: EstadoTorsion; /** La tracción con la que sale MRd, kN. */ N: number; Vz: number; lateral: { Vy: number; VRds: number; VRdmax: number; VRdsZ: number } | null; My: number; abajo: boolean; barras: GrupoArmado; zona: ArmaduraDeZona }
+  | { que: "suspension"; e: { fuerza: number; V: number; T: number }; d: number; VRdC: number; torsion: TorsionRC | null; cPrima: number; cercos: CercosViga };
+export interface ArmaduraDeZona {
+  inferior: BarrasSeccion;
+  superior: BarrasSeccion;
+  cercos: CercosViga;
+}
+
 /** Los puntos de una zona que pueden mandar; los de unas demandas hechas a mano, sus cuatro extremos. */
 export function interaccionZona(z: DemandasZona): InteraccionZona {
   if (z.interaccion) return z.interaccion;
@@ -340,10 +355,11 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
     if (!pendientes.has(motivo)) pendientes.set(motivo, { motivo, ...(zona ? { zona } : {}) });
   };
   /** Se queda con la peor de cada fila. */
-  const anotar = (id: string, fila: CheckRow, grupo: GrupoArmado, descripcion: string, zona?: ZonaViga, e?: ExtremoViga | null) => {
+  const anotar = (id: string, fila: CheckRow, grupo: GrupoArmado, descripcion: string, zona?: ZonaViga, e?: ExtremoViga | null, origen?: OrigenVigaHormigon) => {
     const u = aprovechamientoDe(fila);
     const previa = filas.get(id);
     if (previa && !(gravedad(fila.status) > gravedad(previa.estado) || (gravedad(fila.status) === gravedad(previa.estado) && u > previa.aprovechamiento))) return;
+    if (origen) apuntar(fila, origen);
     filas.set(id, {
       id,
       ...(zona ? { zona } : {}),
@@ -457,6 +473,7 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
             `${nombre}: Traccion: NEd <= As,tot·fyd`,
             z.zona,
             x,
+            { que: "traccion", N, M, mn, traccion: c.traccion, compresion: c.compresion, cercos },
           );
           const u = mn.mode !== "ok" ? Infinity : mn.MRd > 0 ? Math.max(0, M) / mn.MRd : M <= mn.MRd ? 0 : Infinity;
           anotar(
@@ -466,6 +483,7 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
             `${nombre}, ${c.texto}: Flexion con traccion: MEd <= MRd(N)`,
             z.zona,
             x,
+            { que: "traccion", N, M, mn, traccion: c.traccion, compresion: c.compresion, cercos },
           );
         }
     // ─── El momento mínimo en la cara de un apoyo con continuidad (CO2-j, CE A19 §5.3.2.2(3)) ───
@@ -499,7 +517,7 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
         const { t } = seccionTorsion(z);
         const armada = !!t && x.T > MOMENTO_MINIMO && (v.torsionEquilibrio || !!v.torsionAplicada || torsionAlta);
         const fila = filaSuspension(x, { d: Math.min(r.vano.d, r.apoyo.d), VRdC: Math.min(r.vano.VRdc, r.apoyo.VRdc), fyd: resistencias(g.fck, a.fyk).fyd, torsion: armada ? t : null }, { diametro: cercos.diametro, separacion: cercos.separacion, ramas: ramasDe(cercos) });
-        anotar(`${z.zona}/suspension`, fila, grupoCercos, `${nombre}: ${fila.description}`, z.zona, { valor: x.fuerza, s: x.s, comb: x.comb, esfuerzos: [], ...(x.pesimos ? { pesimos: true as const } : {}) });
+        anotar(`${z.zona}/suspension`, fila, grupoCercos, `${nombre}: ${fila.description}`, z.zona, { valor: x.fuerza, s: x.s, comb: x.comb, esfuerzos: [], ...(x.pesimos ? { pesimos: true as const } : {}) }, { que: "suspension", e: x, d: Math.min(r.vano.d, r.apoyo.d), VRdC: Math.min(r.vano.VRdc, r.apoyo.VRdc), torsion: armada ? t : null, cPrima: seccionTorsion(z).seccion.cPrima, cercos });
       }
 
     // ─── La compresión de pilar, que el módulo no comprueba, y la flexión lateral (CO2-o) ─────────
@@ -532,6 +550,7 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
           `${nombre}, ${c.texto}: ${descripcion}`,
           z.zona,
           x,
+          { que: "esviada", zona, axil, My, Mz, MRd: m.MRd, M: m.M },
         );
       }
       for (const x of inter.cortantes) {
@@ -539,7 +558,7 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
         const axil = d.axilSinValor ? 0 : N;
         const VRdY = axil > 0 ? cortanteLateral(g, a, zona, axil).resiste : deLado.resiste;
         const biela = makeCheck("cortante-lateral-biela", "Biela comprimida del cortante lateral: VEd,y ≤ VRd,máx", Math.abs(Vy), deLado.VRdmax, `${dec(Math.abs(Vy), 1)} kN`, `${dec(deLado.VRdmax, 1)} kN`, "CE Anejo 19 §6.2.3(3)");
-        anotar(`${z.zona}/${biela.id}`, biela, "seccion", `${nombre}: ${biela.description}`, z.zona, x);
+        anotar(`${z.zona}/${biela.id}`, biela, "seccion", `${nombre}: ${biela.description}`, z.zona, x, { que: "lateral", zona, axil: 0, Vy, Vz, abajo: My >= 0, VRdY: deLado.resiste, VRdZ: 0 });
         const u = combinaCortantes([VRdY > 0 ? Math.abs(Vy) / VRdY : Infinity, Vz === 0 ? 0 : Math.abs(Vz) / VRdZ(My, axil)]);
         const descripcion = "Cortante en las dos direcciones: √((VEdy/VRdy)² + (VEdz/VRdz)²) ≤ 1";
         anotar(
@@ -549,6 +568,7 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
           `${nombre}: ${descripcion}`,
           z.zona,
           x,
+          { que: "lateral", zona, axil, Vy, Vz, abajo: My >= 0, VRdY, VRdZ: VRdZ(My, axil) },
         );
       }
     }
@@ -562,7 +582,7 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
       else if (!v.torsionEquilibrio && z.torsion.valor < TORSION_INFORMATIVA * t.TRdC) continue;
       else if (!v.torsionEquilibrio && !v.torsionAplicada && !torsionAlta) {
         const sec = z.torsion.esfuerzos[4]! >= 0 ? r.vano : r.apoyo;
-        anotar(`${z.zona}/torsion-compatibilidad`, filaTorsionCompatibilidad(t, z.torsion.valor, Math.abs(z.torsion.esfuerzos[2]!), sec.VRdc), grupoCercos, `${nombre}: Torsion de compatibilidad (no se comprueba)`, z.zona, z.torsion);
+        anotar(`${z.zona}/torsion-compatibilidad`, filaTorsionCompatibilidad(t, z.torsion.valor, Math.abs(z.torsion.esfuerzos[2]!), sec.VRdc), grupoCercos, `${nombre}: Torsion de compatibilidad (no se comprueba)`, z.zona, z.torsion, { que: "compatibilidad", t, cPrima, TEd: z.torsion.valor, VEd: Math.abs(z.torsion.esfuerzos[2]!), VRdC: sec.VRdc });
       } else if (ramasDe(cercos) < 2) {
         const descripcion = "Cercos a torsion: hacen falta cerrados, con dos barras por cara";
         anotar(`${z.zona}/torsion-cercos`, { id: "torsion-cercos", description: descripcion, value: "ganchos de una rama", limit: "cerrados", utilization: Infinity, status: "fail", article: "CE Anejo 19 §9.2.3(1)" }, "seccion", `${nombre}: ${descripcion}`, z.zona, z.torsion);
@@ -590,7 +610,7 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
           const uM = superficie ? usoLateral(superficie, d.axilSinValor ? 0 : N, My, inter.mz?.valor ?? 0).u : 0;
           const Vy = inter.vy?.valor ?? 0;
           const VEd = deLado ? Math.hypot(Vz, (Vy * sec.VRds) / deLado.VRds) : Math.abs(Vz);
-          for (const fila of filasTorsion(t, seccion, {
+          const estado: EstadoTorsion = {
             TEd: Math.abs(T),
             VEd,
             ...(deLado ? { VEdBiela: Math.hypot(Vz, (Vy * sec.VRdmax) / deLado.VRdmax) } : {}),
@@ -605,7 +625,8 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
             cercoSeparacion: cercos.separacion,
             ramas: ramasDe(cercos),
             separacionBarras,
-          })) {
+          };
+          for (const fila of filasTorsion(t, seccion, estado)) {
             const grupo: GrupoArmado =
               fila.id === "torsion-biela"
                 ? "seccion"
@@ -616,7 +637,19 @@ export function comprobarVano(d: DemandasViga, v: DemandasVano, a: ArmadoViga): 
                       ? grupoSuperior
                       : "inferior"
                     : grupoCercos;
-            anotar(`${z.zona}/${fila.id}`, fila, grupo, `${nombre}: ${fila.description}`, z.zona, fila.id === "torsion-separacion" || fila.id === "torsion-barras" ? null : x);
+            anotar(`${z.zona}/${fila.id}`, fila, grupo, `${nombre}: ${fila.description}`, z.zona, fila.id === "torsion-separacion" || fila.id === "torsion-barras" ? null : x, {
+              que: "torsion",
+              t,
+              cPrima,
+              e: estado,
+              N: tira ? N : 0,
+              Vz: Math.abs(Vz),
+              lateral: deLado ? { Vy, VRds: deLado.VRds, VRdmax: deLado.VRdmax, VRdsZ: sec.VRds } : null,
+              My: Math.abs(My),
+              abajo: traccionAbajo,
+              barras: grupoBarras,
+              zona: { inferior, superior, cercos },
+            });
           }
         }
       }

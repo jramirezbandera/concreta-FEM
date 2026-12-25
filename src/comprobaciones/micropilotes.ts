@@ -14,6 +14,7 @@ import { micropilesDefaults } from "./concreta/data/defaults.ts";
 import type { CorrosionEnv, EffortType, ExecutionType } from "./concreta/data/micropileLookups.ts";
 import { CUSTOM_TUBE_SENTINEL, MICROPILE_TUBES } from "./concreta/data/micropileTubes.ts";
 import { calcMicropiles, type MicropilesResult } from "./concreta/lib/calculations/micropiles.ts";
+import { apuntar } from "./origenFila.ts";
 import { DATOS_MICROPILOTES, type CapaTerreno, type MicropilotesObra, type TuboMicropilote } from "./armadoEncepados.ts";
 
 /** Los tubos que se proponen: los del catálogo, del más ligero al más pesado. */
@@ -98,8 +99,8 @@ function entradas(O: ObraMicropilotes, tubo: TuboMicropilote, longitud: number, 
 }
 
 /** Fr de la Guía 3.6.1 (obra permanente), y la parte del fuste que cuenta a tracción si otras combinaciones comprimen (μ, 3.6.3). */
-const FR = 1.65;
-const MU_TRACCION = 0.6;
+export const FR = 1.65;
+export const MU_TRACCION = 0.6;
 
 /**
  * El hundimiento por el fuste, exacto capa a capa. El módulo integra en 50 trozos y da cada uno a la capa
@@ -113,6 +114,19 @@ export function hundimientoFuste(capas: readonly CapaTerreno[], perforacion: num
     z += c.espesor;
   }
   return R;
+}
+
+/** JU5: con qué se ha sacado la capacidad de un micropilote (`justificar/encepados.ts`). */
+export interface OrigenCapacidad {
+  capas: readonly CapaTerreno[];
+  perforacion: number;
+  /** Profundidad de su cabeza desde la primera capa, m. */
+  cabeza: number;
+  longitud: number;
+  tubo: TuboMicropilote;
+  compresion: MicropilesResult;
+  traccion?: MicropilesResult;
+  arranque?: number;
 }
 
 /** Lo que resiste un micropilote con su cabeza (la cara inferior del encepado) en la cota `zCabeza`, m. */
@@ -131,9 +145,16 @@ export function capacidadMicropilote(O: ObraMicropilotes, tubo: TuboMicropilote 
   const t = calcMicropiles(entradas(O, tubo, longitud, zCabeza, "compression+tension"), capas);
   const arranqueDe = (x: MicropilesResult) => Math.max(0, (x.pulloutCapacity ?? 0) + MU_TRACCION * (fuste - x.RfcAdopted));
   const detalle = (x: MicropilesResult | null) => ({ hundimiento: fuste, estructural: c.Nc_rd, pandeo: c.R, tuboTraccion: x?.Tc_rd ?? 0, arranque: x ? arranqueDe(x) : 0 });
-  if (!t.valid) return { ...base, traccion: 0, manda: { compresion: mandaC, traccion: t.error ?? "no vale a tracción" }, detalle: detalle(null) };
+  const origen: OrigenCapacidad = { capas: O.capas, perforacion: O.datos.perforacion, cabeza: O.cota - zCabeza, longitud, tubo, compresion: c };
+  if (!t.valid) {
+    const cap: Capacidad = { ...base, traccion: 0, manda: { compresion: mandaC, traccion: t.error ?? "no vale a tracción" }, detalle: detalle(null) };
+    apuntar(cap, origen);
+    return cap;
+  }
   const arranque = arranqueDe(t);
-  return { ...base, traccion: Math.min(t.Tc_rd, arranque), manda: { compresion: mandaC, traccion: arranque <= t.Tc_rd ? "el arranque" : "el tubo" }, detalle: detalle(t) };
+  const cap: Capacidad = { ...base, traccion: Math.min(t.Tc_rd, arranque), manda: { compresion: mandaC, traccion: arranque <= t.Tc_rd ? "el arranque" : "el tubo" }, detalle: detalle(t) };
+  apuntar(cap, { ...origen, traccion: t, arranque });
+  return cap;
 }
 
 /** El módulo de deformación del terreno a una profundidad desde la primera capa, kN/m²; undefined, sin dato. */
@@ -191,5 +212,7 @@ function calcularHorizontal(O: ObraMicropilotes, tubo: TuboMicropilote, longitud
     EL = x;
   }
   const d = r!.detalle!;
-  return { aprovechamiento: Math.max(r!.im, r!.iv), M: d.MEd, MRd: d.MNRd, V: Math.abs(V), VRd: r!.Vpl_rd, Lef: r!.Lef };
+  const h: Horizontal = { aprovechamiento: Math.max(r!.im, r!.iv), M: d.MEd, MRd: d.MNRd, V: Math.abs(V), VRd: r!.Vpl_rd, Lef: r!.Lef };
+  apuntar(h, r!);
+  return h;
 }

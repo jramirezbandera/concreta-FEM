@@ -28,6 +28,7 @@ import { makeCheck, makeCheckQty, toStatus, type CheckRow, type CheckStatus } fr
 import { dec } from "../concreta/lib/units/format.ts";
 import { DATOS_ARMADO, type ArmadoViguetas, type DatosArmado, type Exposicion } from "../armado.ts";
 import { inerciaT, type DemandasViguetas, type GeometriaVigueta, type GrupoViguetas, type PuntoVigueta } from "../demandas/viguetas.ts";
+import { apuntar } from "../origenFila.ts";
 import { resistenteCercos, vrdcCara } from "./losas.ts";
 import { FLECHA_TOTAL, flechaConFactor } from "./vigas.ts";
 
@@ -62,6 +63,12 @@ export interface FilaViguetaHormigon {
   /** Dónde: la vigueta, el vano y la combinación (las reglas de armado no tienen). */
   de?: PuntoVigueta;
   fila: CheckRow;
+}
+
+/** JU5: el grupo de demandas del que sale una fila y lo que da el módulo en él. */
+export interface OrigenVigueta {
+  gr: GrupoViguetas | null;
+  res: ForjadosResult | undefined;
 }
 
 export interface ComprobacionViguetasHormigon {
@@ -204,17 +211,19 @@ export function comprobarViguetasHormigon(d: DemandasViguetas, a: ArmadoViguetas
   const g = d.seccion;
   const filas = new Map<string, FilaViguetaHormigon>();
   let llamadas = 0;
+  /** Lo que da el módulo en cada luz y lugar: lo reutilizan la flecha y los negativos mínimos. */
+  const hechos = new Map<string, ForjadosResult>();
+  let actual: GrupoViguetas | null = null;
   const pendientes = [...d.pendientes];
   const anotar = (id: string, grupo: GrupoArmadoViguetas, fila: CheckRow, descripcion: string, de?: PuntoVigueta | null) => {
     const u = Number.isFinite(fila.utilization) ? fila.utilization : fila.status === "fail" ? Infinity : 0;
     const p = filas.get(id);
     if (p && !(u > p.aprovechamiento)) return;
+    apuntar(fila, { gr: actual, res: hechos.get(actual ? `${actual.luz}|${actual.lugar}` : "") } satisfies OrigenVigueta);
     filas.set(id, { id, descripcion, articulo: fila.article, aprovechamiento: u, estado: fila.status, grupo, ...(de ? { de } : {}), fila });
   };
   const falta = (id: string, grupo: GrupoArmadoViguetas, descripcion: string, de: PuntoVigueta) =>
     anotar(id, grupo, { id: "bending", description: descripcion, value: `${dec(de.valor, 1)} kN·m`, limit: "sin barras", utilization: Infinity, status: "fail", article: "CE Anejo 19 §6.1" }, descripcion, de);
-  /** Lo que da el módulo en cada luz y lugar: lo reutilizan la flecha y los negativos mínimos. */
-  const hechos = new Map<string, ForjadosResult>();
   const Ac = inerciaT(g, g.bf).A;
   for (const gr of d.grupos) {
     const { res, sinSuperior, llamadas: hechas } = seccionesVigueta(g, a, gr.luz, gr.lugar, { vano_Md: gr.inferior?.valor ?? 0, apoyo_Md: gr.superior?.valor ?? 0, vano_M_G: gr.cpInferior?.valor ?? 0, apoyo_M_G: gr.cpSuperior?.valor ?? 0, VEd: Math.max(gr.cortante.inferior?.valor ?? 0, gr.cortante.superior?.valor ?? 0) });
@@ -225,6 +234,7 @@ export function comprobarViguetasHormigon(d: DemandasViguetas, a: ArmadoViguetas
       continue;
     }
     hechos.set(`${gr.luz}|${gr.lugar}`, res);
+    actual = gr;
     if (gr.inferior) for (const f of res.vano.checks) if (FILAS_SECCION.has(f.id)) anotar(`inferior/${f.id}`, "inferior", f, `Inferior: ${f.description}`, f.id === "cracking" ? gr.cpInferior : f.id.startsWith("bending") ? gr.inferior : null);
     if (gr.superior) {
       const [grupo, nombre] = gr.lugar === "apoyos" ? (["negativos", "Negativos"] as const) : (["montaje", "Montaje, en el centro del vano"] as const);
@@ -255,6 +265,7 @@ export function comprobarViguetasHormigon(d: DemandasViguetas, a: ArmadoViguetas
   }
   // ─── Los negativos mínimos en todo apoyo ─────────────────────────────────────────────────────
   const enApoyos = [...hechos].find(([k]) => k.endsWith("|apoyos"))?.[1];
+  actual = d.grupos.find((x) => x.lugar === "apoyos") ?? null;
   if (d.positivo && enApoyos) {
     const M = PARTE_NEGATIVOS * d.positivo.valor;
     const texto = "Negativos: la cuarta parte del momento del vano en cada apoyo ≤ MRd";
@@ -267,6 +278,7 @@ export function comprobarViguetasHormigon(d: DemandasViguetas, a: ArmadoViguetas
     const mm = Math.round(1000 * L);
     const res = hechos.get(`${mm}|${flecha.voladizo ? "apoyos" : "centro"}`);
     if (!res) continue;
+    actual = d.grupos.find((x) => x.luz === mm && x.lugar === (flecha.voladizo ? "apoyos" : "centro")) ?? null;
     const cara = flecha.voladizo ? "superior" : "inferior";
     const sec = cara === "superior" ? res.apoyo : res.vano;
     const As = cara === "superior" && !a.negativos && !a.montaje ? 0 : sec.As;

@@ -26,7 +26,7 @@
  */
 import { TablaEnColumnas } from "../componentes/TablaEnColumnas.tsx";
 import { ChevronDown, ChevronLeft, ChevronRight, Lock, Wand2 } from "lucide-react";
-import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { Fragment, startTransition, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import { avisoTension, type ObraProyecto } from "../../../src/agente/obra.ts";
 import type { TramoEnvolvente } from "../../../src/agente/consultas.ts";
@@ -47,6 +47,7 @@ import { ALTO_DOCK_MINIMIZADO, altoMedioDock, Chip, Disposicion, Herramienta, Me
 import { Situacion } from "../armazon/Situacion.tsx";
 import { corta, NavComprobacion } from "./NavComprobacion.tsx";
 import { CuadroPilares } from "./CuadroPilares.tsx";
+import { JustificacionFila, Justificar, type ConQueJustificar } from "./Justificacion.tsx";
 import { PanelNudos } from "./Nudos.tsx";
 import type { NudoVista } from "../../../src/visor/nudos.ts";
 import { cuentasEstado, estadoDe, textoCuentas } from "./estadoParte.ts";
@@ -373,7 +374,9 @@ function Comprobacion3D({ tipo, armado, datos, obraZapatas }: { tipo: Exclude<Ti
   return <Fuente3DModelo elegibles={tipo === "zapatas" || tipo === "encepados" ? [...ELEGIBLES[tipo], "zapata"] : ELEGIBLES[tipo]} encepados={encepadosDibujo(armado, obraZapatas) ?? SIN_ENCEPADOS} clases={clases} zapatas={armado?.zapatas ?? {}} vigasCimentacion={armado?.vigasCimentacion ?? {}} zapatasCombinadas={armado?.zapatasCombinadas ?? {}} zapatasCorridas={armado?.zapatasCorridas ?? {}} />;
 }
 
-const lugarDe = (f: FilaModulo) => [f.lugar, f.s !== undefined ? `s = ${fmt(f.s, 2)} m` : undefined, f.comb ? `${f.comb}${f.pesimos ? " ±" : ""}` : undefined].filter(Boolean).join(" · ");
+/** JU1: lo solicitado y lo que aguanta, en una línea. */
+const cifrasFila = (f: FilaModulo) => (f.valor && f.limite ? `${f.valor} ${/^[≤≥<>]/.test(f.limite) ? "" : "de "}${f.limite}` : f.valor);
+const lugarDe = (f: FilaModulo) => [cifrasFila(f), f.lugar, f.s !== undefined ? `s = ${fmt(f.s, 2)} m` : undefined, f.comb ? `${f.comb}${f.pesimos ? " ±" : ""}` : undefined].filter(Boolean).join(" · ");
 
 /** El croquis del armado de una parte: el del borrador (lo que se está escribiendo), a escala. */
 function Croquis({ ficha, armado, activo, grande, esfuerzos, sinDespiece }: { /** En Propiedades: sólo el dibujo. */ sinDespiece?: boolean; ficha: FichaComprobacion; armado: Record<string, unknown> | undefined; activo: string | null; grande?: boolean; esfuerzos?: DatosEsfuerzosArmado | null }) {
@@ -505,6 +508,7 @@ const MAX_RESUMEN = 6;
 /**
  * Las filas del módulo de una parte, las que no cumplen primero: la tabla de la ficha y del banco. En
  * el banco (`ancha`), con dónde y con qué combinación en sus columnas y el aprovechamiento dibujado.
+ * JU: un clic en una fila la despliega con su justificación (`Justificacion.tsx`).
  */
 function TablaFilas({ ficha, ancha, resumen }: { ficha: FichaComprobacion; ancha?: boolean; /** UI2-29: en Propiedades, sólo la que manda y las que no cumplen o avisan (todas, en el banco). */ resumen?: boolean }) {
   // La que manda, por algo más que su id: en un muro o una losa, la misma comprobación sale en cada franja
@@ -514,28 +518,53 @@ function TablaFilas({ ficha, ancha, resumen }: { ficha: FichaComprobacion; ancha
   const peso = (x: FilaModulo) => (x.informativa ? -1e9 : x.estado === "fail" ? 1e9 : x === manda ? 1e6 : x.regla ? 0 : 1e3) + Math.min(999, x.aprovechamiento ?? 0);
   const todas = [...ficha.filas].sort((a, b) => peso(b) - peso(a));
   const filas = resumen ? todas.filter((f) => f === manda || (!f.informativa && f.estado !== "ok")).slice(0, MAX_RESUMEN) : todas;
+  const [abiertas, setAbiertas] = useState<ReadonlySet<string>>(new Set());
   if (!filas.length) return null;
+  const columnas = ancha ? 6 : 2;
+  // Una losa repite la misma comprobación en el mismo sitio (una por sección): cada una, con su orden
+  const vistas = new Map<string, number>();
+  const claves = filas.map((f) => {
+    const k = [f.id, f.lugar, f.trozo].join("|");
+    const n = vistas.get(k) ?? 0;
+    vistas.set(k, n + 1);
+    return `${k}|${n}`;
+  });
   const valor = (f: FilaModulo) => (f.informativa ? "dato" : f.aprovechamiento === null ? (f.estado === "fail" ? "no" : "sí") : aprov(f.aprovechamiento));
   const tabla = (
     <table className="tb" data-filas-modulo data-ancha={ancha || undefined} data-resumen={resumen || undefined}>
       <thead>
         <tr>
           <th>Comprobación</th>
+          {ancha && <th className="col-cifra">Valor</th>}
+          {ancha && <th className="col-cifra">Límite</th>}
           {ancha && <th>Dónde</th>}
           {ancha && <th>Combinación</th>}
           <th>Aprov.</th>
         </tr>
       </thead>
       <tbody>
-        {filas.map((f, i) => (
-          <tr key={`${f.id}#${i}`} data-manda={f === manda || undefined}>
+        {filas.map((f, i) => {
+          // Al cambiar el armado, la combinación o la estación que mandan pueden ser otras: sigue abierta
+          const clave = claves[i]!;
+          const abierta = abiertas.has(clave);
+          const alternar = () => setAbiertas((x) => new Set(abierta ? [...x].filter((y) => y !== clave) : [...x, clave]));
+          return (
+          <Fragment key={`${f.id}#${i}`}>
+          <tr data-manda={f === manda || undefined} data-abierta={abierta || undefined} className="clic" onClick={alternar}>
             <td className="txt et">
-              {textoApp(f.descripcion)}
+              <button type="button" className="ju-abrir" aria-expanded={abierta} title={abierta ? "Plegar el desarrollo" : "Ver de dónde sale"} onClick={(e) => (e.stopPropagation(), alternar())}>
+                <ChevronRight size={14} aria-hidden />
+                {textoApp(f.descripcion)}
+              </button>
               <small>{ancha ? f.articulo : [f.articulo, lugarDe(f)].filter(Boolean).join(" · ")}</small>
+              {/* (con el banco estrecho, en lugar de sus dos columnas) */}
+              {ancha && cifrasFila(f) && <small className="cifras-fila">{cifrasFila(f)}</small>}
             </td>
+            {ancha && <td className="col-cifra">{f.valor ?? "—"}</td>}
+            {ancha && <td className="col-cifra">{f.limite ?? "—"}</td>}
             {ancha && (
               <td className="txt">
-                <span className="donde-fila">{[f.lugar, f.s !== undefined ? `s = ${fmt(f.s, 2)} m` : undefined].filter(Boolean).join(" · ") || "—"}</span>
+                <span className="donde-fila">{[f.lugar, f.s !== undefined ? `s\u00a0=\u00a0${fmt(f.s, 2)}\u00a0m` : undefined].filter(Boolean).join(" · ") || "—"}</span>
               </td>
             )}
             {ancha && (
@@ -553,7 +582,16 @@ function TablaFilas({ ficha, ancha, resumen }: { ficha: FichaComprobacion; ancha
               {valor(f)}
             </td>
           </tr>
-        ))}
+          {abierta && (
+            <tr className="ju-fila">
+              <td colSpan={columnas}>
+                <JustificacionFila ficha={ficha} fila={f} />
+              </td>
+            </tr>
+          )}
+          </Fragment>
+          );
+        })}
       </tbody>
     </table>
   );
@@ -790,6 +828,7 @@ function BancoArmado({
   // Con otra sección a prueba, las comprobaciones del banco son las suyas
   const prob = useProbar(tipo, propia, probar);
   const ficha = prob?.elegida?.probada.ficha ?? propia;
+  const conQueJustificar = useContext(Justificar);
   const [error, setError] = useState<string | null>(null);
   const [activo, ponerActivo] = useState<string | null>(null);
   const setActivo = (r: string | null) => {
@@ -997,13 +1036,16 @@ function BancoArmado({
                 </p>
               ))}
             {/* Las de un muro son más de cien, y la tabla se mide al montarse: tras el dibujo y el formulario */}
-            {ficha.filas.length > 40 ? (
-              <TrasPintar>
+            {/* (las de una sección a prueba no son las del proyecto: su desarrollo no se pide) */}
+            <Justificar value={ficha === propia ? conQueJustificar : null}>
+              {ficha.filas.length > 40 ? (
+                <TrasPintar>
+                  <TablaFilas ficha={ficha} ancha />
+                </TrasPintar>
+              ) : (
                 <TablaFilas ficha={ficha} ancha />
-              </TrasPintar>
-            ) : (
-              <TablaFilas ficha={ficha} ancha />
-            )}
+              )}
+            </Justificar>
           </div>
         )}
         {!ficha.filas.length && ficha.pendientes.length > 0 && !noAplica && (
@@ -1471,6 +1513,8 @@ export function ModoComprobacion({
         }
       : null,
   );
+  // JU: con lo mismo que se ha comprobado; mientras se vuelve a comprobar, lo desplegado se queda como estaba
+  const conQueJustificar = useMemo<ConQueJustificar>(() => (f.cargando || proponiendose ? null : { de: tipo, ...(armado ? { armado } : {}), datos: datosObra, obraZapatas }), [f.cargando, proponiendose, tipo, armado, datosObra, obraZapatas]);
   const fichaLlegada = f.datos && elegida && f.datos.clave === elegida.clave ? f.datos : null;
   const ficha = useMemo(() => fichaLlegada && fichaConCaras(fichaLlegada), [fichaLlegada]);
 
@@ -2528,7 +2572,7 @@ export function ModoComprobacion({
 
   if (espera && !cuadro) return espera;
   return (
-    <>
+    <Justificar value={conQueJustificar}>
       {dialogoSustituir}
       {dialogoObra}
       <Disposicion
@@ -2628,6 +2672,6 @@ export function ModoComprobacion({
           },
         ]}
       />
-    </>
+    </Justificar>
   );
 }

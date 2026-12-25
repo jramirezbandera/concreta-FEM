@@ -1766,6 +1766,8 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .banco-armado[data-tipo="vigas"] .banco-comprobaciones { display: flex; flex-wrap: wrap; align-items: flex-start; align-content: flex-start; border-left: 0; border-top: 1px solid var(--color-border-sub); }
 /* (el incendio, a todo lo ancho: en una columna suya dejaba las tablas estrechas) */
 .banco-armado[data-tipo="vigas"] .banco-comprobaciones > * { flex: 1 1 420px; min-width: 0; }
+.banco-armado[data-tipo="vigas"] .banco-comprobaciones > :has(> [data-ancha], > .tb-columnas) { flex: 1.4 1 640px; }
+.banco-armado[data-tipo="vigas"] .banco-comprobaciones > :has(.ju-fila) { flex-basis: 100%; }
 .banco-armado[data-tipo="vigas"] .banco-comprobaciones > [data-incendio] { flex-basis: 100%; }
 .banco-armado h4 { margin: 8px 14px 2px; font: 600 12px var(--font-sans); letter-spacing: 0; text-transform: none; color: var(--color-text-secondary); }
 .banco-armado h4 small { text-transform: none; letter-spacing: 0; font-weight: 400; }
@@ -1799,7 +1801,79 @@ html[data-theme="dark"] .herr-seg button[data-on="true"] { background: var(--col
 .tb[data-ancha] tr[data-manda] td:first-child { box-shadow: inset 3px 0 0 var(--color-accent); }
 .tb[data-ancha] td:last-child { white-space: nowrap; }
 /* «Dónde» parte en dos líneas (la fila ya tiene dos, por la referencia de la norma): así la tabla de una losa cabe en dos columnas */
+/* Seis columnas: con lo justo, para que la tabla no se salga de su sitio */
+.dock-cuerpo .tb[data-ancha] { width: 100%; min-width: 0; }
+.dock-cuerpo .tb[data-ancha] > thead > tr > th:not(:first-child), .dock-cuerpo .tb[data-ancha] > tbody > tr > td:not(:first-child) { min-width: 0; padding-left: 10px; }
+.tb[data-ancha] td.col-cifra { white-space: nowrap; }
+.banco-comprobaciones > div { container: filas / inline-size; }
+.tb[data-ancha] .cifras-fila { display: none; }
+@container filas (max-width: 600px) { .tb[data-ancha] .col-cifra { display: none; } .tb[data-ancha] td.et .cifras-fila { display: block; color: var(--color-text-primary); } }
 .tb[data-ancha] .donde-fila { display: inline-block; max-width: 200px; white-space: normal; }
+/* JU: una comprobación desplegada debajo de su fila (Justificacion.tsx) */
+.ju-abrir { display: inline-flex; align-items: flex-start; gap: 4px; padding: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ju-abrir svg { flex: none; margin-top: 2px; color: var(--color-text-tertiary); transition: transform .12s; }
+.ju-abrir[aria-expanded="true"] svg { transform: rotate(90deg); }
+.tb[data-filas-modulo] td.et small { padding-left: 16px; }
+.tb tr[data-abierta] td { border-bottom-color: transparent; }
+.dock-cuerpo .tb tbody tr.ju-fila > td, .tb tr.ju-fila > td { padding: 0 14px 12px; background: var(--color-bg-surface); font-family: var(--font-sans); text-align: left; white-space: normal; }
+/* Con su propio ancho de referencia: no ensancha la tabla y se reparte según lo que le toca */
+.ju { container: ju / inline-size; padding-top: 8px; font-size: 13px; color: var(--color-text-primary); }
+.ju[aria-busy] { opacity: .6; transition: opacity .2s .25s; }
+.ju .msj { margin: 6px 0; }
+.ju-resumen { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0 0 4px; color: var(--color-text-secondary); }
+.ju-resumen b { font-weight: 600; color: var(--color-text-primary); font-variant-numeric: tabular-nums; }
+.ju-resumen [data-estado="warn"] b { color: var(--color-state-warn-text); }
+.ju-resumen [data-estado="fail"] b { color: var(--color-state-fail-text); }
+.ju-bloque { margin-top: 10px; }
+.ju-bloque h5 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--color-text-primary); }
+.ju-bloque h5 small { margin-left: 6px; font-size: 11px; font-weight: 400; color: var(--color-text-tertiary); }
+.ju-nota { margin: 0 0 4px; max-width: 90ch; font-size: 12px; line-height: 1.45; color: var(--color-text-secondary); }
+.ju-ancho { overflow-x: auto; }
+.ju-tabla { width: auto; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+.dock-cuerpo .ju-tabla th, .dock-cuerpo .ju-tabla td, .ju-tabla th, .ju-tabla td { position: static; min-width: 0; padding: 4px 16px 4px 0; border: 0; border-bottom: 1px solid var(--color-border-sub); background: none; box-shadow: none; font-family: var(--font-sans); font-size: 12px; text-align: right; white-space: nowrap; }
+.dock-cuerpo .ju-tabla th:first-child, .dock-cuerpo .ju-tabla td:first-child, .ju-tabla th:first-child, .ju-tabla td:first-child { padding-left: 0; text-align: left; }
+.dock-cuerpo .ju-tabla[data-muchas] th, .dock-cuerpo .ju-tabla[data-muchas] td { padding-right: 10px; }
+.dock-cuerpo .ju-tabla tbody td:first-child, .ju-tabla tbody td:first-child { min-width: 96px; white-space: normal; }
+.ju-tabla th { font-weight: 400; color: var(--color-text-tertiary); }
+.ju-tabla .ju-resto td { color: var(--color-text-tertiary); }
+.ju-tabla tfoot td { font-weight: 600; border-bottom: 0; }
+.ju-pasos { margin: 0; }
+.ju-datos { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 6px 20px; padding: 4px 0 6px; border-bottom: 1px solid var(--color-border-sub); }
+.ju-datos:last-child { border-bottom: 0; }
+.ju-datos > div { display: flex; align-items: baseline; gap: 6px; }
+.ju-datos dt { font-weight: 500; white-space: nowrap; }
+.ju-datos dd { margin: 0; min-width: 0; font-variant-numeric: tabular-nums; }
+.ju-datos strong { font-weight: 600; white-space: nowrap; }
+.ju-datos small { display: block; font-size: 11px; line-height: 1.4; color: var(--color-text-secondary); }
+.ju-paso { display: grid; grid-template-columns: minmax(150px, 1fr) minmax(0, 2fr) minmax(96px, max-content); gap: 2px 14px; align-items: baseline; padding: 4px 0; border-bottom: 1px solid var(--color-border-sub); }
+.ju-paso:last-child { border-bottom: 0; }
+.ju-paso dt { font-weight: 500; }
+.ju-paso dt small { display: block; font-size: 11px; font-weight: 400; line-height: 1.4; color: var(--color-text-secondary); }
+.ju-paso dd { display: flex; flex-wrap: wrap; gap: 2px 8px; margin: 0; min-width: 0; font-variant-numeric: tabular-nums; }
+.ju-paso dd strong { font-weight: 600; white-space: nowrap; }
+.ju-numeros { color: var(--color-text-secondary); }
+.ju-datos .ju-articulo { display: block; }
+.ju-articulo, .ju-paso .ju-articulo { font-size: 11px; color: var(--color-text-tertiary); }
+.ju-formula { overflow-wrap: anywhere; }
+.ju-formula sub, .ju-formula sup { font-size: 11px; line-height: 0; }
+.ju .croquis { max-width: 520px; margin: 8px 0; }
+.ju-hormigon { fill: color-mix(in srgb, var(--color-text-secondary) 8%, transparent); stroke: var(--color-text-secondary); stroke-width: 1.2; }
+.ju-comprimido { fill: color-mix(in srgb, var(--color-accent) 24%, transparent); }
+.ju-barras circle { fill: var(--color-text-primary); }
+.ju-barras [data-tracciona] { fill: var(--color-state-fail); }
+.ju-seccion { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 24px; }
+.ju .ju-dibujo-seccion { flex: none; width: 190px; margin: 8px 0; }
+.ju-neutra { stroke: var(--color-accent); stroke-width: 1; stroke-dasharray: 5 3; }
+.ju-eje { stroke: var(--color-text-tertiary); stroke-width: 1; }
+.ju-deformacion { fill: color-mix(in srgb, var(--color-text-secondary) 10%, transparent); stroke: var(--color-text-secondary); stroke-width: 1.2; }
+.ju-fuerzas path { fill: none; stroke: var(--color-accent); stroke-width: 1.8; }
+.ju-fuerzas [data-fuerza="Fs"] path { stroke: var(--color-state-fail); }
+@container ju (max-width: 520px) { .ju-paso { grid-template-columns: minmax(0, 1fr); } }
+@container ju (max-width: 340px) {
+  .ju-nombre { display: none; }
+  .ju-tabla tbody td:first-child { min-width: 0; }
+  .ju-tabla th, .ju-tabla td { padding-right: 8px; }
+}
 .barra-aprov { display: inline-block; width: 54px; height: 6px; margin-right: 6px; border-radius: 4px; background: var(--color-border-sub); vertical-align: middle; overflow: hidden; }
 .barra-aprov i { display: block; height: 100%; border-radius: 4px; background: #16a34a; }
 .barra-aprov[data-estado="warn"] i { background: #d97706; }

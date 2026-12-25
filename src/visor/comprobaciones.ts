@@ -40,7 +40,7 @@ import { idsPuntas } from "../comprobaciones/demandas/puntasMuro.ts";
 import { centroPunta, huellaPunta } from "../comprobaciones/dibujoPunta.ts";
 import { AGOTAMIENTO as AG_PUNZONAMIENTO, armadoPropuestoPunzonamiento, pasosPunzonamientos, placasPropuestas, type PuntaDibujada } from "../comprobaciones/punzonamiento.ts";
 import { AGOTAMIENTO as AG_VIGAS, armadoPropuestoVigas, pasosVigas } from "../comprobaciones/vigas.ts";
-import { AGOTAMIENTO as AG_ZAPATAS, armadoPropuestoCombinadas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, armadoPropuestoZapatasCorridas, contornoZapata, diagnosticoAtado, pasosZapatas } from "../comprobaciones/zapatas.ts";
+import { AGOTAMIENTO as AG_ZAPATAS, armadoPropuestoCombinadas, armadoPropuestoVigasCimentacion, armadoPropuestoZapatas, armadoPropuestoZapatasCorridas, contornoZapata, diagnosticoAtado, pasosZapatas, type OpcionesZapatas } from "../comprobaciones/zapatas.ts";
 import { AGOTAMIENTO as AG_MUROS, armadoPropuestoMuros, pasosMuros } from "../comprobaciones/muros.ts";
 import { AGOTAMIENTO as AG_CORRIDAS, murosConCorrida, type CorridaComprobada } from "../comprobaciones/corridas.ts";
 import type { ArmadoMuro } from "../comprobaciones/armadoMuros.ts";
@@ -76,6 +76,7 @@ import { idsEnEncepado, puertasDe, type EncepadoCorrido } from "../comprobacione
 import { avisoEmpujeCorridos, type CorridoComprobado } from "../comprobaciones/encepadosCorridos.ts";
 import type { PorticoObra } from "./recorrido.ts";
 import { datosDespiece, porticoDe, porticosNumerados, type Portico } from "../comprobaciones/porticos.ts";
+import { justificarEscalera, justificarEncepado, justificarCombinada, justificarCorrida, justificarVigaCimentacion, justificarPilar, justificarLosa, justificarMuro, justificarPunzonamiento, justificarBarra, justificarPano, justificarViga, justificarVigaPerfil, justificarZapata, type Justificacion } from "../comprobaciones/justificar/index.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import type { Escalera, FichaChapa, ModeloFisico, Muro, Vec2 } from "../compilador/fisico.ts";
 import { fichaDeChapa } from "../secciones/chapas.ts";
@@ -174,6 +175,9 @@ export interface FilaModulo {
   /** null si la fila falla sin cociente. */
   aprovechamiento: number | null;
   estado: "ok" | "warn" | "fail";
+  /** JU1: lo solicitado y su límite, escritos (`cifras.ts`). */
+  valor?: string;
+  limite?: string;
   /** La combinación de la demanda (las reglas de armado no tienen). */
   comb?: string;
   /** Dónde: el extremo del tramo, la zona del vano, la franja y su armadura, la cara de la losa. */
@@ -184,6 +188,8 @@ export interface FilaModulo {
   pesimos?: true;
   /** No comprueba nada: da un dato. */
   informativa?: true;
+  /** LI8: en un pilar sujeto a media altura, el trozo que da la fila (desde 1, de abajo arriba). */
+  trozo?: number;
   /** Una regla de armado (cuantías, separaciones, diámetros): cumple o no; no compite con las de esfuerzos. Sólo en la ficha pedida. */
   regla?: true;
 }
@@ -473,18 +479,21 @@ function armadoDe(tipo: TipoComprobacion, id: string, a: ArmadoProyecto | undefi
 
 // ─── De cada módulo a la forma común ────────────────────────────────────────────────────────────
 
-type FilaDe = { id: string; descripcion: string; articulo: string; aprovechamiento: number | null; estado: string; comb?: string; s?: number; pesimos?: true; informativa?: true };
+type FilaDe = { id: string; descripcion: string; articulo: string; aprovechamiento: number | null; estado: string; valor?: string; limite?: string; comb?: string; s?: number; pesimos?: true; informativa?: true; trozo?: number };
 const filaComun = (f: FilaDe, lugar?: string): FilaModulo => ({
   id: f.id,
   descripcion: f.descripcion,
   articulo: f.articulo,
   aprovechamiento: f.aprovechamiento,
   estado: f.estado as FilaModulo["estado"],
+  ...(f.valor ? { valor: f.valor } : {}),
+  ...(f.limite ? { limite: f.limite } : {}),
   ...(f.comb ? { comb: f.comb } : {}),
   ...(lugar ? { lugar } : {}),
   ...(f.s !== undefined ? { s: f.s } : {}),
   ...(f.pesimos ? { pesimos: true as const } : {}),
   ...(f.informativa ? { informativa: true as const } : {}),
+  ...(f.trozo ? { trozo: f.trozo } : {}),
 });
 const fallan = (filas: readonly FilaModulo[]) => filas.filter((f) => f.estado === "fail" && !f.informativa).length;
 
@@ -554,7 +563,6 @@ function juntasCorridas(f: ModeloFisico, cs: readonly CorridaComprobada[]): Map<
 }
 
 /** Dónde, en una fila de una zapata: lo que vale frente a su límite («312 kPa ≤ 250 kPa»). */
-const lugarZapata = (f: { valor?: string; limite?: string }) => (f.valor && f.limite ? `${f.valor} / ${f.limite}` : f.valor);
 
 /**
  * La planta de una zapata corrida comprobada, de una pieza y unida en los quiebros del muro, con los
@@ -580,7 +588,7 @@ export const PIEZA_MICROPILOTE = "Micropilote";
 function fichaEncepado(q: Consultas, e: EncepadoComprobado, perforacion: number, micropilote: MicropiloteProyecto | undefined): Omit<FichaComprobacion, "recubrimiento"> {
   const D = demandasZapata(q, e.pilar);
   const dz = D.valido ? D.valor : undefined;
-  const filas = (e.filas ?? []).map((f) => filaComun(f, lugarZapata(f)));
+  const filas = (e.filas ?? []).map((f) => filaComun(f));
   const kN = (x: number) => numeroFijo(x, 1);
   const datos: DatoFicha[] = [{ nombre: "Hormigón", valor: e.hormigon }];
   if (e.lados) datos.push({ nombre: "En planta", valor: `${numeroFijo(e.lados[0], 2)} × ${numeroFijo(e.lados[1], 2)} m` });
@@ -598,7 +606,7 @@ function fichaEncepado(q: Consultas, e: EncepadoComprobado, perforacion: number,
     ...(e.texto ? { texto: e.texto } : {}),
     cumple: e.cumple,
     aprovechamiento: e.aprovechamiento,
-    ...(e.manda ? { manda: filaComun(e.manda, lugarZapata(e.manda)) } : {}),
+    ...(e.manda ? { manda: filaComun(e.manda) } : {}),
     fallan: fallan(filas),
     pendientes: e.pendientes.map((x) => x.motivo),
     filas,
@@ -611,7 +619,7 @@ function fichaEncepado(q: Consultas, e: EncepadoComprobado, perforacion: number,
 /** EP4: la ficha del encepado corrido de un muro. */
 function fichaEncepadoCorrido(q: Consultas, c: CorridoComprobado, perforacion: number, micropilote: MicropiloteProyecto | undefined): Omit<FichaComprobacion, "recubrimiento"> {
   const w = q.fisico.muros?.find((x) => x.id === c.muro);
-  const filas = (c.filas ?? []).map((f) => filaComun(f, lugarZapata(f)));
+  const filas = (c.filas ?? []).map((f) => filaComun(f));
   const kN = (x: number) => numeroFijo(x, 1);
   const datos: DatoFicha[] = [{ nombre: "Hormigón", valor: c.hormigon }];
   if (c.ancho !== undefined) datos.push({ nombre: "Ancho", valor: c.ancho, unidad: "m" });
@@ -633,7 +641,7 @@ function fichaEncepadoCorrido(q: Consultas, c: CorridoComprobado, perforacion: n
     ...(c.texto ? { texto: c.texto } : {}),
     cumple: c.cumple,
     aprovechamiento: c.aprovechamiento,
-    ...(c.manda ? { manda: filaComun(c.manda, lugarZapata(c.manda)) } : {}),
+    ...(c.manda ? { manda: filaComun(c.manda) } : {}),
     fallan: fallan(filas),
     pendientes: c.pendientes.map((x) => x.motivo),
     filas,
@@ -728,12 +736,12 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
   const recubrimiento = tipo === "zapatas" || tipo === "encepados" ? (datos?.recubrimientoZapatas ?? DATOS_ARMADO.recubrimientoZapatas) : (datos?.recubrimiento ?? DATOS_ARMADO.recubrimiento);
   const a_ = (id: string, f: Omit<FichaComprobacion, "recubrimiento">) => (fichas.get(id) ?? fichas.set(id, []).get(id)!).push({ ...f, recubrimiento });
   if (tipo === "zapatas") {
-    const r = yield* pasosZapatas(q, a?.zapatas, obra, { ids, filas: true, ...(idsEnEncepado(a).length ? { enEncepado: idsEnEncepado(a) } : {}), ...(a?.vigasCimentacion ? { vigas: a.vigasCimentacion } : {}), ...(a?.zapatasCombinadas ? { combinadas: a.zapatasCombinadas } : {}), ...(a?.zapatasCorridas ? { corridas: a.zapatasCorridas } : {}), ...(a?.muros ? { armadoMuros: a.muros } : {}) });
+    const r = yield* pasosZapatas(q, a?.zapatas, obra, { ids, filas: true, ...conQueZapatas(a) });
     if (!r.valido) return r;
     // MU5: cada zapata corrida, con su muro (en la pestaña de las zapatas)
     for (const c of r.valor.corridas ?? []) {
       if (!ids.includes(c.muro)) continue;
-      const filas = (c.filas ?? []).map((f) => filaComun(f, lugarZapata(f)));
+      const filas = (c.filas ?? []).map((f) => filaComun(f));
       const w = q.fisico.muros?.find((x) => x.id === c.muro);
       const d: DatoFicha[] = [{ nombre: "Tipo", valor: c.comun ? "común a todo el muro" : `corrida, ${c.tramos?.length ?? 0} ${c.tramos?.length === 1 ? "tramo" : "tramos"}` }, { nombre: "Hormigón", valor: c.hormigon }];
       if (c.zapata?.lindero) d.push({ nombre: "Lindero (no vuela)", valor: `cara ${c.zapata.lindero}` });
@@ -759,7 +767,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         ...(c.texto ? { texto: c.texto } : {}),
         cumple: c.cumple,
         aprovechamiento: c.aprovechamiento,
-        ...(c.manda ? { manda: filaComun(c.manda, lugarZapata(c.manda)) } : {}),
+        ...(c.manda ? { manda: filaComun(c.manda) } : {}),
         fallan: fallan(filas),
         pendientes: c.pendientes.map((x) => (x.comb ? `${x.motivo} (${x.comb})` : x.motivo)),
         filas,
@@ -774,7 +782,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     // ZC: cada combinada, con su primer pilar pedido (los demás pilares de la combinada no tienen ficha)
     for (const c of r.valor.combinadas ?? []) {
       const duena = c.pilares.find((p) => ids.includes(p)) ?? c.pilares[0]!;
-      const filas = (c.filas ?? []).map((f) => filaComun(f, lugarZapata(f)));
+      const filas = (c.filas ?? []).map((f) => filaComun(f));
       const d: DatoFicha[] = [{ nombre: "Tipo", valor: `combinada de ${c.pilares.join(", ")}` }, { nombre: "Hormigón", valor: c.hormigon }];
       if (c.presion) {
         d.push({ nombre: "Presión sobre el área equivalente", valor: c.presion.qb, unidad: "kPa" });
@@ -808,7 +816,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         ...(c.texto ? { texto: c.texto } : {}),
         cumple: c.cumple,
         aprovechamiento: c.aprovechamiento,
-        ...(c.manda ? { manda: filaComun(c.manda, lugarZapata(c.manda)) } : {}),
+        ...(c.manda ? { manda: filaComun(c.manda) } : {}),
         fallan: fallan(filas),
         pendientes: c.pendientes.map((x) => (x.comb ? `${x.motivo} (${x.comb})` : x.motivo)),
         filas,
@@ -835,7 +843,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     for (const z of r.valor.zapatas) {
       const D = demandasZapata(q, z.pilar);
       const dz = D.valido ? D.valor : undefined;
-      const filas = (z.filas ?? []).map((f) => filaComun(f, lugarZapata(f)));
+      const filas = (z.filas ?? []).map((f) => filaComun(f));
       const d: DatoFicha[] = [{ nombre: "Tipo", valor: z.tipo }, { nombre: "Hormigón", valor: z.hormigon }];
       if (z.presion) {
         d.push({ nombre: "Presión sobre el área equivalente", valor: z.presion.qb, unidad: "kPa" });
@@ -858,7 +866,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         ...(z.texto ? { texto: z.texto } : {}),
         cumple: z.cumple,
         aprovechamiento: z.aprovechamiento,
-        ...(z.manda ? { manda: filaComun(z.manda, lugarZapata(z.manda)) } : {}),
+        ...(z.manda ? { manda: filaComun(z.manda) } : {}),
         fallan: fallan(filas),
         pendientes: z.pendientes.map((x) => (x.comb ? `${x.motivo} (${x.comb})` : x.motivo)),
         filas,
@@ -875,7 +883,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
         },
       });
       for (const v of vigasDe.get(z.pilar) ?? []) {
-        const filasV = (v.filas ?? []).map((f) => filaComun(f, lugarZapata(f)));
+        const filasV = (v.filas ?? []).map((f) => filaComun(f));
         const enProyecto = !!a?.vigasCimentacion?.[v.id];
         const dv: DatoFicha[] = [
           { nombre: "Tipo", valor: v.tipo === "centradora" ? `centradora de la zapata de ${v.de}` : "de atado" },
@@ -901,7 +909,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
           ...(v.texto ? { texto: v.texto } : {}),
           cumple: v.cumple,
           aprovechamiento: v.aprovechamiento,
-          ...(v.manda ? { manda: filaComun(v.manda, lugarZapata(v.manda)) } : {}),
+          ...(v.manda ? { manda: filaComun(v.manda) } : {}),
           fallan: fallan(filasV),
           pendientes: v.pendientes.map((x) => x.motivo),
           filas: filasV,
@@ -1000,7 +1008,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
     const r = yield* pasosMuros(q, a?.muros, datos, { ids, filas: true, ...soloIncendio(contextosDe(obra, a)), ...contextoFabrica(obra, a) });
     if (!r.valido) return r;
     const cotas = cotasPlantas(q.fisico.plantas);
-    const lugarMuro = (f: { franja?: string; l?: number; cara?: string; valor?: string; limite?: string }) => [f.franja, f.l !== undefined ? `a ${numeroFijo(f.l, 2)} m` : undefined, f.cara ? `cara ${f.cara}` : undefined].filter(Boolean).join(" · ") || lugarZapata(f);
+    const lugarMuro = (f: { franja?: string; l?: number; cara?: string; valor?: string; limite?: string }) => [f.franja, f.l !== undefined ? `a ${numeroFijo(f.l, 2)} m` : undefined, f.cara ? `cara ${f.cara}` : undefined].filter(Boolean).join(" · ") || undefined;
     for (const m of r.valor.muros) {
       const filas = (m.filas ?? []).map((f) => filaComun(f, lugarMuro(f)));
       const al = alzadoMuro(q.fisico, m.muro);
@@ -1650,6 +1658,108 @@ export function datosComprobacion(s: Sesion, tipo: TipoComprobacion, clave: stri
     return { valido: true, valor: dm ? { ...f, geometria: { ...f.geometria, despiece: dm } } : f };
   }
   return { valido: true, valor: f };
+}
+
+/** Con qué del armado de la obra se comprueban las zapatas, además de ellas. */
+const conQueZapatas = (a: ArmadoProyecto | undefined): OpcionesZapatas => ({
+  ...(idsEnEncepado(a).length ? { enEncepado: idsEnEncepado(a) } : {}),
+  ...(a?.vigasCimentacion ? { vigas: a.vigasCimentacion } : {}),
+  ...(a?.zapatasCombinadas ? { combinadas: a.zapatasCombinadas } : {}),
+  ...(a?.zapatasCorridas ? { corridas: a.zapatasCorridas } : {}),
+  ...(a?.muros ? { armadoMuros: a.muros } : {}),
+});
+
+/** JU: qué fila de una ficha se justifica. */
+export type FilaPedida = Pick<FilaModulo, "id" | "lugar" | "s" | "comb" | "trozo"> & { /** Entre varias iguales en lo demás (las reglas de armado de una losa, una por sección): la de este aprovechamiento. */ aprovechamiento?: number | null };
+
+/** JU: de dónde sale una comprobación (`comprobaciones/justificar/`), con lo solicitado por hipótesis y su desarrollo. */
+export interface DatosJustificacion extends Justificacion {
+  clave: string;
+  fila: FilaModulo;
+}
+
+export function datosJustificacion(s: Sesion, tipo: TipoComprobacion, clave: string, pedida: FilaPedida, armado: ArmadoProyecto | undefined): Resultado<DatosJustificacion> {
+  const f = datosComprobacion(s, tipo, clave, armado);
+  if (!f.valido) return f;
+  const iguales = f.valor.filas.filter((x) => x.id === pedida.id && x.lugar === pedida.lugar && x.s === pedida.s && x.comb === pedida.comb && x.trozo === pedida.trozo);
+  const fila = iguales.find((x) => x.aprovechamiento === pedida.aprovechamiento) ?? iguales[0];
+  if (!s.q || !fila) return no("visor/justificacion", "Esa comprobación ha cambiado: vuelva a elegirla.");
+  const { pieza } = f.valor;
+  const con = (j: Justificacion): Resultado<DatosJustificacion> => ({ valido: true, valor: { ...j, clave, fila } });
+  const madera = contextosDe(obraDeDatos(s.datosArmado, obraZapatasDe(s)), armado).madera;
+  const piezas = { ...(armado?.acero ? { acero: armado.acero } : {}), ...(madera ? { madera } : {}) };
+  if (tipo === "vigas" && s.q.fisico.vigas?.some((v) => v.id === pieza)) {
+    const a = f.valor.armado;
+    const vano = Number(clave.slice(pieza.length + 1));
+    const r = a.tipo === "vigas" && a.armado ? justificarViga(s.q, pieza, vano, fila, a.armado, s.datosArmado) : justificarVigaPerfil(s.q, pieza, vano, fila, s.datosArmado, piezas);
+    return r.valido ? con(r.valor) : r;
+  }
+  if (tipo === "vigas" && s.q.fisico.barras?.some((x) => x.id === pieza)) {
+    const r = justificarBarra(s.q, pieza, fila, s.datosArmado, piezas);
+    return r.valido ? con(r.valor) : r;
+  }
+  if (tipo === "vigas") {
+    // Las viguetas y las chapas: con el armado de su ficha, que puede ser el propuesto
+    const datos = s.datosArmado;
+    const r = justificarPano(s.q, pieza, fila, { ...piezas, ...(armado?.viguetas ? { armado: armado.viguetas } : {}), ...(armado?.chapas ? { chapas: armado.chapas } : {}), ...(datos ? { datos } : {}), ...(datos?.flechaActiva !== undefined ? { flechaActiva: datos.flechaActiva } : {}) });
+    return r.valido ? con(r.valor) : r;
+  }
+  if (tipo === "pilares") {
+    const a = f.valor.armado;
+    const r = justificarPilar(s.q, pieza, f.valor.planta!, { ...fila, ...(fila.lugar ? { extremo: fila.lugar } : {}) }, f.valor.origen !== "acero" && f.valor.origen !== "madera" && a.tipo === "pilares" ? a.armado : undefined, s.datosArmado, piezas);
+    return r.valido ? con(r.valor) : r;
+  }
+  if (tipo === "punzonamiento") {
+    const planta = f.valor.planta!;
+    const r = justificarPunzonamiento(s.q, pieza, planta, fila, armado?.forjados, armado?.punzonamiento?.[pieza]?.[planta], armado?.placas?.[pieza]?.[planta], s.datosArmado);
+    return r.valido ? con(r.valor) : r;
+  }
+  if (tipo === "losas") {
+    const r = justificarLosa(s.q, pieza, f.valor.filas.indexOf(fila), fila, armado?.forjados?.[pieza], s.datosArmado);
+    return r.valido ? con(r.valor) : r;
+  }
+  if (tipo === "muros") {
+    const r = justificarMuro(s.q, pieza, f.valor.filas.indexOf(fila), fila, armado?.muros?.[pieza], s.datosArmado, contextoFabrica(obraDeDatos(s.datosArmado, obraZapatasDe(s)), armado).fabrica);
+    return r.valido ? con(r.valor) : r;
+  }
+  if (tipo === "zapatas" && f.valor.armado.tipo === "zapatas") {
+    const r = justificarZapata(s.q, pieza, fila, armado?.zapatas, obraDeDatos(s.datosArmado, obraZapatasDe(s)), conQueZapatas(armado));
+    return r.valido ? con(r.valor) : r;
+  }
+  if (tipo === "zapatas") {
+    const [suyo, obra, op] = [f.valor.armado, obraDeDatos(s.datosArmado, obraZapatasDe(s)), conQueZapatas(armado)];
+    const r =
+      suyo.tipo === "zapataCombinada" ? justificarCombinada(s.q, suyo.id, fila, armado?.zapatas, obra, op)
+      : suyo.tipo === "vigasCimentacion" ? justificarVigaCimentacion(s.q, suyo.de, suyo.a, fila, armado?.zapatas, obra, op)
+      : suyo.tipo === "zapataCorrida" ? justificarCorrida(s.q, suyo.muro, fila, armado?.zapatas, obra, op)
+      : null;
+    if (r) return r.valido ? con(r.valor) : r;
+  }
+  if (tipo === "escaleras") {
+    const r = justificarEscalera(s.q, pieza, fila, armado?.escaleras, s.datosArmado, contextoFabrica(obraDeDatos(s.datosArmado, obraZapatasDe(s)), armado).fabrica?.obra);
+    return r.valido ? con(r.valor) : r;
+  }
+  if (tipo === "encepados" && f.valor.armado.tipo === "micropilote") {
+    // Sus filas son las peores de los encepados de la obra (`fichaMicropilote`): se justifican en el suyo
+    const r = alDia(s, tipo, armado);
+    if (!r.valido) return r;
+    for (const x of r.valor.fichas.filter(esDeEncepado)) {
+      const suya = x.filas.find((y) => y.id === fila.id && y.comb === fila.comb && y.s === fila.s && y.aprovechamiento === fila.aprovechamiento && [x.parte ?? `encepado de ${x.pieza}`, y.lugar].filter(Boolean).join(" · ") === fila.lugar);
+      if (!suya) continue;
+      const j = datosJustificacion(s, tipo, x.clave, suya, armado);
+      return j.valido ? { valido: true, valor: { ...j.valor, clave, fila } } : j;
+    }
+  }
+  if (tipo === "encepados") {
+    const [suyo, obra] = [f.valor.armado, obraDeDatos(s.datosArmado, obraZapatasDe(s))];
+    const r =
+      suyo.tipo === "encepado" ? justificarEncepado(s.q, pieza, [pieza], fila, armado, obra)
+      : suyo.tipo === "encepadoCorrido" ? justificarEncepado(s.q, suyo.muro, [suyo.muro], fila, armado, obra)
+      : suyo.tipo === "vigasCimentacion" && suyo.id ? justificarEncepado(s.q, suyo.id, [suyo.de, suyo.a], fila, armado, obra)
+      : null;
+    if (r) return r.valido ? con(r.valor) : r;
+  }
+  return con({ bloques: [], sinDesarrollo: true });
 }
 
 // ─── Proponer ───────────────────────────────────────────────────────────────────────────────────

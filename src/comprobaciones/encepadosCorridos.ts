@@ -15,6 +15,7 @@ import {
   contornosEncepados,
   disposicionCorrido,
   encepadoCorridoCompleto,
+  type EncepadoCorridoCompleto,
   juntasEncepados,
   puertasDe,
   textoEncepadoCorrido,
@@ -27,9 +28,19 @@ import type { ArmadoMuro } from "./armadoMuros.ts";
 import { H_ELEGIR, filasPosibles, opcionesCorrido, proponerCorrido, type EntornoPropuesta, type PropuestaCorrido } from "./armar/encepadoCorrido.ts";
 import type { MuroElegir } from "./armar/encepados.ts";
 import { cargaTrozos, comprobarCorrido, pesoCorrido, type AporteCorrido, type ComprobacionCorrido } from "./comprobar/encepadoCorrido.ts";
-import type { Contexto, DatosEncepado, FilaEncepado } from "./comprobar/encepados.ts";
+import type { ComprobacionEncepado, Contexto, DatosEncepado, FilaEncepado } from "./comprobar/encepados.ts";
+import type { EncepadoCompleto } from "./armadoEncepados.ts";
+import type { DemandasZapata } from "./demandas/zapatas.ts";
+import type { DemandasVigaCimentacion, FilaAtado, VigaCompleta } from "./vigasAtado.ts";
 import { arranqueDeMuro, demandasCorrida, murosConCorrida, type DemandasCorrida } from "./corridas.ts";
 import type { Paso } from "./pasos.ts";
+
+/** JU5: lo que la justificación necesita de un encepado, del corrido de un muro o de una viga entre encepados. */
+export type VistaEncepado =
+  | { que: "pilar"; D: DemandasZapata; e: EncepadoCompleto; cx: Contexto; datos: DatosEncepado; c: ComprobacionEncepado; filas: readonly FilaEncepado[] }
+  | { que: "muro"; e: EncepadoCorridoCompleto; cx: Contexto; datos: DatosEncepado; filas: readonly FilaEncepado[] }
+  | { que: "viga"; d: DemandasVigaCimentacion; viga: VigaCompleta; fck: number; filas: readonly FilaAtado[] };
+export type VerEncepado = (id: string, x: VistaEncepado) => void;
 
 export interface CorridoComprobado {
   muro: string;
@@ -254,7 +265,7 @@ export class Corridos {
   }
 
   /** La fila de cada muro pedido, con lo propuesto o lo escrito. */
-  *resultados(propuestas: ReadonlyMap<string, PropuestaCorrido>, cx: Contexto, motivo: string | null, conFilas: boolean): Generator<Paso, CorridoComprobado[]> {
+  *resultados(propuestas: ReadonlyMap<string, PropuestaCorrido>, cx: Contexto, motivo: string | null, conFilas: boolean, ver?: VerEncepado): Generator<Paso, CorridoComprobado[]> {
     const placa = cx.micropilote?.placa;
     const finito = (x: number) => (Number.isFinite(x) ? x : null);
     const fila = (f: FilaEncepado) => ({ ...f, aprovechamiento: finito(f.aprovechamiento) });
@@ -274,6 +285,7 @@ export class Corridos {
       else if (!x) motivos.push({ motivo: "el encepado corrido del proyecto no tiene sus filas, su separación, su canto o su armado (armado.encepadosCorridos); «fem armar» lo propone" });
       if (x) for (const s of this.sueltas) if (s.split(" ").includes(id)) motivos.push({ motivo: `${s}: sus encepados corridos no se comprueban como una pieza en ese encuentro` });
       const filas = x?.c.filas ?? [];
+      if (x && e) ver?.(id, { que: "muro", e: e as EncepadoCorridoCompleto, cx, datos: this.X.datosDe(e), filas });
       const peso = (f: FilaEncepado) => (f.estado === "fail" ? 2 : !f.informativa && f.comb ? 1 : 0);
       const m = filas.reduce<FilaEncepado | undefined>((a, f) => (!a || peso(f) > peso(a) || (peso(f) === peso(a) && f.aprovechamiento > a.aprovechamiento) ? f : a), undefined);
       const pendientes = [...(x?.c.pendientes ?? []), ...motivos];

@@ -18,6 +18,7 @@ import { incendioLosaHormigon } from "./incendio/piezasHormigon.ts";
 import type { ResultadoIncendio } from "./incendio/resultado.ts";
 import { exigenciaActiva } from "./madera/comprobar.ts";
 import { agotar, type Paso } from "./pasos.ts";
+import { cifrasDe } from "./cifras.ts";
 
 /** El armado de las losas del proyecto, por su id. */
 export type ArmadoLosas = Record<string, ArmadoForjado>;
@@ -33,6 +34,9 @@ export interface FilaResumenLosa {
   /** null si la fila falla sin cociente. */
   aprovechamiento: number | null;
   estado: FilaLosa["estado"];
+  /** JU1: lo solicitado y su límite, escritos (`cifras.ts`). */
+  valor?: string;
+  limite?: string;
   franja?: string;
   /** Estación de la demanda a lo largo de la franja, m. */
   s?: number;
@@ -103,6 +107,8 @@ function fila(f: FilaLosa, a: ArmadoForjado): FilaResumenLosa {
     articulo: f.articulo,
     aprovechamiento: finito(f.aprovechamiento),
     estado: f.estado,
+    // (por nervio en un reticular; por metro en lo macizo)
+    ...cifrasDe(f.fila, f.seccion === "nervio" ? "" : "/m"),
     ...(f.franja ? { franja: f.franja } : {}),
     ...(f.s !== undefined ? { s: f.s } : {}),
     ...(f.comb ? { comb: f.comb } : {}),

@@ -16,14 +16,14 @@ import { momentosInterseccion } from "../compilador/poligonos.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { avisoTension, type ObraProyecto } from "../agente/obra.ts";
-import { contornoZapata, DATOS_ARMADO, salida, textoVigaCimentacion, textoZapata, textoZapataCombinada, tipoZapata, vigaEntre, type VigaCimentacion, type Zapata, type ZapataCombinada } from "./armado.ts";
-import { combinadaCompleta, comprobarCombinada, conDescargasCombinada, contornoCombinada, demandasCombinada, ejeCombinada, gruposSolapados, ordenarAlineados, proponerCombinada, type ComprobacionCombinada, type PilarCombinada } from "./combinadas.ts";
+import { contornoZapata, DATOS_ARMADO, salida, textoVigaCimentacion, textoZapata, textoZapataCombinada, tipoZapata, vigaEntre, type ArmadoVanoViga, type VigaCimentacion, type Zapata, type ZapataCombinada } from "./armado.ts";
+import { combinadaCompleta, comprobarCombinada, conDescargasCombinada, contornoCombinada, demandasCombinada, ejeCombinada, gruposSolapados, ordenarAlineados, proponerCombinada, type CombinadaCompleta, type ComprobacionCombinada, type PilarCombinada } from "./combinadas.ts";
 import { conFijas } from "./fijas.ts";
 import { proponerZapata } from "./armar/zapatas.ts";
-import { completa, comprobarZapata, datosZapata, descargasPorCaso, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type FilaZapata, type OtroPilar } from "./comprobar/zapatas.ts";
+import { completa, comprobarZapata, datosZapata, descargasPorCaso, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type DatosZapata, type FilaZapata, type OtroPilar, type ZapataCompleta } from "./comprobar/zapatas.ts";
 import { demandasZapata, pilaresConZapata, type CargaZapata, type CargasZapata, type DemandasZapata } from "./demandas/zapatas.ts";
 import { agotar, type Paso } from "./pasos.ts";
-import { armadoPropuestoCorridas, pasosCorridas, type ComprobacionCorridas, type CorridaComprobada } from "./corridas.ts";
+import { armadoPropuestoCorridas, pasosCorridas, type ComprobacionCorridas, type CorridaComprobada, type OpcionesCorridas } from "./corridas.ts";
 import type { ZapataCorrida } from "./armadoCorridas.ts";
 import type { ArmadoMuro } from "./armadoMuros.ts";
 import { comprobarVigaCimentacion, proponerVigaCimentacion, vigaCompleta, type AxilAtado, type ComprobacionVigaCimentacion, type DemandasVigaCimentacion, type FilaAtado } from "./vigasAtado.ts";
@@ -195,6 +195,20 @@ export interface OpcionesZapatas {
   enEncepado?: readonly string[];
   /** MU4: el armado de los muros (`armado.muros`): el arranque del muro con el par de una corrida excéntrica (MU-j). */
   armadoMuros?: Record<string, ArmadoMuro>;
+  /** JU4: con qué se comprueba cada zapata del proyecto (la justificación). */
+  ver?: (pilar: string, x: ConQueZapata) => void;
+  /** JU5: lo mismo, de las combinadas y de las vigas de cimentación del proyecto, con sus filas recién hechas. */
+  verCombinada?: (id: string, x: { zapata: CombinadaCompleta; datos: DatosZapata; filas: readonly FilaZapata[] }) => void;
+  verCorrida?: NonNullable<OpcionesCorridas["ver"]>;
+  verViga?: (de: string, a: string, x: { demandas: DemandasVigaCimentacion; b: number; h: number; fck: number; armado: ArmadoVanoViga; filas: readonly FilaAtado[] }) => void;
+}
+
+/** JU4: lo que recibe `comprobarZapata`. */
+export interface ConQueZapata {
+  D: DemandasZapata;
+  zapata: ZapataCompleta;
+  datos: DatosZapata;
+  otros: OtroPilar[];
 }
 
 /** CO5-j: lo que descarga una viga centradora en su pilar interior; con `casos`, por caso base (CO5-j6). */
@@ -304,7 +318,7 @@ export function comprobarZapatas(q: Consultas, zapatas: Record<string, Zapata> |
 export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | undefined, obra: ObraProyecto | undefined, op: OpcionesZapatas = {}): Generator<Paso, Respuesta<ComprobacionZapatas>> {
   // MU4: las zapatas corridas de los muros, antes: los pilares que arrancan en un muro van en la suya, y sus
   // centradoras descargan en los pilares interiores
-  const rc = yield* pasosCorridas(q, op.corridas, obra, { ...(op.ids ? { ids: op.ids } : {}), ...(op.enEncepado ? { enEncepado: op.enEncepado } : {}), proponer: !!op.proponer && !op.soloViga, ...(op.filas ? { filas: true } : {}), ...(op.conservar ? { conservar: true } : {}), ...(op.armadoMuros ? { armadoMuros: op.armadoMuros } : {}) });
+  const rc = yield* pasosCorridas(q, op.corridas, obra, { ...(op.ids ? { ids: op.ids } : {}), ...(op.enEncepado ? { enEncepado: op.enEncepado } : {}), proponer: !!op.proponer && !op.soloViga, ...(op.filas ? { filas: true } : {}), ...(op.conservar ? { conservar: true } : {}), ...(op.armadoMuros ? { armadoMuros: op.armadoMuros } : {}), ...(op.verCorrida ? { ver: op.verCorrida } : {}) });
   if (!rc.valido) return rc;
   const enMuro = rc.valor.pilaresEnMuros;
   const deCorridas = rc.valor.corridas.length ? { corridas: rc.valor.corridas, resumenCorridas: rc.valor.resumen } : {};
@@ -430,7 +444,10 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       lista.push({ ...base, origen: "sin-zapata", ...(delProyecto ? { zapata: delProyecto } : {}), cumple: false, aprovechamiento: null, fallan: 0, centradoras: [], pendientes: [{ motivo: previa ? "la zapata del proyecto no tiene sus dimensiones (B, L, h) o su parrilla inferior" : "el pilar no tiene zapata en el proyecto (armado.zapatas)" }] });
       yield { fase: "comprobación", hecho: lista.length, total: ids.length, pieza: id };
       continue;
-    } else c = comprobarZapata(D, previa, d, otros);
+    } else {
+      op.ver?.(id, { D, zapata: previa, datos: d, otros: [...otros] });
+      c = comprobarZapata(D, previa, d, otros);
+    }
     if (sinDescarga.length)
       c = { ...c, cumple: false, pendientes: [...c.pendientes, { motivo: `no se conoce lo que descarga en su pilar la viga centradora de ${sinDescarga.join(", ")} (${enCiclo.has(id) ? "las centradoras forman un ciclo" : "su zapata no tiene dimensiones o no se comprueba"})` }] };
     // CO5-j6: lo que su zapata, si es excéntrica, descarga en cada pilar interior, por caso base
@@ -546,7 +563,10 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       combinadas.push({ ...base, planta: D.valor.planta, origen: "sin-zapata", zapata: previa, cumple: false, aprovechamiento: null, fallan: 0, pendientes: [{ motivo: "la zapata combinada del proyecto no tiene sus dimensiones (L, B, h) o su parrilla inferior" }] });
       yield { fase: "comprobación", hecho: combinadas.length, total: totalZC, pieza: id };
       continue;
-    } else c = comprobarCombinada(D.valor, previa, d);
+    } else {
+      c = comprobarCombinada(D.valor, previa, d);
+      op.verCombinada?.(id, { zapata: previa, datos: d, filas: c.filas });
+    }
     if (sinDescargaZC.length) c = { ...c, cumple: false, pendientes: [...c.pendientes, { motivo: `no se conoce lo que descarga en su pilar la viga centradora ${sinDescargaZC.join(", ")} (la zapata excéntrica no tiene dimensiones, no se comprueba o es de otra combinada)` }] };
     if (nueva) quitar(previa.pilares);
     resumen.llamadas += c.llamadas;
@@ -681,8 +701,11 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       cv = p.comprobacion;
       if (p.viga) [viga, origen] = [p.viga, "propuesto"];
       else motivos.push({ motivo: `sin propuesta: ${p.motivo}` });
-    } else if (vigaCompleta(par.previa)) cv = comprobarVigaCimentacion(dem, par.previa.b, par.previa.h, hv.fck, par.previa.armado, armado);
-    else motivos.push({ motivo: par.previa ? "la viga del proyecto no tiene su sección (b, h) o su armado" : "la viga centradora no tiene sección ni armado en el proyecto (armado.vigasCimentacion)" });
+    } else if (vigaCompleta(par.previa)) {
+      const { b, h, armado: suyo } = par.previa;
+      cv = comprobarVigaCimentacion(dem, b, h, hv.fck, suyo, armado);
+      op.verViga?.(par.de, par.a, { demandas: dem, b, h, fck: hv.fck, armado: suyo, filas: cv.filas });
+    } else motivos.push({ motivo: par.previa ? "la viga del proyecto no tiene su sección (b, h) o su armado" : "la viga centradora no tiene sección ni armado en el proyecto (armado.vigasCimentacion)" });
     const filasV = cv?.filas ?? [];
     // La que manda: la que falla; si no, la de mayor aprovechamiento de las que tienen demanda (no una regla de armado)
     const pesoV = (f: FilaAtado) => (f.estado === "fail" ? 2 : f.informativa || !f.comb ? 0 : 1);

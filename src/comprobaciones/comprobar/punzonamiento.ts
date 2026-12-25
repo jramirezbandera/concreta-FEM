@@ -451,8 +451,22 @@ function huecosBorde(a: AreaCargada, g: Geometria): Partial<PunchingInputs> {
 const FILAS_AGOTAMIENTO = new Set(["punz-ved-max", "punz-ved-vrdc", "punz-ved-vrdcs", "placa-espesor", "placa-presion"]);
 const GRUPOS: Record<string, GrupoPunzonamiento> = { "punz-rho-min": "losa", "punz-sr-max": "cercos", "punz-ved-max": "seccion", "punz-ved-vrdc": "cercos", "punz-ved-vrdcs": "cercos", "cru-class": "placa", "cru-edge-fit": "placa", "cru-edge-fit-2": "placa" };
 
-/** Comprueba el punzonamiento de un pilar en una losa con un armado dado. */
-export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzonamiento): ComprobacionPunzonamiento {
+/** Lo que ha contado en la comprobación de una cara, para justificarla (`../justificar/punzonamiento.ts`). */
+export interface DetallePunzonamiento {
+  cara: CaraPunzonamiento;
+  area: AreaCargada;
+  g: Geometria;
+  /** En la punta de un muro: su β fijo y el perímetro de su cara, mm. */
+  punta?: { beta: number; u0: number };
+  flexion: { as: [number, number]; diametro: number; d: number; bandas: [number, number] };
+  /** La combinación que manda y, de ella, los momentos respecto al centro del área, V·e: lo estático y la amplitud del sismo, kN·m. */
+  combo: DemandaPunzonamiento["combos"][number];
+  E: Vec2;
+  aE: Vec2;
+}
+
+/** Comprueba el punzonamiento de un pilar en una losa con un armado dado. `ver`, para justificarla: lo que cuenta en cada cara. */
+export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzonamiento, ver?: (x: DetallePunzonamiento) => void): ComprobacionPunzonamiento {
   const filas: FilaPunzonamiento[] = [];
   const casos: CasoPunzonamiento[] = [];
   const pendientes: { motivo: string }[] = [];
@@ -527,6 +541,7 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
     // La combinación de mayor β·VEd; los momentos, respecto al centro del área
     const [dx, dy] = [D.punto[0] - area.c[0], D.punto[1] - area.c[1]];
     let mejor: { Vef: number; V: number; planas: number; comb: string } | null = null;
+    let visto: Pick<DetallePunzonamiento, "combo" | "E" | "aE"> | null = null;
     const apoyada = placa ? placaApoyada(placa, area.caras.map((x) => x.distancia)) : null;
     let presion: { p: number; comb: string } | null = null;
     for (const c of suyas) {
@@ -536,7 +551,10 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       const E: Vec2 = [-My * signo, Mx * signo];
       const aE: Vec2 = [c.aMy + Math.abs(dx) * c.aFz, c.aMx + Math.abs(dy) * c.aFz];
       const Vef = gp && "beta" in gp ? gp.beta * V : cortanteEficaz(g, f.d, V, E, aE, area.ez, area.ey);
-      if (!mejor || Vef > mejor.Vef) mejor = { Vef, V, planas: signo * c.FzVigasPlanas, comb: c.nombre };
+      if (!mejor || Vef > mejor.Vef) {
+        mejor = { Vef, V, planas: signo * c.FzVigasPlanas, comb: c.nombre };
+        if (ver) visto = { combo: c, E, aE };
+      }
       if (apoyada) {
         const segun = (u: Vec2): Vec2 => [punto(E, u), Math.abs(u[0]) * aE[0] + Math.abs(u[1]) * aE[1]];
         const p = presionPlaca(apoyada, V, [segun(area.ez), segun(area.ey)], kExcentricidad);
@@ -544,6 +562,7 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       }
     }
     if (!mejor) continue;
+    if (ver && visto) ver({ cara, area, g, ...(gp && "beta" in gp ? { punta: { beta: gp.beta, u0: gp.u0 } } : {}), flexion: f, ...(visto as Pick<DetallePunzonamiento, "combo" | "E" | "aE">) });
     const beta = mejor.Vef / mejor.V;
     const betaModulo = (beta * g.u1) / g.u1Eficaz;
     // La malla equivalente: cuantía √(ρx·ρy) con el mayor diámetro

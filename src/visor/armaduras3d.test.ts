@@ -14,6 +14,7 @@ import { pilaresDespiezados } from "../planos/pilares.ts";
 import { numerarPorticos } from "../planos/porticos.ts";
 import { armadoEnteroDePrueba, consultasDePrueba } from "../pruebas/armadoDePrueba.ts";
 import { largoBarra, type Barra3D, type V3 } from "./armaduras/espacio.ts";
+import { barrasCimentacion } from "./armaduras/cimentacion.ts";
 import { barrasMuros } from "./armaduras/muros.ts";
 import { armaduras3D, barrasArmado, PIEZAS_ARMADAS } from "./armaduras3d.ts";
 import { datosDespieceMuro } from "./datosDespiece.ts";
@@ -83,6 +84,30 @@ it("la patilla de una espera mira el vuelo de su tramo, también en un muro cerr
   // En x = 0, las dos cruzan; en x = 4, la de dentro no cabe hacia fuera y va hacia dentro, como la de fuera
   expect([...mira(0)].sort()).toEqual(["der -1", "izq 1"]);
   expect([...mira(4)].sort()).toEqual(["der -1", "izq -1"]);
+});
+
+it("una zapata lleva debajo las barras de x; con el lindero sólo según y, las de y, como se comprueba (JU4-1)", () => {
+  const f = {
+    plantas: [{ id: "N1", altura: 3 }, { id: "CIM", altura: 3 }],
+    materiales: [{ id: "HA", tipo: "hormigon", fck: 30 }],
+    secciones: [{ id: "P", forma: "rectangular", b: 0.3, h: 0.3, material: "HA" }],
+    pilares: [{ id: "P1", x: 0, y: 0, desde: "CIM", hasta: "N1", seccion: "P" }], vigas: [], muros: [], casos: [], cargas: [],
+  } as unknown as ModeloFisico;
+  /** La cota de las barras de abajo de cada dirección, m. */
+  const cotas = (linderos?: string[]) => {
+    const b = { diametro: 16, separacion: 200 };
+    const armado = { zapatas: { P1: { B: 1.8, L: 1.8, h: 0.5, inferior: { x: b, y: b }, ...(linderos ? { linderos } : {}) } } } as unknown as ArmadoProyecto;
+    const bs = barrasCimentacion(f, armado, undefined);
+    const de = (i: 0 | 1) => {
+      // (el tramo más largo de la barra, sin sus patillas)
+      const x = bs.map((y) => y.p.slice(1).map((q, k) => [y.p[k]!, q] as const).reduce((p, q) => (Math.hypot(q[1][0] - q[0][0], q[1][1] - q[0][1]) > Math.hypot(p[1][0] - p[0][0], p[1][1] - p[0][1]) ? q : p)));
+      return x.find(([p, q]) => Math.abs(q[i] - p[i]) > 1)![0][2];
+    };
+    return { x: de(0), y: de(1) };
+  };
+  const [centrada, segunX, segunY, esquina] = [cotas(), cotas(["-x"]), cotas(["+y"]), cotas(["-x", "+y"])];
+  for (const c of [centrada, segunX, esquina]) expect(c.y - c.x).toBeCloseTo(0.016, 9);
+  expect(segunY.x - segunY.y).toBeCloseTo(0.016, 9);
 });
 
 describe.each(["vivienda", "viviendas", "muestrario", "nucleo", "edificio"])("«%s»", (nombre) => {

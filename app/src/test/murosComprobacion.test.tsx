@@ -202,6 +202,15 @@ describe("MU5 · DOM: muros y zapatas corridas", () => {
     expect(antes).toBeGreaterThan(0);
     const sep = screen.getByLabelText(`Vertical, cara ${nombre}: cada (mm)`) as HTMLInputElement;
     expect(sep.value).toBe(String(muros.M!.vertical.izquierda.separacion));
+    // JU5: el desarrollo de una fila, que en la app se llama por el nombre de su cara y en el worker por su lado
+    const deSuCara = () => [...document.querySelectorAll<HTMLButtonElement>("[data-banco-armado] .ju-abrir")].find((b) => b.closest("tr")!.textContent!.includes(`cara ${nombre}`));
+    await waitFor(() => expect(deSuCara()).toBeTruthy(), { timeout: 60_000 });
+    const abrir = deSuCara()!;
+    fireEvent.click(abrir);
+    const desarrollo = () => document.querySelector("[data-banco-armado] [data-justificacion]")!;
+    await waitFor(() => expect(desarrollo().querySelectorAll(".ju-bloque").length).toBeGreaterThan(1), { timeout: 60_000 });
+    expect(desarrollo().textContent).not.toMatch(/ha cambiado|cara (izquierda|derecha)/);
+    fireEvent.click(abrir);
     // §16: bajo el croquis, su despiece; sin zapata corrida, sin esperas, y lo dice
     const filasDespiece = () => [...document.querySelectorAll("[data-despiece-muro] tr.dm-fila")];
     const nDespiece = (papel: string) => filasDespiece().filter((tr) => tr.getAttribute("data-posicion") === papel).reduce((t, tr) => t + Number(tr.querySelectorAll("td")[5]!.textContent), 0);

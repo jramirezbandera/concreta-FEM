@@ -47,7 +47,7 @@ import { armadoViga, DATOS_ARMADO, textoArmadoEscalera, type ArmadoEscalera, typ
 import { proponerVano } from "./armar/vigas.ts";
 import { estadoCapas } from "./capas.ts";
 import { armadoLosa, comprobarLosa } from "./comprobar/losas.ts";
-import { comprobarVano, FLECHA_TOTAL, flechaConFactor } from "./comprobar/vigas.ts";
+import { comprobarVano, FLECHA_TOTAL, flechaConFactor, type FilaViga } from "./comprobar/vigas.ts";
 import { areaCada } from "./comprobar/chapas.ts";
 import { crackedDeflectionFactor } from "./concreta/lib/calculations/crackedDeflection.ts";
 import type { CheckRow, CheckStatus } from "./concreta/lib/calculations/types.ts";
@@ -57,7 +57,9 @@ import type { DemandasLosa, EstacionLosa } from "./demandas/losas.ts";
 import { SITUACIONES_ELU } from "./demandas/pilares.ts";
 import { FRACCIONES_ZONAS, ZONAS, type DemandasVano, type DemandasViga, type DemandasZona, type ExtremoViga, type FlechaVano } from "./demandas/vigas.ts";
 import { FABRICA_DEFECTO, type FabricaObra } from "./fabrica/datos.ts";
-import { GRUESOS_FABRICA } from "./fabrica/comprobar.ts";
+import { GRUESOS_FABRICA, type OrigenFabrica } from "./fabrica/comprobar.ts";
+import type { PiezaFabrica } from "../normas/cteFabrica.ts";
+import { apuntar, origenDe } from "./origenFila.ts";
 import { conMarcas, esFija, motivoConFijas } from "./fijas.ts";
 
 /** La parte del momento del vano que se pide arriba en los apoyos en los forjados (CE Anejo 19 §9.3.1.2(2)). */
@@ -86,6 +88,15 @@ export interface FilaEscalera {
   comb?: string;
   grupo: GrupoEscalera;
 }
+
+/** JU5: con qué se ha sacado una fila (`justificar/escaleras.ts`); las del murete, con el de los muros de fábrica. mm. */
+export type OrigenEscalera =
+  | { que: "losa"; D: DemandasLosa; a: ReturnType<typeof armadoLosa>; n: number }
+  | { que: "reparto"; inferior: BarrasCada; reparto: BarrasCada }
+  | { que: "separacion"; s: number; h: number }
+  | { que: "sujeta"; m: number; tiro: number; inferior: BarrasCada; superior: BarrasCada; h: number; recubrimiento: number; fyk: number }
+  | { que: "flecha"; f: FlechaVano; r: ReturnType<typeof flechaConFactor>; activa: boolean; den: number; h: number; fck: number; barras: BarrasCada; d: number; phiEf: number }
+  | { que: "viga"; d: DemandasViga; v: DemandasVano; a: ReturnType<typeof armadoViga>; f: FilaViga };
 
 export interface EscaleraComprobada {
   escalera: string;
@@ -284,11 +295,13 @@ function cifras(f: CheckRow): { valor?: string; limite?: string } {
 /** Las filas de la losa con un armado. */
 export function comprobarLosaEscalera(d: DemandasEscalera, a: ArmadoEscalera, datos?: DatosArmado): { filas: FilaEscalera[]; pendientes: string[] } {
   const filas: FilaEscalera[] = [];
+  /** JU5: con qué se ha sacado la última fila. */
+  const apunta = (o: OrigenEscalera) => apuntar(filas[filas.length - 1]!, o);
   const base = (rellano: BarrasCada) => ({ "x-inf": a.inferior, "x-sup": a.superior, "y-inf": rellano, "y-sup": a.reparto });
   const conRellano = d.losa.direcciones[1].estaciones.length > 0;
   const obra = armadoLosa({ base: base(conRellano ? (a.rellano ?? a.reparto) : a.reparto) }, datos);
   const c = comprobarLosa(d.losa, obra);
-  for (const f of c.filas) {
+  for (const [n, f] of c.filas.entries()) {
     const grupo = GRUPO_LOSA[f.grupo] ?? "seccion";
     const [planta, franja] = f.franja?.split(":") ?? [];
     const y = f.id.startsWith("y-inf") || f.id.startsWith("y/");
@@ -305,13 +318,16 @@ export function comprobarLosaEscalera(d: DemandasEscalera, a: ArmadoEscalera, da
       ...(f.comb ? { comb: f.comb } : {}),
       grupo: conRellano && y && grupo === "reparto" ? "rellano" : grupo,
     } as FilaEscalera);
+    apunta({ que: "losa", D: d.losa, a: obra, n });
   }
   const h = 1000 * d.losa.espesor;
   const pide = CUANTIA_REPARTO * areaCada(a.inferior);
   const regla = (id: string, grupo: GrupoEscalera, descripcion: string, u: number, valor: string, limite: string, articulo: string) => filas.push({ id, descripcion, articulo, aprovechamiento: u, estado: estadoCapas(u), valor, limite, grupo });
   regla("losa/reparto", "reparto", "Reparto: la quinta parte de la armadura principal", pide / areaCada(a.reparto), `${Math.round(areaCada(a.reparto))} mm²/m`, `≥ ${Math.round(pide)} mm²/m`, "CE Anejo 19 §9.3.1.1(2)");
+  apunta({ que: "reparto", inferior: a.inferior, reparto: a.reparto });
   const sr = Math.min(3.5 * h, 450);
   regla("losa/reparto-separacion", "reparto", "Reparto: separación entre barras", a.reparto.separacion / sr, `${a.reparto.separacion} mm`, `≤ ${Math.round(sr)} mm`, "CE Anejo 19 §9.3.1.1(3)");
+  apunta({ que: "separacion", s: a.reparto.separacion, h });
 
   const rec = obra.recubrimiento;
   const util = (b: BarrasCada) => h - rec - b.diametro / 2;
@@ -325,6 +341,7 @@ export function comprobarLosaEscalera(d: DemandasEscalera, a: ArmadoEscalera, da
     const F = M <= N * (dInf - h / 2) ? (M + N * (h / 2 - dSup)) / (dInf - dSup) : (M + N * (h / 2 - dInf + z)) / z;
     const u = Math.max(F / (As * fyd), (1000 * tiro) / ((As + areaCada(a.superior)) * fyd));
     filas.push({ id: "losa/sujeta", descripcion: "Si los forjados la sujetan: el tiro del tramo con su momento, en las barras de abajo", articulo: "CE Anejo 19 §6.1", aprovechamiento: u, estado: estadoCapas(u), valor: `N = ${n1(tiro)} kN/m, M = ${n1(m)} kN·m/m`, limite: `${n1((As * fyd) / 1000, 0)} kN/m`, planta: d.sujeta.planta, comb: d.sujeta.comb, grupo: "inferior" });
+    apunta({ que: "sujeta", m, tiro, inferior: a.inferior, superior: a.superior, h, recubrimiento: rec, fyk: obra.fyk });
   }
 
   // La flecha
@@ -342,8 +359,11 @@ export function comprobarLosaEscalera(d: DemandasEscalera, a: ArmadoEscalera, da
     ] as const) {
       const adm = x.flecha.luz / den;
       const u = y.valor / adm;
-      if (u > (peor.get(id)?.aprovechamiento ?? -1))
-        peor.set(id, { id, descripcion, articulo, aprovechamiento: u, estado: estadoCapas(u), valor: `${n1(1000 * y.valor)} mm`, limite: `${x.flecha.voladizo ? "2L" : "L"}/${den} = ${n1(1000 * adm)} mm`, planta: x.planta, franja: x.franja, x: y.s, comb: y.comb, grupo: x.flecha.voladizo ? "superior" : deRellano ? "rellano" : "inferior" });
+      if (u > (peor.get(id)?.aprovechamiento ?? -1)) {
+        const fila: FilaEscalera = { id, descripcion, articulo, aprovechamiento: u, estado: estadoCapas(u), valor: `${n1(1000 * y.valor)} mm`, limite: `${x.flecha.voladizo ? "2L" : "L"}/${den} = ${n1(1000 * adm)} mm`, planta: x.planta, franja: x.franja, x: y.s, comb: y.comb, grupo: x.flecha.voladizo ? "superior" : deRellano ? "rellano" : "inferior" };
+        apuntar(fila, { que: "flecha", f: x.flecha, r: f, activa: id === "losa/flecha-activa", den, h, fck: d.material.fck, barras, d: canto, phiEf: k.phiEf } satisfies OrigenEscalera);
+        peor.set(id, fila);
+      }
     }
   }
   filas.push(...peor.values());
@@ -364,7 +384,7 @@ interface PeorMurete {
 }
 
 /** Las tres secciones de un trozo de murete con un grueso (mm) y una fk, y su mayor esbeltez. */
-export function seccionesMurete(w: MureteEscalera, elu: readonly Combinacion[], plantas: readonly string[], o: { t: number; canto: number; fk: number; peso: number; fluencia: number; control: "I" | "II"; ejecucion: "A" | "B" | "C" }): { peor: Record<"cabeza" | "centro" | "pie", PeorMurete>; esbeltez: { v: number; planta: string } } {
+export function seccionesMurete(w: MureteEscalera, elu: readonly Combinacion[], plantas: readonly string[], o: { t: number; canto: number; fk: number; peso: number; fluencia: number; control: "I" | "II"; ejecucion: "A" | "B" | "C"; /** Sólo para explicarlo. */ pieza?: PiezaFabrica }): { peor: Record<"cabeza" | "centro" | "pie", PeorMurete>; esbeltez: { v: number; planta: string } } {
   const { t, fk } = o;
   const vacio = (): PeorMurete => ({ u: -1, N: 0, NRd: 0, e: 0, factor: 1, hd: 0, planta: "", comb: "" });
   const peor = { cabeza: vacio(), centro: vacio(), pie: vacio() };
@@ -392,7 +412,11 @@ export function seccionesMurete(w: MureteEscalera, elu: readonly Combinacion[], 
         const factor = factorFabrica(e, t);
         const NRd = compresionFabrica(factor, t, fd(c.extraordinaria));
         const u = N <= 1e-9 ? 0 : NRd > 0 ? N / NRd : Infinity;
-        if (u > peor[donde].u) peor[donde] = { u, N, NRd, e, factor, hd, planta: plantas[i]!, comb: c.nombre };
+        if (u > peor[donde].u) {
+          peor[donde] = { u, N, NRd, e, factor, hd, planta: plantas[i]!, comb: c.nombre };
+          const gamma = gammaFabrica(o.control, o.ejecucion, c.extraordinaria);
+          apuntar(peor[donde], { que: "compresion", donde, t, h: hd, libre: false, hd, fk, gamma, extraordinaria: c.extraordinaria, ejecucion: o.ejecucion, pieza: o.pieza ?? "macizo", area: (w.largo * t) / 1000, N, Ne: donde === "centro" ? NeMedio : Ne, Nc: Ne, D, a: 0, conBase: false, e, factor, NRd, porCaso: Float64Array.from(cabeza, (x, i) => (donde === "cabeza" ? x : donde === "pie" ? pie[i]! : (x + pie[i]!) / 2)) } satisfies OrigenFabrica);
+        }
       };
       const [Nc, Np] = [suma(c.f, cabeza), suma(c.f, pie)];
       probar("cabeza", Nc, Math.min(excentricidadFabrica(rel(M, Ne), ea, t), EXCENTRICIDAD_CAPACIDAD * t));
@@ -411,26 +435,29 @@ function comprobarMurete(q: Consultas, d: DemandasEscalera, obra: FabricaObra | 
   const m = q.fisico.materiales.find((x) => x.id === r.material)!;
   if (m.tipo !== "fabrica") return { filas: [], pendientes: ["el murete del rellano es de hormigón, y su armado no se comprueba: páselo a un muro del modelo si quiere comprobarlo"], diagnosticos: [] };
   const filas: FilaEscalera[] = [];
-  const fila = (id: string, descripcion: string, articulo: string, u: number, valor: string, limite: string, de: { planta?: string; comb?: string } = {}) => filas.push({ id: `murete/${id}`, descripcion, articulo, aprovechamiento: finito(u), estado: estadoCapas(u), valor, limite, ...(de.planta ? { planta: de.planta } : {}), ...(de.comb ? { comb: de.comb } : {}), grupo: "murete" });
+  const fila = (id: string, descripcion: string, articulo: string, u: number, valor: string, limite: string, de: { planta?: string; comb?: string }, origen: OrigenFabrica | undefined) => {
+    filas.push({ id: `murete/${id}`, descripcion, articulo, aprovechamiento: finito(u), estado: estadoCapas(u), valor, limite, ...(de.planta ? { planta: de.planta } : {}), ...(de.comb ? { comb: de.comb } : {}), grupo: "murete" });
+    if (origen) apuntar(filas[filas.length - 1]!, origen);
+  };
   const [t, fk] = [1000 * r.espesor, fkFabrica(m)!];
   const plantas = e.pisos.map((p) => p.arriba);
   const peso = materialElastico(m).peso;
-  const o = { canto: e.escalera.canto, peso, fluencia: fluenciaFabrica(m.pieza), control: obra?.control ?? FABRICA_DEFECTO.control, ejecucion: obra?.ejecucion ?? FABRICA_DEFECTO.ejecucion };
+  const o = { canto: e.escalera.canto, peso, pieza: m.pieza, fluencia: fluenciaFabrica(m.pieza), control: obra?.control ?? FABRICA_DEFECTO.control, ejecucion: obra?.ejecucion ?? FABRICA_DEFECTO.ejecucion };
   const con = (grueso: number, resistencia: number) => e.murete.map((w) => seccionesMurete(w, d.elu, plantas, { ...o, t: grueso, fk: resistencia }));
   const secciones = con(t, fk);
   for (const [donde, nombre] of [["cabeza", "Murete: compresión bajo el rellano"], ["centro", "Murete: compresión a media altura"], ["pie", "Murete: compresión en su pie"]] as const) {
     const p = secciones.map((s) => s.peor[donde]).reduce((a, b) => (b.u > a.u ? b : a));
-    fila(`compresion/${donde}`, nombre, "DB SE-F 5.2.2 y 5.2.3", p.u, `${n1(p.N)} kN/m, con e = ${Math.round(p.e)} mm`, `${n1(p.NRd)} kN/m (Φ = ${n1(p.factor, 2)})`, p);
+    fila(`compresion/${donde}`, nombre, "DB SE-F 5.2.2 y 5.2.3", p.u, `${n1(p.N)} kN/m, con e = ${Math.round(p.e)} mm`, `${n1(p.NRd)} kN/m (Φ = ${n1(p.factor, 2)})`, p, origenDe<OrigenFabrica>(p));
   }
   const es = secciones.map((s) => s.esbeltez).reduce((a, b) => (b.v > a.v ? b : a));
-  fila("esbeltez", "Murete: esbeltez", "DB SE-F 5.2.6", es.v / ESBELTEZ_MAXIMA_FABRICA, n1(es.v), String(ESBELTEZ_MAXIMA_FABRICA), es);
-  fila("espesor", "Murete: espesor mínimo de un muro de carga", "DB SE-F 5.2.1(10)", ESPESOR_MINIMO_FABRICA / t, `${Math.round(t)} mm`, `${ESPESOR_MINIMO_FABRICA} mm`);
+  fila("esbeltez", "Murete: esbeltez", "DB SE-F 5.2.6", es.v / ESBELTEZ_MAXIMA_FABRICA, n1(es.v), String(ESBELTEZ_MAXIMA_FABRICA), es, { que: "esbeltez", t, h: es.v * t, libre: false, hd: es.v * t });
+  fila("espesor", "Murete: espesor mínimo de un muro de carga", "DB SE-F 5.2.1(10)", ESPESOR_MINIMO_FABRICA / t, `${Math.round(t)} mm`, `${ESPESOR_MINIMO_FABRICA} mm`, {}, { que: "espesor", t, minimo: ESPESOR_MINIMO_FABRICA, motivo: "De un muro de carga", articulo: "DB SE-F 5.2.1(10)" });
   const sismo = q.sismoCalculado;
   if (sismo?.logicos.length) {
     const { ac } = sismo.espectro.emplazamiento;
     const minimo = ac >= 0.12 - 1e-9 ? 140 : 120;
-    fila("sismo/espesor", "Murete: espesor mínimo con sismo de un muro interior", "NCSE-02 4.4.1", minimo / t, `${Math.round(t)} mm`, `${minimo} mm`);
-    if (ac >= 0.08 - 1e-9) fila("sismo/altura", "Murete: altura libre con sismo", "NCSE-02 4.4.1", es.v / 20, `${n1((es.v * t) / 1000, 2)} m`, `${n1((20 * t) / 1000, 2)} m (20 veces el espesor)`, es);
+    fila("sismo/espesor", "Murete: espesor mínimo con sismo de un muro interior", "NCSE-02 4.4.1", minimo / t, `${Math.round(t)} mm`, `${minimo} mm`, {}, { que: "espesor", t, minimo, motivo: "De un muro interior, con sismo", articulo: "NCSE-02 4.4.1" });
+    if (ac >= 0.08 - 1e-9) fila("sismo/altura", "Murete: altura libre con sismo", "NCSE-02 4.4.1", es.v / 20, `${n1((es.v * t) / 1000, 2)} m`, `${n1((20 * t) / 1000, 2)} m (20 veces el espesor)`, es, { que: "limite", valor: (es.v * t) / 1000, limite: (20 * t) / 1000, unidad: "m", queValor: "Altura libre; no más de veinte veces el espesor", articulo: "NCSE-02 4.4.1" });
   }
   const diagnosticos: Diagnostico[] = [];
   if (filas.some((f) => f.id.startsWith("murete/compresion") && f.estado === "fail")) {
@@ -481,14 +508,17 @@ function filasViga(x: VigaRellano, a: ArmadoVanoViga, datos?: DatosArmado): { fi
   const peor = new Map<string, FilaEscalera>();
   const pendientes = new Set<string>();
   for (const { planta, v } of x.vanos) {
-    const c = comprobarVano(x.d, v, armadoViga(a, datos));
+    const av = armadoViga(a, datos);
+    const c = comprobarVano(x.d, v, av);
     for (const p of c.pendientes) pendientes.add(`la viga del rellano: ${p.motivo}`);
     for (const f of c.filas) {
       if (f.informativa) continue;
       const u = finito(f.aprovechamiento);
       const previa = peor.get(f.id);
       if (previa && (u ?? Infinity) <= (previa.aprovechamiento ?? Infinity)) continue;
-      peor.set(f.id, { id: `viga/${f.id}`, descripcion: `Viga del rellano: ${f.descripcion}`, articulo: f.articulo, aprovechamiento: u, estado: f.estado, planta, ...(f.s !== undefined ? { x: f.s } : {}), ...(f.comb ? { comb: f.comb } : {}), grupo: "viga" });
+      const fila: FilaEscalera = { id: `viga/${f.id}`, descripcion: `Viga del rellano: ${f.descripcion}`, articulo: f.articulo, aprovechamiento: u, estado: f.estado, planta, ...(f.s !== undefined ? { x: f.s } : {}), ...(f.comb ? { comb: f.comb } : {}), grupo: "viga" };
+      apuntar(fila, { que: "viga", d: x.d, v, a: av, f } satisfies OrigenEscalera);
+      peor.set(f.id, fila);
     }
   }
   return { filas: [...peor.values()], pendientes: [...pendientes] };

@@ -63,6 +63,7 @@ import { incendioMadera, type DemandaIncendio } from "./madera/incendio.ts";
 import { claseServicioDe, esMadera, factoresMadera, filaMadera, piezaMadera, RecogerMadera, type ContextoMadera } from "./madera/pieza.ts";
 import { prepararSeccion, type SeccionPreparada } from "./madera/seccion.ts";
 import { agotar, type Paso } from "./pasos.ts";
+import { cifrasDe } from "./cifras.ts";
 
 /** ksys de un conjunto de viguetas unidas por un sistema continuo de reparto (2.2.1.2(4)). */
 export const KSYS = 1.1;
@@ -74,6 +75,9 @@ export interface FilaVigueta {
   articulo: string;
   aprovechamiento: number | null;
   estado: CheckRow["status"];
+  /** JU1: lo solicitado y su límite, escritos (`cifras.ts`). */
+  valor?: string;
+  limite?: string;
   comb: string;
   /** La vigueta («F1:v3») y su vano, desde 0. */
   vigueta: string;
@@ -135,6 +139,20 @@ export interface OpcionesViguetas {
   datos?: DatosArmado;
   proponer?: boolean;
   soloSinArmado?: boolean;
+  /** JU5: las filas enteras de un paño de madera o metálico, cada una con su vigueta y su vano. */
+  ver?: (pano: string, filas: readonly VivaVigueta[]) => void;
+}
+
+/** Una fila de unas viguetas con lo que la ha dado (`origenDe`). */
+export interface VivaVigueta {
+  id: string;
+  aprovechamiento: number;
+  informativa?: true;
+  comb?: string;
+  s?: number;
+  fila: CheckRow;
+  vigueta: string;
+  vano: number;
 }
 
 /** Los paños con viguetas de madera de un modelo, con su sección y su material. */
@@ -248,6 +266,7 @@ export function* pasosViguetas(q: Consultas, op: OpcionesViguetas = {}): Generat
     const base = { pano: pano.id, planta: pano.planta, seccion: seccion.id, intereje: pano.intereje, viguetas: ids.length };
     /** De cada fila, la mayor, con la sección con que se ha hecho (cada vano tiene la suya). */
     const filas: FilaVigueta[] = [];
+    const vivas: VivaVigueta[] = [];
     let [vanos, luz] = [0, 0];
     const mal = motivoBetas(datos, !betaUnoNoVale(so!.diagnosticos));
     if ("motivo" in p) pendiente(p.motivo);
@@ -292,10 +311,11 @@ export function* pasosViguetas(q: Consultas, op: OpcionesViguetas = {}): Generat
         }
       }
       resumen.llamadas += rec.evaluaciones;
-      const fila = (c: CheckRow, u: number, comb: string, vigueta: string, vano: number, s?: number, pesimos?: true): FilaVigueta => ({ id: c.id, descripcion: c.description, articulo: c.article, aprovechamiento: finito(u), estado: c.status, comb, vigueta, vano, ...(s !== undefined ? { s } : {}), ...(pesimos ? { pesimos } : {}) });
+      const fila = (c: CheckRow, u: number, comb: string, vigueta: string, vano: number, s?: number, pesimos?: true): FilaVigueta => (vivas.push({ id: c.id, aprovechamiento: u, comb, ...(s !== undefined ? { s } : {}), fila: c, vigueta, vano }), { id: c.id, descripcion: c.description, articulo: c.article, aprovechamiento: finito(u), estado: c.status, ...cifrasDe(c), comb, vigueta, vano, ...(s !== undefined ? { s } : {}), ...(pesimos ? { pesimos } : {}) });
       for (const w of [...rec.peores.values()].sort((a, b) => a.fila - b.fila)) filas.push(fila(filaMadera(w.lugar.sec, w), w.u, w.comb, w.lugar.vigueta, w.lugar.vano, w.s, w.pesimos));
       for (const x of flechas.values()) filas.push(fila(x.fila, x.fila.utilization, x.comb, x.vigueta, x.vano, x.s));
       if (!filas.length && !pendientes.size) pendiente("ninguna vigueta tiene un vano que comprobar");
+      op.ver?.(pano.id, vivas);
     }
     const peso = (f: FilaVigueta) => (f.estado === "fail" ? 1 : 0);
     const u = (f: FilaVigueta) => f.aprovechamiento ?? Infinity;
@@ -349,6 +369,7 @@ function viguetasAcero(q: Consultas, pano: PanoUnidireccional, seccion: Seccion,
   const pendientes = new Map<string, number>();
   const pendiente = (motivo: string) => pendientes.set(motivo, (pendientes.get(motivo) ?? 0) + 1);
   const filas = new Map<string, FilaVigueta>();
+  const vivas = new Map<string, VivaVigueta>();
   let [vanos, luz, llamadas] = [0, 0, 0];
   for (const v of ids) {
     const d = demandasVigueta(q, v, seccion, material);
@@ -367,11 +388,13 @@ function viguetasAcero(q: Consultas, pano: PanoUnidireccional, seccion: Seccion,
         const previa = filas.get(f.id);
         const u = f.informativa ? -1 : f.aprovechamiento;
         if (previa && !(u > (previa.informativa ? -1 : (previa.aprovechamiento ?? Infinity)))) continue;
-        filas.set(f.id, { id: f.id, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, comb: f.comb ?? "", vigueta: v, vano: va.indice, ...(f.s !== undefined ? { s: f.s } : {}), ...(f.pesimos ? { pesimos: true as const } : {}), ...(f.informativa ? { informativa: true as const } : {}) });
+        vivas.set(f.id, { id: f.id, aprovechamiento: f.aprovechamiento, ...(f.informativa ? { informativa: true as const } : {}), ...(f.comb !== undefined ? { comb: f.comb } : {}), ...(f.s !== undefined ? { s: f.s } : {}), fila: f.fila, vigueta: v, vano: va.indice });
+        filas.set(f.id, { id: f.id, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, ...cifrasDe(f.fila), comb: f.comb ?? "", vigueta: v, vano: va.indice, ...(f.s !== undefined ? { s: f.s } : {}), ...(f.pesimos ? { pesimos: true as const } : {}), ...(f.informativa ? { informativa: true as const } : {}) });
       }
     }
   }
   if (!vanos && !pendientes.size) pendiente("ninguna vigueta tiene un vano que comprobar");
+  op.ver?.(pano.id, [...vivas.values()]);
   const p = perfilAcero(seccion, material);
   const lista = [...filas.values()];
   const m = mandaDe(lista);
@@ -394,7 +417,7 @@ function viguetasAcero(q: Consultas, pano: PanoUnidireccional, seccion: Seccion,
 
 /** UN2: lo de las viguetas de hormigón (`viguetasHormigon.ts`), con la forma de las demás. */
 function deHormigon(h: HormigonViguetas, base: Base, conFilas: boolean | undefined): Hecho {
-  const filas: FilaVigueta[] = (h.comprobacion?.filas ?? []).map((f) => ({ id: f.id, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, comb: f.de?.comb ?? "", vigueta: f.de?.vigueta ?? "", vano: f.de?.vano ?? 0, ...(f.de?.s !== undefined ? { s: f.de.s } : {}), ...(f.de?.pesimos ? { pesimos: true as const } : {}) }));
+  const filas: FilaVigueta[] = (h.comprobacion?.filas ?? []).map((f) => ({ id: f.id, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, ...cifrasDe(f.fila), comb: f.de?.comb ?? "", vigueta: f.de?.vigueta ?? "", vano: f.de?.vano ?? 0, ...(f.de?.s !== undefined ? { s: f.de.s } : {}), ...(f.de?.pesimos ? { pesimos: true as const } : {}) }));
   const m = mandaDe(filas);
   return {
     llamadas: h.llamadas,
@@ -420,7 +443,7 @@ function deChapa(q: Consultas, pano: PanoUnidireccional, seccion: Seccion, mater
   const { perfil, espesor, canto } = pano.chapa!;
   const suyo = op.chapas?.[pano.id];
   const cerrar = (origen: ViguetasComprobadas["origen"], vanos: number, luz: number, llamadas: number, c: ComprobacionChapa | null, pendientes: readonly string[], armado?: ArmadoChapa, aviso?: string): Hecho => {
-    const filas: FilaVigueta[] = (c?.filas ?? []).map((f) => ({ id: f.id, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, comb: f.de?.comb ?? "", vigueta: f.de?.vigueta ?? "", vano: f.de?.vano ?? 0, ...(f.de?.s !== undefined ? { s: f.de.s } : {}), ...(f.de?.pesimos ? { pesimos: true as const } : {}) }));
+    const filas: FilaVigueta[] = (c?.filas ?? []).map((f) => ({ id: f.id, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, ...cifrasDe(f.fila), comb: f.de?.comb ?? "", vigueta: f.de?.vigueta ?? "", vano: f.de?.vano ?? 0, ...(f.de?.s !== undefined ? { s: f.de.s } : {}), ...(f.de?.pesimos ? { pesimos: true as const } : {}) }));
     const m = mandaDe(filas);
     return {
       llamadas,

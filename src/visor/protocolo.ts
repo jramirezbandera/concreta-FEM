@@ -36,7 +36,7 @@ import type { EncepadosDibujo } from "../editor/encepados.ts";
 import type { Armadura, FiltroArmado } from "../agente/render/armado.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
-import type { DatosArmar, DatosComprobaciones, DatosEsfuerzosArmado, DatosPortico, FichaComprobacion, ObraZapatas, PedidoArmar, ProgresoTarea, TipoComprobacion } from "./comprobaciones.ts";
+import type { DatosArmar, DatosComprobaciones, DatosEsfuerzosArmado, DatosJustificacion, DatosPortico, FichaComprobacion, FilaPedida, ObraZapatas, PedidoArmar, ProgresoTarea, TipoComprobacion } from "./comprobaciones.ts";
 import type { DatosModal, DatosSegundoOrden, DatosSismo, DatosViento } from "./programa.ts";
 import type { ClasesSolido } from "./comprobacionVistas.ts";
 import type { CargasAlzado, ComprobacionAlzado, ExtrasAlzado, Objetivo2D, DeformadaPedido, DiagramasAlzado, EleccionCombinaciones, EstadoSesion, FuenteEscena, PedidoDiagramas3D, PedidoArmado3D, PedidoIsovalores3D, PedidoPilares3D, PedidoValorArmado, PedidoValorLamina, PlanoPedido, ReaccionesAlzado, ValorLamina, VistaPlanta } from "./sesion.ts";
@@ -141,6 +141,8 @@ export type Pedido =
   /** `obraZapatas` (CO5): el terreno y el hormigón de las zapatas de la obra, igual que `datos`. */
   | { tipo: "comprobaciones"; de: TipoComprobacion; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas }
   | { tipo: "comprobacion"; de: TipoComprobacion; clave: string; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas }
+  /** JU: la justificación de una fila de una ficha: lo solicitado por hipótesis y su desarrollo. */
+  | { tipo: "justificacion"; de: TipoComprobacion; clave: string; fila: FilaPedida; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas }
   /** CO6 (§8.13): el pórtico de una viga (las vigas alineadas con ella), para su despiece. No depende del armado. */
   | { tipo: "portico"; viga: string; datos?: DatosArmadoObra }
   /** §8.14: las envolventes de ELU para dibujarlas con el armado: las de un pórtico (My, Vz) o las de un tramo de pilar. */
@@ -180,9 +182,9 @@ export interface Respuestas {
   objetivo: Objetivo2D | null;
   pilares: DatosPilares;
   vigas: DatosVigas;
+  escaleras: DatosEscaleras;
   pilar: { combinaciones: Combinaciones; filas: FilaPilar[] };
   armado: DatosArmado;
-  escaleras: DatosEscaleras;
   franja: DatosFranja;
   muros: DatosMuros;
   muro: DatosMuro;
@@ -214,6 +216,7 @@ export interface Respuestas {
   "segundo-orden": DatosSegundoOrden;
   comprobaciones: DatosComprobaciones;
   comprobacion: FichaComprobacion;
+  justificacion: DatosJustificacion;
   portico: DatosPortico;
   "esfuerzos-portico": DatosEsfuerzosArmado;
   "esfuerzos-pilar": DatosEsfuerzosArmado;

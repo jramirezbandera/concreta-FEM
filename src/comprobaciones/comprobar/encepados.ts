@@ -15,6 +15,7 @@
  *
  * Lo que no se comprueba no sale nunca como «cumple»: va a `pendientes`.
  */
+import { apuntar } from "../origenFila.ts";
 import { pileCapDefaults, type PileCapInputs } from "../concreta/data/defaults.ts";
 import { calcPileCap, type PileCapResult } from "../concreta/lib/calculations/pileCap.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
@@ -270,7 +271,14 @@ export interface ReaccionesMicropilotes {
   horizontales: readonly { comb: string; V: number; Nmin: number; Nmax: number }[];
 }
 
-export type PonerFila = (f: Omit<FilaEncepado, "estado" | "aprovechamiento"> & { u: number; estado?: CheckStatus }) => void;
+export type PonerFila = (f: Omit<FilaEncepado, "estado" | "aprovechamiento"> & { u: number; estado?: CheckStatus }, origen?: OrigenMicropilote) => void;
+/** JU5: con qué se ha sacado una fila de los micropilotes (`justificar/encepados.ts`). */
+export type OrigenMicropilote =
+  | { que: "compresion"; R: Reaccion; cap: Capacidad }
+  | { que: "traccion"; R: Reaccion; cap: Capacidad }
+  | { que: "horizontal"; V: number; tope: number }
+  | { que: "horizontal-tubo"; h: NonNullable<ReturnType<typeof horizontalMicropilote>> }
+  | { que: "horizontal-poca"; V: number };
 
 /** El micropilote frente a su reacción (a compresión y a tracción) y la fuerza horizontal en su cabeza, que va en la cota z: también la de los encepados corridos. */
 export function comprobarMicropilotes(R: ReaccionesMicropilotes, z: number, cx: Contexto, poner: PonerFila, pendientes: { motivo: string }[]): Capacidad | { motivo: string } {
@@ -281,10 +289,10 @@ export function comprobarMicropilotes(R: ReaccionesMicropilotes, z: number, cx: 
   const art = conTope ? "—" : "Guía de Fomento 2005, micropilotes";
   if ("motivo" in cap) pendientes.push({ motivo: cap.motivo });
   else {
-    poner({ id: "micropilote-compresion", descripcion: `Micropilote más cargado, a compresión (manda ${cap.manda.compresion})`, articulo: art, valor: `${dec(R.maxima.valor)} kN`, limite: `${dec(cap.compresion)} kN`, u: cap.compresion > 0 ? Math.max(0, R.maxima.valor) / cap.compresion : Infinity, comb: R.maxima.comb, grupo: "micropilote" });
+    poner({ id: "micropilote-compresion", descripcion: `Micropilote más cargado, a compresión (manda ${cap.manda.compresion})`, articulo: art, valor: `${dec(R.maxima.valor)} kN`, limite: `${dec(cap.compresion)} kN`, u: cap.compresion > 0 ? Math.max(0, R.maxima.valor) / cap.compresion : Infinity, comb: R.maxima.comb, grupo: "micropilote" }, { que: "compresion", R: R.maxima, cap });
     if (R.minima.valor < 0) {
       if (cap.traccion === null) pendientes.push({ motivo: `un micropilote tira ${dec(-R.minima.valor)} kN (${R.minima.comb}) y no se sabe lo que resiste a tracción (obra.micropilotes.tope.traccion)` });
-      else poner({ id: "micropilote-traccion", descripcion: `Micropilote que más tira (manda ${cap.manda.traccion})`, articulo: art, valor: `${dec(-R.minima.valor)} kN`, limite: `${dec(cap.traccion)} kN`, u: cap.traccion > 0 ? -R.minima.valor / cap.traccion : Infinity, comb: R.minima.comb, grupo: "micropilote" });
+      else poner({ id: "micropilote-traccion", descripcion: `Micropilote que más tira (manda ${cap.manda.traccion})`, articulo: art, valor: `${dec(-R.minima.valor)} kN`, limite: `${dec(cap.traccion)} kN`, u: cap.traccion > 0 ? -R.minima.valor / cap.traccion : Infinity, comb: R.minima.comb, grupo: "micropilote" }, { que: "traccion", R: R.minima, cap });
     }
   }
 
@@ -293,7 +301,7 @@ export function comprobarMicropilotes(R: ReaccionesMicropilotes, z: number, cx: 
   const arriba = R.horizontales.filter((h) => h.V > PARTE_HORIZONTAL * Math.max(0, h.Nmin) + 1e-9);
   if (peorH.V > 0) {
     const tope = O.datos.tope?.horizontal;
-    if (conTope && tope !== undefined) poner({ id: "horizontal", descripcion: "Fuerza horizontal en la cabeza de un micropilote", articulo: "DB SE-C 5.3.6", valor: `${dec(peorH.V)} kN`, limite: `${dec(tope)} kN`, u: tope > 0 ? peorH.V / tope : Infinity, comb: peorH.comb, grupo: "micropilote" });
+    if (conTope && tope !== undefined) poner({ id: "horizontal", descripcion: "Fuerza horizontal en la cabeza de un micropilote", articulo: "DB SE-C 5.3.6", valor: `${dec(peorH.V)} kN`, limite: `${dec(tope)} kN`, u: tope > 0 ? peorH.V / tope : Infinity, comb: peorH.comb, grupo: "micropilote" }, { que: "horizontal", V: peorH.V, tope });
     else {
       let peor: { r: NonNullable<ReturnType<typeof horizontalMicropilote>>; comb: string } | null = null;
       let sin = conTope || !cx.micropilote?.tubo || cx.micropilote.longitud === undefined;
@@ -307,11 +315,11 @@ export function comprobarMicropilotes(R: ReaccionesMicropilotes, z: number, cx: 
           }
           if (!peor || r.aprovechamiento > peor.r.aprovechamiento) peor = { r, comb: h.comb };
         }
-      if (!sin && peor) poner({ id: "horizontal", descripcion: `Fuerza horizontal en la cabeza de un micropilote: flexión del tubo (${dec(peor.r.V)} kN con ${dec(peor.r.Lef, 2)} m hasta el empotramiento ficticio)`, articulo: "Guía de Fomento 2005, 3.7", valor: `${dec(peor.r.M)} kN·m`, limite: `${dec(peor.r.MRd)} kN·m`, u: peor.r.aprovechamiento, comb: peor.comb, grupo: "micropilote" });
+      if (!sin && peor) poner({ id: "horizontal", descripcion: `Fuerza horizontal en la cabeza de un micropilote: flexión del tubo (${dec(peor.r.V)} kN con ${dec(peor.r.Lef, 2)} m hasta el empotramiento ficticio)`, articulo: "Guía de Fomento 2005, 3.7", valor: `${dec(peor.r.M)} kN·m`, limite: `${dec(peor.r.MRd)} kN·m`, u: peor.r.aprovechamiento, comb: peor.comb, grupo: "micropilote" }, { que: "horizontal-tubo", h: peor.r });
       else if (arriba.length) {
         const a = arriba.reduce((m, h) => (h.V > m.V ? h : m));
         pendientes.push({ motivo: `la fuerza horizontal en la cabeza de un micropilote (${dec(a.V)} kN, ${a.comb}) pasa del 10 % de su vertical y no se puede comprobar: falta ${conTope ? "lo que resiste a fuerza horizontal (obra.micropilotes.tope.horizontal)" : "el módulo de deformación de las capas (E en obra.terreno.capas)"}` });
-      } else poner({ id: "horizontal", descripcion: "Fuerza horizontal en la cabeza de un micropilote: no pasa del 10 % de su vertical, no hay que comprobarla", articulo: "DB SE-C 5.3.1(4)", valor: `${dec(peorH.V)} kN`, u: 0, estado: "neutral", comb: peorH.comb, informativa: true, grupo: "micropilote" });
+      } else poner({ id: "horizontal", descripcion: "Fuerza horizontal en la cabeza de un micropilote: no pasa del 10 % de su vertical, no hay que comprobarla", articulo: "DB SE-C 5.3.1(4)", valor: `${dec(peorH.V)} kN`, u: 0, estado: "neutral", comb: peorH.comb, informativa: true, grupo: "micropilote" }, { que: "horizontal-poca", V: peorH.V });
     }
   }
   return cap;
@@ -336,9 +344,11 @@ export function comprobarEncepado(D: DemandasZapata, e: EncepadoCompleto, cx: Co
   const filas: FilaEncepado[] = [];
   const comun = { micropilotes: R.micropilotes, maxima: R.maxima, minima: R.minima, contorno, lados, peso };
   if (!R.micropilotes.length || !Number.isFinite(R.maxima.valor)) return { ...vacia("no hay combinaciones de ELU"), ...comun };
-  const poner = (f: Omit<FilaEncepado, "estado" | "aprovechamiento"> & { u: number; estado?: CheckStatus }) => {
+  const poner: PonerFila = (f, origen) => {
     const { u, estado, ...resto } = f;
-    filas.push({ ...resto, aprovechamiento: u, estado: estado ?? toStatus(u) });
+    const x: FilaEncepado = { ...resto, aprovechamiento: u, estado: estado ?? toStatus(u) };
+    if (origen) apuntar(x, origen);
+    filas.push(x);
   };
 
   // ─── El micropilote y la fuerza horizontal en su cabeza ───────────────────────────────────────

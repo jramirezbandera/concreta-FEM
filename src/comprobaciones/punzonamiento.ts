@@ -21,6 +21,7 @@ import { demandasPunzonamiento, type DemandaPunzonamiento, type DemandasPunzonam
 import { demandasPuntas, idsPuntas, nombrePunta, type PuntaMuro } from "./demandas/puntasMuro.ts";
 import { agotar, type Paso } from "./pasos.ts";
 import { ladosPunta } from "./comprobar/puntaMuro.ts";
+import { cifrasDe } from "./cifras.ts";
 
 /** La armadura de punzonamiento del proyecto: por pilar (o punta de muro) y por la planta de la losa. */
 export type ArmadoPunzonamientos = Record<string, Record<string, ArmaduraPunzonamiento>>;
@@ -36,6 +37,9 @@ export interface FilaResumenPunzonamiento {
   /** null si la fila falla sin cociente. */
   aprovechamiento: number | null;
   estado: FilaPunzonamiento["estado"];
+  /** JU1: lo solicitado y su límite, escritos (`cifras.ts`). */
+  valor?: string;
+  limite?: string;
   comb?: string;
 }
 
@@ -132,7 +136,7 @@ export interface OpcionesPunzonamiento {
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
 export const AGOTAMIENTO = /\/(punz-ved-(max|vrdc|vrdcs)|placa-(espesor|presion))$/;
 
-const fila = (f: FilaPunzonamiento): FilaResumenPunzonamiento => ({ id: f.id, cara: f.cara, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, ...(f.comb ? { comb: f.comb } : {}) });
+const fila = (f: FilaPunzonamiento): FilaResumenPunzonamiento => ({ id: f.id, cara: f.cara, descripcion: f.descripcion, articulo: f.articulo, aprovechamiento: finito(f.aprovechamiento), estado: f.estado, ...cifrasDe(f.fila), ...(f.comb ? { comb: f.comb } : {}) });
 
 /** La fila que manda: la que falla, si falla alguna; si no, la de agotamiento de mayor aprovechamiento. */
 function manda(c: ComprobacionPunzonamiento): FilaPunzonamiento | undefined {
@@ -321,6 +325,17 @@ export function placasPropuestas(c: ComprobacionPunzonamientos, previo: PlacasPu
   for (const [id, t] of Object.entries(previo ?? {})) r[id] = { ...t };
   for (const p of c.pilares) if (p.placaPropuesta && p.placa) (r[p.pilar] ??= {})[p.planta] ??= p.placa;
   return r;
+}
+
+/** La unión de un pilar (o la punta de un muro) con la losa de una planta: su demanda y el armado con el que se comprueba. */
+export function unionPunzonamiento(q: Consultas, pilar: string, planta: string, forjados: Record<string, ArmadoForjado> | undefined, armadura: ArmaduraPunzonamiento | undefined, placa: PlacaPunzonamiento | undefined, datos: DatosArmado | undefined): Respuesta<{ demanda: DemandaPunzonamiento; armado: ReturnType<typeof armadoPunzonamiento> } | null> {
+  const d = agotar(demandasPorPilar(q, [pilar]));
+  if (!d.valido) return d;
+  const demanda = d.valor.demandas.find((x) => x.pilar === pilar && x.planta === planta);
+  const losa = demanda && forjados?.[demanda.losa];
+  if (!demanda || !losa) return { valido: true, valor: null, diagnosticos: [] };
+  const deAcero = !!(demanda.areas.inferior?.perfil || demanda.areas.superior?.perfil);
+  return { valido: true, valor: { demanda, armado: armadoPunzonamiento(losa, armadura, datos, deAcero ? placa : undefined) }, diagnosticos: [] };
 }
 
 const mm = (x: number) => Math.round(x).toLocaleString("es-ES");

@@ -21,6 +21,7 @@ import { esMadera, piezaMadera, type ContextoMadera } from "./madera/pieza.ts";
 import { esAcero, perfilAcero, type DatosAceroProyecto } from "./acero/perfil.ts";
 import { agotar, type Paso } from "./pasos.ts";
 import { avisosSismo } from "./sismoArmado.ts";
+import { cifrasDe } from "./cifras.ts";
 
 /** El armado de los pilares del proyecto: por pilar y por la planta de la cabeza de cada tramo. */
 export type ArmadoPilares = Record<string, Record<string, ArmadoTramoPilar>>;
@@ -32,6 +33,9 @@ export interface FilaResumen {
   /** null si la fila falla sin cociente. */
   aprovechamiento: number | null;
   estado: FilaPilar["estado"];
+  /** JU1: lo solicitado y su límite, escritos (`cifras.ts`). */
+  valor?: string;
+  limite?: string;
   comb: string;
   extremo: FilaPilar["extremo"];
   /** F22: en una estación interior de un tramo con cargas a lo largo, m desde su cara de abajo. */
@@ -93,6 +97,8 @@ export interface OpcionesPilares {
   soloSinArmado?: boolean;
   /** Dar todas las filas de cada tramo. */
   filas?: boolean;
+  /** JU5: lo comprobado de cada tramo de acero o de madera, con sus filas enteras (`origenDe`). */
+  ver?: (pilar: string, planta: string, c: ComprobacionTramo) => void;
   /** Con `proponer`: las reglas de obra de CO1-e, continuidad en altura y agrupar (por defecto, sí). */
   reglasObra?: boolean;
   /** Con `proponer`: CO1-f, los cercos del centro del tramo más abiertos que los de sus extremos (por defecto, sí). */
@@ -114,6 +120,7 @@ const fila = (f: FilaPilar): FilaResumen => ({
   estado: f.estado,
   comb: f.comb,
   extremo: f.extremo,
+  ...cifrasDe(f.fila),
   ...(f.s !== undefined ? { s: f.s } : {}),
   ...(f.pesimos ? { pesimos: true as const } : {}),
   ...(f.informativa ? { informativa: true as const } : {}),
@@ -260,6 +267,7 @@ export function* pasosPilares(q: Consultas, armado: ArmadoPilares | undefined, d
       if (esAcero(t.material)) {
         const c = comprobarTramoAcero(t, op.acero?.[id], d.valor.betaUno);
         resumen.llamadas += c.llamadas;
+        op.ver?.(id, t.planta, c);
         const p = perfilAcero(t.seccion, t.material);
         return componer(base, "acero", undefined, c, "motivo" in p ? {} : { texto: p.texto }, op.filas);
       }
@@ -267,6 +275,7 @@ export function* pasosPilares(q: Consultas, armado: ArmadoPilares | undefined, d
       if (esMadera(t.material)) {
         const c = comprobarTramoMadera(q, id, t, op.madera, d.valor.betaUno);
         resumen.llamadas += c.llamadas;
+        op.ver?.(id, t.planta, c);
         const p = piezaMadera(t.seccion, t.material);
         return componer(base, "madera", undefined, c, "motivo" in p ? {} : { texto: p.texto }, op.filas);
       }

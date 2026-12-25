@@ -36,6 +36,7 @@
  * Lo que no se comprueba va a `pendientes` y la zapata no cumple.
  */
 import { conMarcas, motivoConFijas } from "./fijas.ts";
+import { apuntar } from "./origenFila.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import type { Situacion } from "../combinaciones/generador.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -501,6 +502,26 @@ export interface PunzonamientoPilar {
   beta: (N: number, ex: number, ey: number, a: number) => number;
 }
 
+/** JU5: con qué se ha sacado una fila (`justificar/combinadas.ts`): sus demandas (con las descargas de las centradoras o sin ellas), su combinación y lo suyo. */
+export type OrigenCombinada = { D: DemandasCombinada; cb?: CombinacionZC } & (
+  | { que: "terreno"; entrada: IsolatedFootingInputs; t: { N: number; Mx: number; My: number; H: number; Mz: number }; H: boolean }
+  | { que: "rigidez"; k: number; E: number; lambda: number; luces: number[]; vuelos: number[] }
+  | { que: "despegue"; pmin: number; pm: number }
+  | { que: "despegue-ancho"; pilar: number; qmin: number; N0: number }
+  | { que: "flexion"; superior: boolean; M: number; x: number; j: number }
+  | { que: "cortante"; V: number; inferior: boolean; x: number; j: number }
+  | { que: "transversal"; pilar: number; lado: 0 | 1; w: number; cual: "tirante" | "flexion" | "cortante"; valor: number; j: number }
+  | { que: "punzonamiento"; pilar: number; N: number; ex: number; ey: number; sigma: number; pz: PunzonamientoPilar; a: number | null; j: number }
+  | { que: "cuantia"; superior: boolean; barras: BarrasZapata | null }
+  | { que: "separacion"; barras: BarrasZapata }
+  | { que: "anclaje"; barras: BarrasZapata; ratio: number; vuelo: number }
+);
+/** Las variables de una combinada, para desglosar una por hipótesis. */
+export function variablesCombinada(D: DemandasCombinada, z: CombinadaCompleta, d: Pick<DatosZapata, "recubrimiento">): { n: number; porBase: Float64Array; iRes: number } {
+  const { dx, dy } = cantosUtiles(z, d.recubrimiento);
+  return variables(D, z.L, z.B, z.h, centroCombinada(D.eje, z, z.L), dx, dy);
+}
+
 /** Un lado del pilar a menos de esto (m) del borde de la zapata está en el borde. */
 const EN_BORDE = 0.01;
 
@@ -649,6 +670,9 @@ export function comprobarCombinada(D: DemandasCombinada, z: CombinadaCompleta, d
   return { ...r, cumple: r.cumple && x.cumple && !lista.some((f) => f.estado === "fail"), filas: lista, pendientes, ...(presion ? { presion } : {}), llamadas: r.llamadas + x.llamadas };
 }
 
+/** `Omit` que reparte entre las variantes. */
+type Quitar<T, K extends PropertyKey> = T extends unknown ? Omit<T, K> : never;
+
 function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata, op: OpcionesComprobarCombinada): ComprobacionCombinada {
   const { L, B, h } = z;
   const ps = D.eje.pilares;
@@ -660,12 +684,15 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
   };
   let llamadas = 0;
   let parado = false;
-  const fila = (f: Omit<FilaZapata, "estado"> & { estado?: FilaZapata["estado"] }) => {
+  const fila = (f: Omit<FilaZapata, "estado"> & { estado?: FilaZapata["estado"] }, origen: () => Quitar<OrigenCombinada, "D">) => {
     const estado = f.estado ?? (f.aprovechamiento <= 1 + 1e-9 ? "ok" : "fail");
     const x: FilaZapata = { ...f, estado };
     const prev = filas.get(x.id);
     const peso = (y: FilaZapata) => (y.estado === "fail" ? 1 : 0);
-    if (!prev || peso(x) > peso(prev) || (peso(x) === peso(prev) && x.aprovechamiento > prev.aprovechamiento)) filas.set(x.id, x);
+    if (!prev || peso(x) > peso(prev) || (peso(x) === peso(prev) && x.aprovechamiento > prev.aprovechamiento)) {
+      apuntar(x, { D, ...origen() });
+      filas.set(x.id, x);
+    }
     if (estado === "fail" && op.parar) parado = true;
   };
   // Lo que sale de la geometría: los vuelos
@@ -714,11 +741,11 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
     supLleva: false,
   };
   let presion: ComprobacionCombinada["presion"];
-  const tomarModulo = (rs: readonly CheckRow[], comb: string) => {
+  const tomarModulo = (rs: readonly CheckRow[], comb: string, origen: () => Quitar<OrigenCombinada, "D">) => {
     for (const r of rs) {
       if (r.status === "neutral" || !FILAS_TERRENO_ZC.has(r.id)) continue;
       const u = Number.isFinite(r.utilization) ? r.utilization : Infinity;
-      fila({ id: r.id, descripcion: r.description, articulo: r.article, aprovechamiento: u, estado: r.status, comb, grupo: "planta", ...(valorDe(r) ? { valor: valorDe(r) } : {}), ...(limiteDe(r) ? { limite: limiteDe(r) } : {}), ...(r.status === "warn" && u >= 1 ? { informativa: true as const } : {}) });
+      fila({ id: r.id, descripcion: r.description, articulo: r.article, aprovechamiento: u, estado: r.status, comb, grupo: "planta", ...(valorDe(r) ? { valor: valorDe(r) } : {}), ...(limiteDe(r) ? { limite: limiteDe(r) } : {}), ...(r.status === "warn" && u >= 1 ? { informativa: true as const } : {}) }, origen);
     }
   };
   /** Las ternas de la resultante en una combinación de terreno: con el sismo, los signos pésimos de N, Mx y My (y H aumentado). */
@@ -755,6 +782,7 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
       const sigma = cb.situacion === "GEO-SIS" ? (d.tensionAdmisibleSismo ?? d.tensionAdmisible) : d.tensionAdmisible;
       // En el módulo: ex = My/N según su x (nuestro largo) y ey = −Mx/N (`cargaModulo` de una centrada)
       const inp: IsolatedFootingInputs = { ...e0, sigma_adm: sigma, N: t.N, Mx: -t.Mx, My: t.My, H: 0, soloTerreno: true };
+      const suyo = (H: boolean) => (): Quitar<OrigenCombinada, "D"> => ({ que: "terreno", cb, entrada: H ? { ...inp, H: t.H } : inp, t, H });
       llamadas++;
       const r = calcIsolatedFooting(inp);
       if (r.error) {
@@ -762,17 +790,17 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
         continue;
       }
       // R5 (F14): el vuelco y el deslizamiento con los coeficientes de su situación
-      tomarModulo(filasTerrenoSituacion(r.checks.filter((x) => x.id !== "sliding"), cb.situacion), cb.id);
+      tomarModulo(filasTerrenoSituacion(r.checks.filter((x) => x.id !== "sliding"), cb.situacion), cb.id, suyo(false));
       // R5 (F19): el par alrededor de la vertical, con H, por el rozamiento de la base
       if (t.Mz > MZ_MINIMO) {
         const g = deslizamientoGiro(t.H, t.Mz, r.Rd_slide, r.B_eq, r.L_eq, cb.situacion);
-        fila({ id: FILA_GIRO, descripcion: "Deslizamiento con el par alrededor de la vertical (rozamiento de la base)", articulo: "CTE DB-SE-C 4.2.2.1.2 (tabla 2.1)", aprovechamiento: g.aprovechamiento, comb: cb.id, grupo: "planta", valor: g.valor, limite: g.limite });
+        fila({ id: FILA_GIRO, descripcion: "Deslizamiento con el par alrededor de la vertical (rozamiento de la base)", articulo: "CTE DB-SE-C 4.2.2.1.2 (tabla 2.1)", aprovechamiento: g.aprovechamiento, comb: cb.id, grupo: "planta", valor: g.valor, limite: g.limite }, suyo(false));
       }
       if (!presion || r.qb > presion.qb) presion = { qb: r.qb, sigmaMax: r.sigma_max, sigmaMin: r.sigma_min, tensionAdmisible: sigma, comb: cb.id };
       if (t.H > 0) {
         llamadas++;
         const rd = calcIsolatedFooting({ ...inp, H: t.H });
-        if (!rd.error) tomarModulo(filasTerrenoSituacion(rd.checks.filter((x) => x.id === "sliding"), cb.situacion), cb.id);
+        if (!rd.error) tomarModulo(filasTerrenoSituacion(rd.checks.filter((x) => x.id === "sliding"), cb.situacion), cb.id, suyo(true));
       }
       if (parado) break;
     }
@@ -790,7 +818,7 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
     // Los vuelos desde el eje de los pilares extremos
     const vuelos = [ss[0]! - (centro - L / 2), centro + L / 2 - ss[ss.length - 1]!];
     const u = Math.max(...luces.map((l) => (l * lambda) / LUZ_RIGIDA), ...vuelos.map((v) => (v * lambda) / VUELO_RIGIDO));
-    fila({ id: "rigidez-terreno", descripcion: "Rígida frente al terreno (la presión lineal): luces ≤ 1,75/λ y vuelos ≤ 0,88/λ", articulo: "ACI 336.2R §4.2 (Hetényi)", aprovechamiento: u, grupo: "canto", valor: `λ = ${lambda.toFixed(3).replace(".", ",")} 1/m`, limite: `k = ${(k / 1000).toFixed(0)} MN/m³${d.balasto === undefined ? " (120·σadm)" : ""}` });
+    fila({ id: "rigidez-terreno", descripcion: "Rígida frente al terreno (la presión lineal): luces ≤ 1,75/λ y vuelos ≤ 0,88/λ", articulo: "ACI 336.2R §4.2 (Hetényi)", aprovechamiento: u, grupo: "canto", valor: `λ = ${lambda.toFixed(3).replace(".", ",")} 1/m`, limite: `k = ${(k / 1000).toFixed(0)} MN/m³${d.balasto === undefined ? " (120·σadm)" : ""}` }, () => ({ que: "rigidez", k, E, lambda, luces, vuelos }));
   }
   // ── El armado: cada combinación de ELU, con los extremos de cada variable ──────────────────────
   const AsX = areaPorMetro(z.inferior.x) * B;
@@ -816,7 +844,7 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
     // Despegue: la presión lineal no puede tirar del terreno en ningún borde
     const pm = (hi[V.iPext]! + hi[V.iPext + 1]! + lo[V.iPext]! + lo[V.iPext + 1]!) / 4;
     const pmin = Math.min(lo[V.iPext]!, lo[V.iPext + 1]!);
-    if (pm > 0) fila({ id: "despegue-elu", descripcion: "Presión lineal sin despegue a lo largo (e ≤ L/6)", articulo: "Hipótesis de la zapata rígida (CTE DB-SE-C 4.3)", aprovechamiento: 1 - pmin / pm, comb: cb.id, grupo: "planta", valor: `pmín = ${pmin.toFixed(1).replace(".", ",")} kN/m` });
+    if (pm > 0) fila({ id: "despegue-elu", descripcion: "Presión lineal sin despegue a lo largo (e ≤ L/6)", articulo: "Hipótesis de la zapata rígida (CTE DB-SE-C 4.3)", aprovechamiento: 1 - pmin / pm, comb: cb.id, grupo: "planta", valor: `pmín = ${pmin.toFixed(1).replace(".", ",")} kN/m` }, () => ({ que: "despegue", cb, pmin, pm }));
     // Flexión a lo largo
     for (const s of V.secciones) {
       const Mp = hi[s.iM]!;
@@ -826,10 +854,10 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
         if (Mp > maxInfVuelo[lado]!) maxInfVuelo[lado] = Mp;
       }
       if (Mn > maxSup) maxSup = Mn;
-      if (Mp > 0) fila({ id: "flexion-x-inf", descripcion: "Flexión a lo largo, armadura inferior", articulo: "CE Anejo 19 §6.1", aprovechamiento: mrdInf.sobrearmada ? Infinity : Mp / Math.max(mrdInf.MRd, 1e-9), comb: cb.id, grupo: mrdInf.sobrearmada ? "canto" : "inferior-x", valor: `MEd = ${Mp.toFixed(1).replace(".", ",")} kN·m`, limite: `MRd = ${mrdInf.MRd.toFixed(1).replace(".", ",")} kN·m` });
+      if (Mp > 0) fila({ id: "flexion-x-inf", descripcion: "Flexión a lo largo, armadura inferior", articulo: "CE Anejo 19 §6.1", aprovechamiento: mrdInf.sobrearmada ? Infinity : Mp / Math.max(mrdInf.MRd, 1e-9), comb: cb.id, grupo: mrdInf.sobrearmada ? "canto" : "inferior-x", valor: `MEd = ${Mp.toFixed(1).replace(".", ",")} kN·m`, limite: `MRd = ${mrdInf.MRd.toFixed(1).replace(".", ",")} kN·m` }, () => ({ que: "flexion", cb, superior: false, M: Mp, x: s.x, j: s.iM }));
       if (Mn > 0) {
         // Sin superior no hay fila de flexión: la de la cuantía (abajo) ya no cumple
-        if (mrdSup) fila({ id: "flexion-x-sup", descripcion: "Flexión a lo largo, armadura superior", articulo: "CE Anejo 19 §6.1", aprovechamiento: mrdSup.sobrearmada ? Infinity : Mn / Math.max(mrdSup.MRd, 1e-9), comb: cb.id, grupo: mrdSup.sobrearmada ? "canto" : "superior-x", valor: `MEd = ${Mn.toFixed(1).replace(".", ",")} kN·m`, limite: `MRd = ${mrdSup.MRd.toFixed(1).replace(".", ",")} kN·m` });
+        if (mrdSup) fila({ id: "flexion-x-sup", descripcion: "Flexión a lo largo, armadura superior", articulo: "CE Anejo 19 §6.1", aprovechamiento: mrdSup.sobrearmada ? Infinity : Mn / Math.max(mrdSup.MRd, 1e-9), comb: cb.id, grupo: mrdSup.sobrearmada ? "canto" : "superior-x", valor: `MEd = ${Mn.toFixed(1).replace(".", ",")} kN·m`, limite: `MRd = ${mrdSup.MRd.toFixed(1).replace(".", ",")} kN·m` }, () => ({ que: "flexion", cb, superior: true, M: Mn, x: s.x, j: s.iM }));
       }
     }
     // Cortante a lo largo, a d de las caras (con la cuantía de la cara traccionada)
@@ -838,7 +866,7 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
       const Vd = Math.max(Math.abs(lo[c.iV]!), Math.abs(hi[c.iV]!));
       const inferior = hi[c.iM]! >= -lo[c.iM]!;
       const VRd = cortanteResistente(Bmm, inferior ? dx : dsup, inferior ? rhoInf : rhoSup, d.fck);
-      fila({ id: "cortante-x", descripcion: "Cortante a lo largo, a un canto útil de las caras", articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vd / VRd, comb: cb.id, grupo: "canto", valor: `VEd = ${Vd.toFixed(1).replace(".", ",")} kN (${c.lado})`, limite: `VRd,c = ${VRd.toFixed(1).replace(".", ",")} kN` });
+      fila({ id: "cortante-x", descripcion: "Cortante a lo largo, a un canto útil de las caras", articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vd / VRd, comb: cb.id, grupo: "canto", valor: `VEd = ${Vd.toFixed(1).replace(".", ",")} kN (${c.lado})`, limite: `VRd,c = ${VRd.toFixed(1).replace(".", ",")} kN` }, () => ({ que: "cortante", cb, V: Vd, inferior, x: c.x, j: c.iV }));
     }
     // A lo ancho y el punzonamiento, pilar a pilar
     ps.forEach((p, i) => {
@@ -856,23 +884,24 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
         return Math.max(lim, 0);
       };
       const w = Math.min(hacia(-1) + hacia(1), L);
-      for (const l of P.lados) {
+      for (const [k, l] of P.lados.entries()) {
+        const lado = k as 0 | 1;
         const qm = (hi[l.iQ]! + lo[l.iQ]!) / 2;
         const N0 = (hi[P.iN]! + lo[P.iN]!) / 2 / B;
-        if (N0 > 0) fila({ id: "despegue-elu", descripcion: "Presión lineal sin despegue a lo ancho", articulo: "Hipótesis de la zapata rígida (CTE DB-SE-C 4.3)", aprovechamiento: Math.max(1 - lo[l.iQ]! / N0, 0), comb: cb.id, grupo: "planta", valor: `qmín = ${lo[l.iQ]!.toFixed(1).replace(".", ",")} kN/m (${p.pilar})` });
+        if (N0 > 0) fila({ id: "despegue-elu", descripcion: "Presión lineal sin despegue a lo ancho", articulo: "Hipótesis de la zapata rígida (CTE DB-SE-C 4.3)", aprovechamiento: Math.max(1 - lo[l.iQ]! / N0, 0), comb: cb.id, grupo: "planta", valor: `qmín = ${lo[l.iQ]!.toFixed(1).replace(".", ",")} kN/m (${p.pilar})` }, () => ({ que: "despegue-ancho", cb, pilar: i, qmin: lo[l.iQ]!, N0 }));
         void qm;
         if (l.vuelo <= 0) continue;
         if (l.vuelo <= 2 * h) {
           const Td = Math.max(hi[l.iTd]!, 0);
-          fila({ id: `transversal-${p.pilar}`, descripcion: `Armadura a lo ancho bajo ${p.pilar} (biela y tirante, banda de ${w.toFixed(2).replace(".", ",")} m)`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: (Td * 1000) / (AsY * w * fyd), comb: cb.id, grupo: "inferior-y", valor: `Td = ${Td.toFixed(1).replace(".", ",")} kN`, limite: `As·fyd = ${((AsY * w * fyd) / 1000).toFixed(1).replace(".", ",")} kN` });
+          fila({ id: `transversal-${p.pilar}`, descripcion: `Armadura a lo ancho bajo ${p.pilar} (biela y tirante, banda de ${w.toFixed(2).replace(".", ",")} m)`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: (Td * 1000) / (AsY * w * fyd), comb: cb.id, grupo: "inferior-y", valor: `Td = ${Td.toFixed(1).replace(".", ",")} kN`, limite: `As·fyd = ${((AsY * w * fyd) / 1000).toFixed(1).replace(".", ",")} kN` }, () => ({ que: "transversal", cb, pilar: i, lado, w, cual: "tirante", valor: Td, j: l.iTd }));
         } else {
           const Mt = Math.max(hi[l.iMt]!, 0);
           const r = momentoResistente(AsY * w, w * 1000, dy, fcd, fyd);
-          fila({ id: `transversal-${p.pilar}`, descripcion: `Flexión a lo ancho bajo ${p.pilar} (banda de ${w.toFixed(2).replace(".", ",")} m)`, articulo: "CE Anejo 19 §6.1", aprovechamiento: r.sobrearmada ? Infinity : Mt / Math.max(r.MRd, 1e-9), comb: cb.id, grupo: r.sobrearmada ? "canto" : "inferior-y", valor: `MEd = ${Mt.toFixed(1).replace(".", ",")} kN·m`, limite: `MRd = ${r.MRd.toFixed(1).replace(".", ",")} kN·m` });
+          fila({ id: `transversal-${p.pilar}`, descripcion: `Flexión a lo ancho bajo ${p.pilar} (banda de ${w.toFixed(2).replace(".", ",")} m)`, articulo: "CE Anejo 19 §6.1", aprovechamiento: r.sobrearmada ? Infinity : Mt / Math.max(r.MRd, 1e-9), comb: cb.id, grupo: r.sobrearmada ? "canto" : "inferior-y", valor: `MEd = ${Mt.toFixed(1).replace(".", ",")} kN·m`, limite: `MRd = ${r.MRd.toFixed(1).replace(".", ",")} kN·m` }, () => ({ que: "transversal", cb, pilar: i, lado, w, cual: "flexion", valor: Mt, j: l.iMt }));
           if (l.vuelo > dy / 1000) {
             const Vt = Math.max(hi[l.iVt]!, 0);
             const VRd = cortanteResistente(w * 1000, dy, rhoY, d.fck);
-            fila({ id: `cortante-y-${p.pilar}`, descripcion: `Cortante a lo ancho bajo ${p.pilar}, a un canto útil de su cara`, articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vt / VRd, comb: cb.id, grupo: "canto", valor: `VEd = ${Vt.toFixed(1).replace(".", ",")} kN`, limite: `VRd,c = ${VRd.toFixed(1).replace(".", ",")} kN` });
+            fila({ id: `cortante-y-${p.pilar}`, descripcion: `Cortante a lo ancho bajo ${p.pilar}, a un canto útil de su cara`, articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vt / VRd, comb: cb.id, grupo: "canto", valor: `VEd = ${Vt.toFixed(1).replace(".", ",")} kN`, limite: `VRd,c = ${VRd.toFixed(1).replace(".", ",")} kN` }, () => ({ que: "transversal", cb, pilar: i, lado, w, cual: "cortante", valor: Vt, j: l.iVt }));
           }
         }
       }
@@ -885,33 +914,34 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
       const ey = Math.max(Math.abs(lo[P.iMx]!), Math.abs(hi[P.iMx]!)) / Nmax;
       const sigma = Math.max(lo[P.iSigma]!, 0);
       let peor = peorPunzonamiento(pz, p, Nmax, ex, ey, sigma, dm / 1000, vRdcP);
-      let abierto = pz.abiertos > 0;
+      let [abierto, suyo] = [pz.abiertos > 0, pz];
       // A3-7: y los abiertos hacia los bordes a menos de 2d
       for (const v of punzonamientosAbiertos(D.eje.pilares, i, centro, L, B, dm / 1000)) {
         const o = peorPunzonamiento(v, p, Nmax, ex, ey, sigma, dm / 1000, vRdcP);
-        if (o && (!peor || o.u > peor.u)) [peor, abierto] = [o, true];
+        if (o && (!peor || o.u > peor.u)) [peor, abierto, suyo] = [o, true, v];
       }
       if (!peor) pendiente(`No cabe ningún perímetro de punzonamiento alrededor de ${p.pilar}: su punzonamiento no se comprueba`, cb.id);
-      if (peor) fila({ id: `punzonamiento-${p.pilar}`, descripcion: `Punzonamiento de ${p.pilar} (perímetro a ${(peor.a / (dm / 1000)).toFixed(2).replace(".", ",")}·d${abierto ? ", abierto en el borde" : ""})`, articulo: "CE Anejo 19 §6.4.4(2)", aprovechamiento: peor.u, comb: cb.id, grupo: "canto", valor: `vEd = ${peor.vEd.toFixed(3).replace(".", ",")} MPa`, limite: `vRd = ${peor.vRd.toFixed(3).replace(".", ",")} MPa` });
+      if (peor) fila({ id: `punzonamiento-${p.pilar}`, descripcion: `Punzonamiento de ${p.pilar} (perímetro a ${(peor.a / (dm / 1000)).toFixed(2).replace(".", ",")}·d${abierto ? ", abierto en el borde" : ""})`, articulo: "CE Anejo 19 §6.4.4(2)", aprovechamiento: peor.u, comb: cb.id, grupo: "canto", valor: `vEd = ${peor.vEd.toFixed(3).replace(".", ",")} MPa`, limite: `vRd = ${peor.vRd.toFixed(3).replace(".", ",")} MPa` }, () => ({ que: "punzonamiento", cb, pilar: i, N: Nmax, ex, ey, sigma, pz: suyo, a: peor!.a, j: P.iN }));
       const vEd0 = (pz.beta(Nmax, ex, ey, 2 * (dm / 1000)) * Nmax * 1000) / (pz.u0 * 1000 * dm);
-      fila({ id: `punzonamiento-max-${p.pilar}`, descripcion: `Punzonamiento de ${p.pilar}, vRd,max en el perímetro del pilar`, articulo: "CE Anejo 19 §6.4.5(3)", aprovechamiento: vEd0 / vRdMax, comb: cb.id, grupo: "canto", valor: `vEd = ${vEd0.toFixed(3).replace(".", ",")} MPa`, limite: `vRd,max = ${vRdMax.toFixed(3).replace(".", ",")} MPa` });
+      fila({ id: `punzonamiento-max-${p.pilar}`, descripcion: `Punzonamiento de ${p.pilar}, vRd,max en el perímetro del pilar`, articulo: "CE Anejo 19 §6.4.5(3)", aprovechamiento: vEd0 / vRdMax, comb: cb.id, grupo: "canto", valor: `vEd = ${vEd0.toFixed(3).replace(".", ",")} MPa`, limite: `vRd,max = ${vRdMax.toFixed(3).replace(".", ",")} MPa` }, () => ({ que: "punzonamiento", cb, pilar: i, N: Nmax, ex, ey, sigma, pz, a: null, j: P.iN }));
     });
   }
   // ── Reglas de armado: cuantías mínimas, anclajes y separaciones (las del módulo de zapatas) ──────
   if (!parado) {
     const asMin = asMinRectangular(1000, h * 1000, conc.fctm, fyd);
-    const minima = (id: string, que: string, As: number, grupo: GrupoZapata) => fila({ id, descripcion: `Cuantía mínima ${que}`, articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: asMin / Math.max(As, 1e-9), grupo, valor: `${asMin.toFixed(0)} mm²/m`, limite: `${As.toFixed(0)} mm²/m` });
-    minima("cuantia-min-x", "a lo largo (inferior)", areaPorMetro(z.inferior.x), "inferior-x");
-    minima("cuantia-min-y", "a lo ancho (inferior)", areaPorMetro(z.inferior.y), "inferior-y");
+    const minima = (id: string, que: string, b: BarrasZapata, grupo: GrupoZapata) => fila({ id, descripcion: `Cuantía mínima ${que}`, articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: asMin / Math.max(areaPorMetro(b), 1e-9), grupo, valor: `${asMin.toFixed(0)} mm²/m`, limite: `${areaPorMetro(b).toFixed(0)} mm²/m` }, () => ({ que: "cuantia", superior: grupo === "superior-x", barras: b }));
+    minima("cuantia-min-x", "a lo largo (inferior)", z.inferior.x, "inferior-x");
+    minima("cuantia-min-y", "a lo ancho (inferior)", z.inferior.y, "inferior-y");
     // La cara superior, siempre armada (decisión del usuario, auditoría 3): el momento entre pilares es
     // el principal de la combinada, y fiarlo a la tracción del hormigón en masa es frágil
-    if (!z.superior) fila({ id: "cuantia-min-sup", descripcion: "Armadura superior a lo largo: una zapata combinada la lleva siempre", articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: Infinity, grupo: "superior-x", valor: `MEd = ${maxSup.toFixed(1).replace(".", ",")} kN·m (entre pilares)`, limite: "sin armadura superior" });
-    else minima("cuantia-min-sup", "a lo largo (superior)", areaPorMetro(z.superior), "superior-x");
+    if (!z.superior) fila({ id: "cuantia-min-sup", descripcion: "Armadura superior a lo largo: una zapata combinada la lleva siempre", articulo: "CE Anejo 19 §9.2.1.1 (9.1)", aprovechamiento: Infinity, grupo: "superior-x", valor: `MEd = ${maxSup.toFixed(1).replace(".", ",")} kN·m (entre pilares)`, limite: "sin armadura superior" }, () => ({ que: "cuantia", superior: true, barras: null }));
+    else minima("cuantia-min-sup", "a lo largo (superior)", z.superior, "superior-x");
     for (const [id, que, b, grupo] of [["separacion-x", "a lo largo (inferior)", z.inferior.x, "inferior-x"], ["separacion-y", "a lo ancho (inferior)", z.inferior.y, "inferior-y"], ...(z.superior ? [["separacion-sup", "a lo largo (superior)", z.superior, "superior-x"] as const] : [])] as const)
-      fila({ id, descripcion: `Separación de las barras ${que}`, articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: b.separacion / S_MAX, grupo, valor: `${b.separacion} mm`, limite: `${S_MAX} mm` });
+      fila({ id, descripcion: `Separación de las barras ${que}`, articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: b.separacion / S_MAX, grupo, valor: `${b.separacion} mm`, limite: `${S_MAX} mm` }, () => ({ que: "separacion", barras: b }));
     // Anclaje (CE A19 §8.4 y §9.8.2.1), como el módulo de zapatas; si la recta no cabe y la patilla sí, aviso
     const fbd = 2.25 * ((0.7 * conc.fctm) / 1.5);
-    const anclaje = (id: string, que: string, phi: number, ratio: number, vuelo: number) => {
+    const anclaje = (id: string, que: string, barras: BarrasZapata, ratio: number, vuelo: number) => {
+      const phi = barras.diametro;
       const sigma = fyd * Math.min(1, Math.max(ratio, 0));
       const lb = (phi / 4) * (fyd / fbd);
       const lbd = Math.max((phi / 4) * (sigma / fbd), 0.3 * lb, 10 * phi, 100);
@@ -919,16 +949,16 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
       const u = lbd / disponible;
       const patilla = 0.7 * lbd <= disponible;
       // Lo arregla un vuelo mayor, no otra barra (como en las aisladas, que crecen con el terreno)
-      fila({ id, descripcion: `Anclaje de la armadura ${que}${u > 1 && patilla ? " — recta no cabe: detallar con patilla" : ""}`, articulo: "CE Anejo 19 §8.4 y §9.8.2.1", aprovechamiento: u, estado: u <= 1 ? "ok" : patilla ? "warn" : "fail", grupo: "planta", valor: `lbd = ${lbd.toFixed(0)} mm`, limite: `disp. = ${disponible.toFixed(0)} mm`, ...(u > 1 && patilla ? { informativa: true as const } : {}) });
+      fila({ id, descripcion: `Anclaje de la armadura ${que}${u > 1 && patilla ? " — recta no cabe: detallar con patilla" : ""}`, articulo: "CE Anejo 19 §8.4 y §9.8.2.1", aprovechamiento: u, estado: u <= 1 ? "ok" : patilla ? "warn" : "fail", grupo: "planta", valor: `lbd = ${lbd.toFixed(0)} mm`, limite: `disp. = ${disponible.toFixed(0)} mm`, ...(u > 1 && patilla ? { informativa: true as const } : {}) }, () => ({ que: "anclaje", barras, ratio, vuelo }));
     };
     // A lo largo, en cada vuelo con la tensión de la barra en su cara (lejos de los vuelos la barra sigue:
     // no se ancla ahí); la fila, la peor de los dos (Z3-6: antes, sólo el vuelo mayor). Un extremo que no
     // vuela (el de un lindero) se ancla con patilla
     vuelosX.forEach((v, lado) => {
-      if (v >= VUELO_ANCLAJE) anclaje("anclaje-x", "a lo largo (en los vuelos)", z.inferior.x.diametro, mrdInf.MRd > 0 ? maxInfVuelo[lado]! / mrdInf.MRd : 1, v);
+      if (v >= VUELO_ANCLAJE) anclaje("anclaje-x", "a lo largo (en los vuelos)", z.inferior.x, mrdInf.MRd > 0 ? maxInfVuelo[lado]! / mrdInf.MRd : 1, v);
     });
     const uY = Math.max(...[...filas.values()].filter((f) => f.id.startsWith("transversal-") && Number.isFinite(f.aprovechamiento)).map((f) => f.aprovechamiento), asMin / areaPorMetro(z.inferior.y));
-    anclaje("anclaje-y", "a lo ancho", z.inferior.y.diametro, uY, Math.max(...vuelosY, 0));
+    anclaje("anclaje-y", "a lo ancho", z.inferior.y, uY, Math.max(...vuelosY, 0));
   }
   const lista = [...filas.values()];
   const cumple = !pendientes.some((p) => !p.arranque) && !pendientes.some((p) => p.arranque) && lista.length > 0 && !lista.some((f) => f.estado === "fail");

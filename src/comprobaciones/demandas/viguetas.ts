@@ -71,6 +71,8 @@ export interface PuntoVigueta {
   s?: number;
   comb: string;
   pesimos?: true;
+  /** JU5: los seis de su sección, donde `valor` no es uno de ellos solo. */
+  esfuerzos?: readonly number[];
   /** En el cortante: la mayor tracción de su zona, kN. */
   traccion?: number;
 }
@@ -146,7 +148,7 @@ export function demandasViguetas(q: Consultas, pano: string, ids: readonly strin
       const voladizo = v.apoyos[0] === null || v.apoyos[1] === null;
       const corte = cortantes(q, id, v, elu.valor, x);
       if (!corte) pendientes.add("el cortante de alguna vigueta no se puede leer");
-      const punto = (valor: number, e: Pick<ExtremoViga, "s" | "comb" | "pesimos">): PuntoVigueta => ({ valor, vigueta: id, vano: v.indice, s: e.s, comb: e.comb, ...(e.pesimos ? { pesimos: true as const } : {}) });
+      const punto = (valor: number, e: Pick<ExtremoViga, "s" | "comb" | "pesimos"> & { esfuerzos?: readonly number[] }): PuntoVigueta => ({ valor, vigueta: id, vano: v.indice, s: e.s, comb: e.comb, ...(e.esfuerzos?.length === 6 ? { esfuerzos: e.esfuerzos } : {}), ...(e.pesimos ? { pesimos: true as const } : {}) });
       v.zonas.forEach((z, k) => {
         const lugar: LugarVigueta = voladizo || z.zona !== "centro" ? "apoyos" : "centro";
         const mm = Math.round(1000 * L);

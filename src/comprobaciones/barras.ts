@@ -39,6 +39,8 @@ import { flechasAcero } from "./comprobar/vigasAcero.ts";
 import type { FilaPilar } from "./comprobar/pilares.ts";
 import { flechaDeVano } from "./demandas/vigas.ts";
 import { notaPandeo, pandeoBarra, trozoEn, type PandeoBarra } from "./pandeoBarras.ts";
+import { cifrasDe } from "./cifras.ts";
+import type { OrigenTraccion } from "./justificar/acero.ts";
 
 export interface BarraComprobada {
   barra: string;
@@ -80,6 +82,8 @@ export interface OpcionesBarras {
   incendio?: ContextoIncendio;
   /** El denominador de la flecha que daña a lo construido encima (`obra.armado.flechaActiva`; por defecto, 400). */
   flechaActiva?: number;
+  /** JU5: lo comprobado de cada barra, con sus filas enteras (`origenDe`). */
+  ver?: (barra: string, c: ComprobacionTramo) => void;
 }
 
 const finito = (x: number) => (Number.isFinite(x) ? x : null);
@@ -165,7 +169,7 @@ function comprobarBarraAcero(seccion: Seccion, material: Material, b: { plantas:
     for (const [extremo, demandas] of secciones)
       for (const x of demandas) {
         const [N, , , , My, Mz] = x.esfuerzos as [number, number, number, number, number, number];
-        if (N > 0) r.poner(makeCheckQty("traccion", "Tracción (sección bruta, sin la flexión de su peso)  NEd / Nt,Rd", N, NtRd, "force", "CE Anejo 22 §6.2.3"), x, extremo);
+        if (N > 0) r.poner(makeCheckQty("traccion", "Tracción (sección bruta, sin la flexión de su peso)  NEd / Nt,Rd", N, NtRd, "force", "CE Anejo 22 §6.2.3"), x, extremo, { que: "traccion", p: simple, N } satisfies OrigenTraccion);
         else if (!b.soloTraccion && -N > cuenta) r.pendiente(`${simple.texto} se comprime: su pandeo no tiene comprobación (un angular o un UPN solo, sólo a tracción)`, x, extremo);
         if (Math.hypot(My, Mz) > flexionPropia) r.pendiente(`${simple.texto} tiene más flexión que la de su peso propio: no tiene comprobación (articule sus extremos o use un tubo)`, x, extremo);
       }
@@ -268,6 +272,7 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
         c.cumple &&= !f.pendientes.length && f.filas.every((x) => x.estado !== "fail");
       }
       resumen.llamadas += c.llamadas;
+      op.ver?.(id, c);
       let m: (typeof c.filas)[number] | undefined;
       const peso = (f: (typeof c.filas)[number]) => (f.estado === "fail" ? 1 : 0);
       for (const f of c.filas) if (!f.informativa && (!m || peso(f) > peso(m) || (peso(f) === peso(m) && f.aprovechamiento > m.aprovechamiento))) m = f;
@@ -279,6 +284,7 @@ export function* pasosBarras(q: Consultas, op: OpcionesBarras = {}): Generator<P
         estado: f.estado,
         comb: f.comb,
         extremo: f.extremo,
+        ...cifrasDe(f.fila),
         ...(f.s !== undefined ? { s: f.s } : {}),
         ...(f.pesimos ? { pesimos: true as const } : {}),
         ...(f.informativa ? { informativa: true as const } : {}),

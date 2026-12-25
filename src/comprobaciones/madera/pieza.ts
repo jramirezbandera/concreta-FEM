@@ -12,6 +12,7 @@ import type { Material, Seccion } from "../../compilador/fisico.ts";
 import type { Duracion, Situacion } from "../../combinaciones/generador.ts";
 import { CLASE_SERVICIO_DEFECTO, type ClaseServicio, type DatosMaderaProyecto, type MaderaObra } from "./datos.ts";
 import { FILAS_MADERA, type SeccionPreparada } from "./seccion.ts";
+import { apuntar } from "../origenFila.ts";
 import { SITUACIONES_ELU } from "../demandas/pilares.ts";
 
 export const esMadera = (m: Material): m is Extract<Material, { tipo: "madera" }> => m.tipo === "madera";
@@ -115,6 +116,13 @@ export class RecogerMadera<L> {
   }
 }
 
+/** JU5: de qué sale una fila de madera: su sección, sus esfuerzos y su kmod. */
+export interface OrigenMadera {
+  que: "madera";
+  sec: SeccionPreparada;
+  w: PeorFila<unknown>;
+}
+
 const ART = (a: string) => `CTE DB SE-M ${a}`;
 
 /** La fila de una comprobación, con sus números. */
@@ -137,5 +145,7 @@ export function filaMadera(sec: SeccionPreparada, p: PeorFila<unknown>): CheckRo
     "cortante-torsion": ["Cortante y torsión, sumados (el DB no da regla: del lado seguro)", ART("6.1.8 y 6.1.9")],
   };
   const [descripcion, articulo] = textos[id];
-  return makeCheck(id, `${descripcion}${k}`, p.u, 1, n3(p.u), "1,000", articulo);
+  const r = makeCheck(id, `${descripcion}${k}`, p.u, 1, n3(p.u), "1,000", articulo);
+  apuntar(r, { que: "madera", sec, w: p } satisfies OrigenMadera);
+  return r;
 }

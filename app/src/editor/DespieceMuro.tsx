@@ -20,12 +20,20 @@ const mayuscula = (s: string) => s[0]!.toUpperCase() + s.slice(1);
 
 export const nombresCaras = (f: Pick<FichaComprobacion, "geometria">): NombresCaras => (f.geometria.tipo === "muros" ? (f.geometria.despiece?.geometria.caras ?? CARAS_POR_DEFECTO) : CARAS_POR_DEFECTO);
 
+/** Las filas de las fichas de `fichaConCaras`, como las dio el worker: con ellas se le piden. */
+const ORIGINALES = new WeakMap<object, object>();
+export const filaDelWorker = <T extends object>(f: T): T => (ORIGINALES.get(f) as T | undefined) ?? f;
+
 /** La ficha de un muro, con «cara interior», «cara de tierras»… en lugar de izquierda y derecha. Las demás, igual. */
 export function fichaConCaras(f: FichaComprobacion): FichaComprobacion {
   const n = nombresCaras(f);
   if (n.izquierda === "izquierda") return f;
   const t = (x: string) => conNombresDeCaras(x, n);
-  const fila = <T extends { descripcion: string; lugar?: string | undefined }>(x: T): T => ({ ...x, descripcion: t(x.descripcion), ...(x.lugar !== undefined ? { lugar: t(x.lugar) } : {}) });
+  const fila = <T extends { descripcion: string; lugar?: string | undefined }>(x: T): T => {
+    const y = { ...x, descripcion: t(x.descripcion), ...(x.lugar !== undefined ? { lugar: t(x.lugar) } : {}) };
+    ORIGINALES.set(y, x);
+    return y;
+  };
   return { ...f, filas: f.filas.map(fila), ...(f.manda ? { manda: fila(f.manda) } : {}), pendientes: f.pendientes.map(t), ...(f.hipotesis ? { hipotesis: f.hipotesis.map(t) } : {}) };
 }
 

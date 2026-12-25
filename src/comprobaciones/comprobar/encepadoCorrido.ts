@@ -28,9 +28,10 @@ import type { Situacion } from "../../combinaciones/generador.ts";
 import { momentoResistente } from "../combinadas.ts";
 import type { ArranqueMuro, DemandasCorrida } from "../corridas.ts";
 import type { Capacidad } from "../micropilotes.ts";
-import { comprobarMicropilotes, pesoAlivia, pesoCarga, tolerancia, type Contexto, type DatosEncepado, type FilaEncepado, type Reaccion } from "./encepados.ts";
+import { comprobarMicropilotes, pesoAlivia, pesoCarga, tolerancia, type Contexto, type DatosEncepado, type FilaEncepado, type OrigenMicropilote, type Reaccion } from "./encepados.ts";
 import { capacidadFranja } from "./muros.ts";
-import { cercoTorsion, torsionRC, traccionTorsion } from "./torsion.ts";
+import { apuntar } from "../origenFila.ts";
+import { cercoTorsion, torsionRC, traccionTorsion, type TorsionRC } from "./torsion.ts";
 
 const PESO_HORMIGON = 25;
 /** Tamaño máximo del árido, mm. */
@@ -68,6 +69,26 @@ export interface ComprobacionCorrido {
   /** kN/m: lo más que tira el forjado que sujeta el muro, por el par de una fila. */
   tirante?: { valor: number; comb: string };
 }
+
+/** JU5: con qué se ha sacado una fila (`justificar/encepados.ts`). Longitudes en m. */
+export type OrigenCorrido =
+  | { que: "separacion-micropilotes"; cerca: number; perforacion: number }
+  | { que: "texto" }
+  | { que: "arranque"; N: number; m: number; t: number; a: ArranqueMuro; MRd: number | null; desviacion: number }
+  | { que: "canto"; perforacion: number }
+  | { que: "rigidez"; vuelo: number }
+  | { que: "angulo"; y: number; t: number }
+  | { que: "biela"; y: number; t: number; R: number; nodo: number; placa?: number; perforacion?: number }
+  | { que: "tirante"; y: number; t: number; R: number; n: number; arriba?: true }
+  | { que: "cuelgue"; T: number }
+  | { que: "libre"; banda: number; n: number; diametro: number }
+  | { que: "largo"; cual: "inferior" | "superior" | "cercos" | "biela"; M: number; V: number; g: number; w: number; l: number; vuelo: boolean; tira: number; T: number; tor: TorsionRC | null; b: number }
+  | { que: "minima"; barras: { n: number; diametro: number }; b: number }
+  | { que: "cuatro"; cercos: boolean; b: number }
+  | { que: "barras"; barras: { n: number; diametro: number }; util: number; libre?: true }
+  | { que: "cercos"; s: number; tope: number; d: number }
+  | { que: "caras" }
+  | { que: "anclaje"; phi: number; usado: number; borde: number };
 
 type Partes = ReturnType<DemandasCorrida["partes"]>;
 const dec = (x: number, n = 1) => x.toFixed(n).replace(".", ",");
@@ -315,11 +336,14 @@ export function comprobarCorrido(D: DemandasCorrida, e: EncepadoCorridoCompleto,
   const pendientes: { motivo: string }[] = [];
   const filas = new Map<string, FilaEncepado>();
   const pesoFila = (f: FilaEncepado) => (f.estado === "fail" ? 1 : 0);
-  const poner = (f: Omit<FilaEncepado, "estado" | "aprovechamiento"> & { u: number; estado?: CheckStatus }) => {
+  const poner = (f: Omit<FilaEncepado, "estado" | "aprovechamiento"> & { u: number; estado?: CheckStatus }, origen?: OrigenMicropilote | OrigenCorrido) => {
     const { u, estado, ...resto } = f;
     const x: FilaEncepado = { ...resto, aprovechamiento: u, estado: estado ?? toStatus(u) };
     const y = filas.get(x.id);
-    if (!y || pesoFila(x) > pesoFila(y) || (pesoFila(x) === pesoFila(y) && u > y.aprovechamiento)) filas.set(x.id, x);
+    if (!y || pesoFila(x) > pesoFila(y) || (pesoFila(x) === pesoFila(y) && u > y.aprovechamiento)) {
+      if (origen) apuntar(x, origen);
+      filas.set(x.id, x);
+    }
   };
   const gana = (id: string, u: number) => {
     const y = filas.get(id);
@@ -339,11 +363,11 @@ export function comprobarCorrido(D: DemandasCorrida, e: EncepadoCorridoCompleto,
   const cap = comprobarMicropilotes(R, D.z - h, cx, poner, pendientes);
   const minima = Math.max(3 * perforacion, 750);
   const cerca = masProximos(p.micropilotes);
-  if (Number.isFinite(cerca)) poner({ id: "separacion-micropilotes", descripcion: "Separación entre los dos micropilotes más próximos", articulo: "CTE DB SE-C 5.1.4", valor: `${dec(1000 * cerca, 0)} mm`, limite: `${dec(minima, 0)} mm`, u: minima / (1000 * cerca), estado: 1000 * cerca + 0.5 >= minima ? "ok" : "fail", grupo: "planta" });
+  if (Number.isFinite(cerca)) poner({ id: "separacion-micropilotes", descripcion: "Separación entre los dos micropilotes más próximos", articulo: "CTE DB SE-C 5.1.4", valor: `${dec(1000 * cerca, 0)} mm`, limite: `${dec(minima, 0)} mm`, u: minima / (1000 * cerca), estado: 1000 * cerca + 0.5 >= minima ? "ok" : "fail", grupo: "planta" }, { que: "separacion-micropilotes", cerca, perforacion });
   if (e.filas === 1) {
-    if (!E.articulado) poner({ id: "base", descripcion: "El muro se calcula empotrado en su base, y una fila de micropilotes no le da ese momento: o la base va articulada en el modelo, o dos filas (o al tresbolillo)", articulo: "—", u: Infinity, estado: "fail", grupo: "planta" });
+    if (!E.articulado) poner({ id: "base", descripcion: "El muro se calcula empotrado en su base, y una fila de micropilotes no le da ese momento: o la base va articulada en el modelo, o dos filas (o al tresbolillo)", articulo: "—", u: Infinity, estado: "fail", grupo: "planta" }, { que: "texto" });
     const suelto = D.tramos.find((t) => t.alturaSujeta === null);
-    if (suelto) poner({ id: "equilibrio", descripcion: `Ningún forjado sujeta el muro (tramo ${suelto.tramo + 1}): con una fila de micropilotes no se tiene`, articulo: "—", u: Infinity, estado: "fail", grupo: "planta" });
+    if (suelto) poner({ id: "equilibrio", descripcion: `Ningún forjado sujeta el muro (tramo ${suelto.tramo + 1}): con una fila de micropilotes no se tiene`, articulo: "—", u: Infinity, estado: "fail", grupo: "planta" }, { que: "texto" });
   }
   const fin = (): ComprobacionCorrido => {
     const l = [...filas.values()];
@@ -368,7 +392,7 @@ export function comprobarCorrido(D: DemandasCorrida, e: EncepadoCorridoCompleto,
         const [ten, com] = m > 0 ? [a.izquierda, a.derecha] : [a.derecha, a.izquierda];
         const c = capacidadFranja({ b: 1000, h: t * 1000, fck: a.fck, fyk: a.fyk, yComp: com.c, AsComp: com.As, yTens: t * 1000 - ten.c, AsTens: ten.As }, N);
         const u = c.mode === "ok" ? Math.abs(m) / Math.max(c.MRd, 1e-9) : Infinity;
-        if (gana("arranque-muro", u)) poner({ id: "arranque-muro", descripcion: `Arranque del muro con el par que una fila no equilibra (${dec(100 * tolerancia(perforacion), 0)} cm de desviación en obra${p.filas[0] ? ", la excentricidad" : ""}${solera ? "" : " y el empuje"}; a ${m2(x.s)} m de su inicio)`, articulo: "CE Anejo 19 §6.1 · DB SE-C 5.4.3", valor: `${dec(Math.abs(m))} kN·m/m con ${dec(N)} kN/m`, limite: `${dec(c.MRd)} kN·m/m`, u, comb, grupo: "muro" });
+        if (gana("arranque-muro", u)) poner({ id: "arranque-muro", descripcion: `Arranque del muro con el par que una fila no equilibra (${dec(100 * tolerancia(perforacion), 0)} cm de desviación en obra${p.filas[0] ? ", la excentricidad" : ""}${solera ? "" : " y el empuje"}; a ${m2(x.s)} m de su inicio)`, articulo: "CE Anejo 19 §6.1 · DB SE-C 5.4.3", valor: `${dec(Math.abs(m))} kN·m/m con ${dec(N)} kN/m`, limite: `${dec(c.MRd)} kN·m/m`, u, comb, grupo: "muro" }, { que: "arranque", N, m, t, a, MRd: c.mode === "ok" ? c.MRd : null, desviacion: tolerancia(perforacion) });
       }
     }
   }
@@ -387,9 +411,9 @@ export function comprobarCorrido(D: DemandasCorrida, e: EncepadoCorridoCompleto,
   const ds = hmm - d.recubrimiento - cercos.diametro - sup.diametro / 2;
   if (dt <= 0 || di <= 0 || ds <= 0) return { ...fin(), cumple: false, pendientes: [...pendientes, { motivo: "el canto no da para el recubrimiento y las barras" }] };
   const hMin = Math.max(400, 2 * perforacion + d.recubrimiento + inf.diametro);
-  poner({ id: "cap-depth", descripcion: "Canto mínimo del encepado", articulo: "CTE DB SE-C 5.1", valor: `${dec(hmm, 0)} mm`, limite: `${dec(hMin, 0)} mm`, u: hMin / hmm, estado: hmm + 1e-6 >= hMin ? "ok" : "fail", grupo: "canto" });
+  poner({ id: "cap-depth", descripcion: "Canto mínimo del encepado", articulo: "CTE DB SE-C 5.1", valor: `${dec(hmm, 0)} mm`, limite: `${dec(hMin, 0)} mm`, u: hMin / hmm, estado: hmm + 1e-6 >= hMin ? "ok" : "fail", grupo: "canto" }, { que: "canto", perforacion });
   const vuelo = Math.max(0, ...p.filas.map((y) => Math.abs(y) - D.espesor / 2));
-  if (vuelo > 0) poner({ id: "rigidity", descripcion: "Encepado rígido: de la cara del muro al eje del micropilote, no más de 2h", articulo: "EHE-08 58.2.1", valor: `${dec(1000 * vuelo, 0)} mm`, limite: `${dec(2 * hmm, 0)} mm`, u: vuelo / (2 * h), grupo: "canto" });
+  if (vuelo > 0) poner({ id: "rigidity", descripcion: "Encepado rígido: de la cara del muro al eje del micropilote, no más de 2h", articulo: "EHE-08 58.2.1", valor: `${dec(1000 * vuelo, 0)} mm`, limite: `${dec(2 * hmm, 0)} mm`, u: vuelo / (2 * h), grupo: "canto" }, { que: "rigidez", vuelo });
   const zt = 0.85 * dt;
   const nodo = placa !== undefined ? placa * placa : (Math.PI * perforacion * perforacion) / 4;
   const sRd = 0.6 * (1 - d.fck / 250) * conc.fcd;
@@ -404,17 +428,17 @@ export function comprobarCorrido(D: DemandasCorrida, e: EncepadoCorridoCompleto,
     const donde = `a ${m2(q.s)} m del inicio del muro`;
     if (brazo > 0) {
       const g = (theta * 180) / Math.PI;
-      if (gana("strut-angle", BIELA_MINIMA / g)) poner({ id: "strut-angle", descripcion: "Ángulo de la biela del muro al micropilote", articulo: "CE Anejo 19 §6.5", valor: `${dec(g)}°`, limite: `${dec(BIELA_MINIMA)}°`, u: BIELA_MINIMA / g, grupo: "canto" });
+      if (gana("strut-angle", BIELA_MINIMA / g)) poner({ id: "strut-angle", descripcion: "Ángulo de la biela del muro al micropilote", articulo: "CE Anejo 19 §6.5", valor: `${dec(g)}°`, limite: `${dec(BIELA_MINIMA)}°`, u: BIELA_MINIMA / g, grupo: "canto" }, { que: "angulo", y: Math.abs(q.y), t: D.espesor });
     }
     if (r.max > 0) {
       const s = (1000 * r.max) / Math.sin(theta) ** 2 / nodo;
       // En su comb.: la de la mayor reacción de la fila; la de cada uno no se guarda
-      if (gana("strut-capacity", s / sRd)) poner({ id: "strut-capacity", descripcion: `Biela en la cabeza del micropilote (${donde}; ${placa !== undefined ? `placa de ${dec(placa, 0)} mm` : "sin placa"})`, articulo: "CE Anejo 19 §6.5.2", valor: `${dec(s)} MPa`, limite: `${dec(sRd)} MPa`, u: s / sRd, ...(i === R.maxima.micropilote ? { comb: R.maxima.comb } : {}), grupo: "placa" });
+      if (gana("strut-capacity", s / sRd)) poner({ id: "strut-capacity", descripcion: `Biela en la cabeza del micropilote (${donde}; ${placa !== undefined ? `placa de ${dec(placa, 0)} mm` : "sin placa"})`, articulo: "CE Anejo 19 §6.5.2", valor: `${dec(s)} MPa`, limite: `${dec(sRd)} MPa`, u: s / sRd, ...(i === R.maxima.micropilote ? { comb: R.maxima.comb } : {}), grupo: "placa" }, { que: "biela", y: Math.abs(q.y), t: D.espesor, R: r.max, nodo, ...(placa !== undefined ? { placa } : { perforacion }) });
       if (brazo > 0) {
         hacen = true;
         const F = (r.max * brazo) / zt;
         const u = AT > 0 ? (F * 1000) / fyt / AT : Infinity;
-        if (gana("tie-steel", u)) poner({ id: "tie-steel", descripcion: `Tirante transversal de abajo, sobre el micropilote (${donde})${tr ? `: ${nT}Ø${tr.diametro}` : ": sin barras transversales"}`, articulo: "CE Anejo 19 §6.5.3", valor: `${dec((F * 1000) / fyt, 0)} mm²`, limite: `${dec(AT, 0)} mm²`, u, ...(i === R.maxima.micropilote ? { comb: R.maxima.comb } : {}), grupo: "transversal" });
+        if (gana("tie-steel", u)) poner({ id: "tie-steel", descripcion: `Tirante transversal de abajo, sobre el micropilote (${donde})${tr ? `: ${nT}Ø${tr.diametro}` : ": sin barras transversales"}`, articulo: "CE Anejo 19 §6.5.3", valor: `${dec((F * 1000) / fyt, 0)} mm²`, limite: `${dec(AT, 0)} mm²`, u, ...(i === R.maxima.micropilote ? { comb: R.maxima.comb } : {}), grupo: "transversal" }, { que: "tirante", y: Math.abs(q.y), t: D.espesor, R: r.max, n: nT });
       }
     }
     if (r.min < 0) {
@@ -423,18 +447,18 @@ export function comprobarCorrido(D: DemandasCorrida, e: EncepadoCorridoCompleto,
       if (brazo > 0) {
         const F = (T * brazo) / zt;
         const u = AS > 0 ? (F * 1000) / fyt / AS : Infinity;
-        if (gana("traccion-superior", u)) poner({ id: "traccion-superior", descripcion: `Transversales de arriba, con el micropilote que tira (${donde})`, articulo: "CE Anejo 19 §6.5.3", valor: `${dec((F * 1000) / fyt, 0)} mm²`, limite: `${dec(AS, 0)} mm²`, u, ...deEl, grupo: "transversal" });
+        if (gana("traccion-superior", u)) poner({ id: "traccion-superior", descripcion: `Transversales de arriba, con el micropilote que tira (${donde})`, articulo: "CE Anejo 19 §6.5.3", valor: `${dec((F * 1000) / fyt, 0)} mm²`, limite: `${dec(AS, 0)} mm²`, u, ...deEl, grupo: "transversal" }, { que: "tirante", y: Math.abs(q.y), t: D.espesor, R: T, n: tr?.superior ?? 0, arriba: true });
       }
       // Los cercos a menos de h/2 a cada lado
       const Ac = (hmm * ramas * getBarArea(cercos.diametro)) / cercos.separacion;
       const u = (T * 1000) / fyt / Ac;
-      if (gana("traccion-cercos", u)) poner({ id: "traccion-cercos", descripcion: `Cercos que cuelgan el micropilote que tira (los que quedan a menos de h/2 de él; ${donde})`, articulo: "CE Anejo 19 §6.5.3", valor: `${dec((T * 1000) / fyt, 0)} mm²`, limite: `${dec(Ac, 0)} mm²`, u, ...deEl, grupo: "cercos" });
+      if (gana("traccion-cercos", u)) poner({ id: "traccion-cercos", descripcion: `Cercos que cuelgan el micropilote que tira (los que quedan a menos de h/2 de él; ${donde})`, articulo: "CE Anejo 19 §6.5.3", valor: `${dec((T * 1000) / fyt, 0)} mm²`, limite: `${dec(Ac, 0)} mm²`, u, ...deEl, grupo: "cercos" }, { que: "cuelgue", T });
     }
   });
   if (hacen && tr) {
     const libre = (banda - nT * tr.diametro) / Math.max(1, nT - 1);
     const pide = Math.max(20, tr.diametro, ARIDO + 5);
-    if (nT > 1) poner({ id: "transversal-libre", descripcion: "Distancia libre entre las barras transversales, en la banda del micropilote", articulo: "CE Anejo 19 §8.2", valor: `${dec(libre, 0)} mm`, limite: `${dec(pide, 0)} mm`, u: libre > 0 ? pide / libre : Infinity, estado: libre + 1e-6 >= pide ? "ok" : "fail", grupo: "transversal" });
+    if (nT > 1) poner({ id: "transversal-libre", descripcion: "Distancia libre entre las barras transversales, en la banda del micropilote", articulo: "CE Anejo 19 §8.2", valor: `${dec(libre, 0)} mm`, limite: `${dec(pide, 0)} mm`, u: libre > 0 ? pide / libre : Infinity, estado: libre + 1e-6 >= pide ? "ok" : "fail", grupo: "transversal" }, { que: "libre", banda, n: nT, diametro: tr.diametro });
   }
 
   // ─── A lo largo: el encepado como viga ────────────────────────────────────────────────────────
@@ -450,7 +474,7 @@ export function comprobarCorrido(D: DemandasCorrida, e: EncepadoCorridoCompleto,
   const [zi, zs] = [mi.MRd > 0 ? mi.MRd / FI : 0.9e-3 * di, ms.MRd > 0 ? ms.MRd / FS : 0.9e-3 * ds];
   const Asw = (ramas * getBarArea(cercos.diametro)) / cercos.separacion;
   const V0 = calcRcShear({ b: bmm, d: Math.min(di, ds), As: Math.min(AI, ASu), fck: d.fck, fcd: conc.fcd, fyd, Asw, hasStirrups: true });
-  if (mi.sobrearmada || ms.sobrearmada) poner({ id: "sobrearmada", descripcion: "La sección a lo largo está sobrearmada: hace falta más canto", articulo: "CE Anejo 19 §6.1", u: Infinity, estado: "fail", grupo: "canto" });
+  if (mi.sobrearmada || ms.sobrearmada) poner({ id: "sobrearmada", descripcion: "La sección a lo largo está sobrearmada: hace falta más canto", articulo: "CE Anejo 19 §6.1", u: Infinity, estado: "fail", grupo: "canto" }, { que: "texto" });
   for (const v of vanosCorrido(D, p)) {
     const l = v.hasta - v.desde;
     const donde = v.vuelo ? `vuelo de ${m2(l)} m, a ${m2(v.desde)} m del inicio del muro` : `vano de ${m2(l)} m, a ${m2(v.desde)} m del inicio del muro`;
@@ -458,55 +482,58 @@ export function comprobarCorrido(D: DemandasCorrida, e: EncepadoCorridoCompleto,
       const g = pesoCarga(c.situacion);
       let M = 0;
       for (let i = 0; i < (v.vuelo ? 1 : PARTES - 1); i++) M = Math.max(M, abs(c, i));
+      const M0 = M;
       M += (g * w * l * l) / (v.vuelo ? 2 : 8);
       const tira = Math.max(0, mayor(c, PARTES + 1));
       // Un vuelo sólo tracciona una cara, pero el muro puede empujar o tirar: arma las dos
       const ui = (M / zi + tira + FT) / FI;
       const us = (M / zs + FT) / FS;
+      const Vm = v.vuelo ? abs(c, PARTES - 1) : Math.max(abs(c, PARTES - 1), abs(c, PARTES));
+      const largo = (cual: "inferior" | "superior" | "cercos" | "biela"): OrigenCorrido => ({ que: "largo", cual, M: M0, V: Vm, g, w, l, vuelo: v.vuelo, tira, T: T.valor, tor, b });
       const texto = (F: number, t: number) => `M/z${t > 0 ? " + T" : ""}${FT ? " + torsión" : ""} = ${dec(F, 0)} kN (M = ${dec(M)} kN·m)`;
-      if (gana("largo-inferior", ui)) poner({ id: "largo-inferior", descripcion: `Barras de abajo a lo largo: el encepado como viga entre micropilotes (${donde})${tira > 0.5 ? ", con el tirante de la base" : ""}`, articulo: "CE Anejo 19 §6.1", valor: texto(ui * FI, tira), limite: `As·fyd = ${dec(FI, 0)} kN`, u: ui, comb: c.comb, grupo: "inferior" });
-      if (gana("largo-superior", us)) poner({ id: "largo-superior", descripcion: `Barras de arriba a lo largo: el encepado como viga, sobre los micropilotes (${donde})`, articulo: "CE Anejo 19 §6.1", valor: texto(us * FS, 0), limite: `As·fyd = ${dec(FS, 0)} kN`, u: us, comb: c.comb, grupo: "superior" });
-      const V = v.vuelo ? abs(c, PARTES - 1) + g * w * l : 1.25 * (Math.max(abs(c, PARTES - 1), abs(c, PARTES)) + (g * w * l) / 2);
+      if (gana("largo-inferior", ui)) poner({ id: "largo-inferior", descripcion: `Barras de abajo a lo largo: el encepado como viga entre micropilotes (${donde})${tira > 0.5 ? ", con el tirante de la base" : ""}`, articulo: "CE Anejo 19 §6.1", valor: texto(ui * FI, tira), limite: `As·fyd = ${dec(FI, 0)} kN`, u: ui, comb: c.comb, grupo: "inferior" }, largo("inferior"));
+      if (gana("largo-superior", us)) poner({ id: "largo-superior", descripcion: `Barras de arriba a lo largo: el encepado como viga, sobre los micropilotes (${donde})`, articulo: "CE Anejo 19 §6.1", valor: texto(us * FS, 0), limite: `As·fyd = ${dec(FS, 0)} kN`, u: us, comb: c.comb, grupo: "superior" }, largo("superior"));
+      const V = v.vuelo ? Vm + g * w * l : 1.25 * (Vm + (g * w * l) / 2);
       const pide = (V * 1000) / (0.9 * Math.min(di, ds) * fyd * 2) / ramas + (tor && T.valor > 0 ? cercoTorsion(tor, T.valor) : 0);
       const uc = pide / (Asw / ramas);
-      if (gana("largo-cercos", uc)) poner({ id: "largo-cercos", descripcion: `Cercos: el cortante a lo largo${T.valor > 0 ? " y la torsión" : ""} (${donde})`, articulo: "CE Anejo 19 §6.2.3 y §6.3", valor: `V = ${dec(V)} kN${T.valor > 0 ? `, T = ${dec(T.valor)} kN·m` : ""}`, limite: `${dec(1000 * pide, 0)} de ${dec((1000 * Asw) / ramas, 0)} mm²/m por rama`, u: uc, comb: c.comb, grupo: "cercos" });
+      if (gana("largo-cercos", uc)) poner({ id: "largo-cercos", descripcion: `Cercos: el cortante a lo largo${T.valor > 0 ? " y la torsión" : ""} (${donde})`, articulo: "CE Anejo 19 §6.2.3 y §6.3", valor: `V = ${dec(V)} kN${T.valor > 0 ? `, T = ${dec(T.valor)} kN·m` : ""}`, limite: `${dec(1000 * pide, 0)} de ${dec((1000 * Asw) / ramas, 0)} mm²/m por rama`, u: uc, comb: c.comb, grupo: "cercos" }, largo("cercos"));
       const ub = V / V0.VRdmax + (T.valor > 0 ? (tor ? T.valor / tor.TRdMax : Infinity) : 0);
-      if (gana("largo-biela", ub)) poner({ id: "largo-biela", descripcion: `Biela de hormigón del cortante a lo largo${T.valor > 0 ? " y de la torsión" : ""} (${donde})`, articulo: "CE Anejo 19 §6.2.3 y §6.3.2(4)", valor: `V = ${dec(V)} kN${T.valor > 0 ? `, T = ${dec(T.valor)} kN·m` : ""}`, limite: `VRd,máx = ${dec(V0.VRdmax, 0)} kN${tor && T.valor > 0 ? `, TRd,máx = ${dec(tor.TRdMax, 0)} kN·m` : ""}`, u: ub, comb: c.comb, grupo: "canto" });
+      if (gana("largo-biela", ub)) poner({ id: "largo-biela", descripcion: `Biela de hormigón del cortante a lo largo${T.valor > 0 ? " y de la torsión" : ""} (${donde})`, articulo: "CE Anejo 19 §6.2.3 y §6.3.2(4)", valor: `V = ${dec(V)} kN${T.valor > 0 ? `, T = ${dec(T.valor)} kN·m` : ""}`, limite: `VRd,máx = ${dec(V0.VRdmax, 0)} kN${tor && T.valor > 0 ? `, TRd,máx = ${dec(tor.TRdMax, 0)} kN·m` : ""}`, u: ub, comb: c.comb, grupo: "canto" }, largo("biela"));
     }
   }
 
   // ─── Las reglas de armado ─────────────────────────────────────────────────────────────────────
-  const regla = (id: string, descripcion: string, articulo: string, hay: number, pide: number, unidad: string, grupo: FilaEncepado["grupo"], mayorEs: boolean) => {
+  const regla = (id: string, descripcion: string, articulo: string, hay: number, pide: number, unidad: string, grupo: FilaEncepado["grupo"], mayorEs: boolean, origen: OrigenCorrido) => {
     const u = mayorEs ? (hay > 0 ? pide / hay : Infinity) : hay / pide;
-    poner({ id, descripcion, articulo, valor: `${dec(hay, 0)} ${unidad}`, limite: `${dec(pide, 0)} ${unidad}`, u, estado: u <= 1 + 1e-9 ? "ok" : "fail", grupo });
+    poner({ id, descripcion, articulo, valor: `${dec(hay, 0)} ${unidad}`, limite: `${dec(pide, 0)} ${unidad}`, u, estado: u <= 1 + 1e-9 ? "ok" : "fail", grupo }, origen);
   };
   const asMin = asMinRectangular(bmm, hmm, conc.fctm, fyd);
-  regla("minima-inferior", "Cuantía mínima de las barras de abajo", "CE Anejo 19 §9.2.1.1 (9.1)", AI, asMin, "mm²", "inferior", true);
-  regla("minima-superior", "Cuantía mínima de las barras de arriba", "CE Anejo 19 §9.2.1.1 (9.1)", ASu, asMin, "mm²", "superior", true);
+  regla("minima-inferior", "Cuantía mínima de las barras de abajo", "CE Anejo 19 §9.2.1.1 (9.1)", AI, asMin, "mm²", "inferior", true, { que: "minima", barras: inf, b });
+  regla("minima-superior", "Cuantía mínima de las barras de arriba", "CE Anejo 19 §9.2.1.1 (9.1)", ASu, asMin, "mm²", "superior", true, { que: "minima", barras: sup, b });
   // EHE-08 58.4.1.2.1.2: el 4 ‰ en cercos y en las caras, con h/2 de ancho como mucho (el encepado de una fila)
   const bRef = Math.min(bmm, hmm / 2);
-  regla("stirrups-v", `Cercos verticales: 0,4 % de un ancho de ${dec(bRef, 0)} mm`, "EHE-08 58.4.1.2.1.2", 1000 * Asw, 4 * bRef, "mm²/m", "cercos", true);
-  regla("face-steel-h", `Horizontales de las dos caras: 0,4 % de un ancho de ${dec(bRef, 0)} mm`, "EHE-08 58.4.1.2.1.2", (2000 * getBarArea(caras.diametro)) / caras.separacion, 4 * bRef, "mm²/m", "caras", true);
+  regla("stirrups-v", `Cercos verticales: 0,4 % de un ancho de ${dec(bRef, 0)} mm`, "EHE-08 58.4.1.2.1.2", 1000 * Asw, 4 * bRef, "mm²/m", "cercos", true, { que: "cuatro", cercos: true, b });
+  regla("face-steel-h", `Horizontales de las dos caras: 0,4 % de un ancho de ${dec(bRef, 0)} mm`, "EHE-08 58.4.1.2.1.2", (2000 * getBarArea(caras.diametro)) / caras.separacion, 4 * bRef, "mm²/m", "caras", true, { que: "cuatro", cercos: false, b });
   const util = bmm - 2 * (d.recubrimiento + cercos.diametro);
   for (const [k, que, x] of [["inferior", "abajo", inf], ["superior", "arriba", sup]] as const) {
     const eje = (util - x.diametro) / (x.n - 1);
-    regla(`separacion-${k}`, `Separación de las barras de ${que}`, "CE Anejo 19 §9.3.1.1", eje, 300, "mm", k, false);
-    regla(`libre-${k}`, `Distancia libre entre las barras de ${que}`, "CE Anejo 19 §8.2", eje - x.diametro, Math.max(20, x.diametro, ARIDO + 5), "mm", k, true);
+    regla(`separacion-${k}`, `Separación de las barras de ${que}`, "CE Anejo 19 §9.3.1.1", eje, 300, "mm", k, false, { que: "barras", barras: x, util });
+    regla(`libre-${k}`, `Distancia libre entre las barras de ${que}`, "CE Anejo 19 §8.2", eje - x.diametro, Math.max(20, x.diametro, ARIDO + 5), "mm", k, true, { que: "barras", barras: x, util, libre: true });
   }
-  regla("separacion-cercos", "Separación de los cercos", "CE Anejo 19 §9.2.2(6)", cercos.separacion, Math.min(300, 0.75 * Math.min(di, ds)), "mm", "cercos", false);
-  regla("separacion-ramas", "Separación entre las ramas de los cercos", "CE Anejo 19 §9.2.2(8)", util / (ramas - 1), Math.min(600, 0.75 * Math.min(di, ds)), "mm", "cercos", false);
-  regla("separacion-caras", "Separación de las horizontales de las caras", "CE Anejo 19 §9.3.1.1", caras.separacion, 300, "mm", "caras", false);
+  regla("separacion-cercos", "Separación de los cercos", "CE Anejo 19 §9.2.2(6)", cercos.separacion, Math.min(300, 0.75 * Math.min(di, ds)), "mm", "cercos", false, { que: "cercos", s: cercos.separacion, tope: 300, d: Math.min(di, ds) });
+  regla("separacion-ramas", "Separación entre las ramas de los cercos", "CE Anejo 19 §9.2.2(8)", util / (ramas - 1), Math.min(600, 0.75 * Math.min(di, ds)), "mm", "cercos", false, { que: "cercos", s: util / (ramas - 1), tope: 600, d: Math.min(di, ds) });
+  regla("separacion-caras", "Separación de las horizontales de las caras", "CE Anejo 19 §9.3.1.1", caras.separacion, 300, "mm", "caras", false, { que: "caras" });
   // Los anclajes, con patilla (rama horizontal y vertical), como `pileCap.ts`
   const fbd = 2.25 * ((0.7 * conc.fctm) / 1.5);
   const ancla = (id: string, que: string, phi: number, usado: number, grupo: FilaEncepado["grupo"]) => {
     const lb = (phi / 4) * (fyd / fbd);
     const pide = Math.max(0.7 * lb * Math.min(1, usado), 0.3 * lb, 10 * phi, 100);
-    regla(id, `Anclaje con patilla de ${que}`, "CE Anejo 19 §8.4", 1000 * p.borde - d.recubrimiento + hmm - 2 * d.recubrimiento, pide, "mm", grupo, true);
+    regla(id, `Anclaje con patilla de ${que}`, "CE Anejo 19 §8.4", 1000 * p.borde - d.recubrimiento + hmm - 2 * d.recubrimiento, pide, "mm", grupo, true, { que: "anclaje", phi, usado: Math.min(1, usado), borde: p.borde });
   };
   if (tr && hacen) ancla("anclaje-transversal", "las transversales", tr.diametro, filas.get("tie-steel")?.aprovechamiento ?? 1, "canto");
   if (p.sale[0] || p.sale[1]) ancla("anclaje-largo", "las barras a lo largo en el extremo del muro", Math.max(inf.diametro, sup.diametro), 1, "canto");
-  if (R.solera && R.solera.valor > 0.05) poner({ id: "solera", descripcion: "El empuje en la base del muro, que se lleva la solera: no se comprueba aquí", articulo: "—", valor: `${dec(R.solera.valor)} kN/m`, u: 0, estado: "neutral", comb: R.solera.comb, informativa: true, grupo: "planta" });
-  if (R.tirante && R.tirante.valor > 0.05) poner({ id: "tirante-forjado", descripcion: "El forjado que sujeta el muro, como tirante del par que una fila no equilibra: no se comprueba aquí", articulo: "—", valor: `${dec(R.tirante.valor)} kN/m`, u: 0, estado: "neutral", comb: R.tirante.comb, informativa: true, grupo: "muro" });
+  if (R.solera && R.solera.valor > 0.05) poner({ id: "solera", descripcion: "El empuje en la base del muro, que se lleva la solera: no se comprueba aquí", articulo: "—", valor: `${dec(R.solera.valor)} kN/m`, u: 0, estado: "neutral", comb: R.solera.comb, informativa: true, grupo: "planta" }, { que: "texto" });
+  if (R.tirante && R.tirante.valor > 0.05) poner({ id: "tirante-forjado", descripcion: "El forjado que sujeta el muro, como tirante del par que una fila no equilibra: no se comprueba aquí", articulo: "—", valor: `${dec(R.tirante.valor)} kN/m`, u: 0, estado: "neutral", comb: R.tirante.comb, informativa: true, grupo: "muro" }, { que: "texto" });
   return fin();
 }
 

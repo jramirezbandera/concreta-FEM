@@ -52,7 +52,7 @@ import type { Demanda, DemandasPilar, DemandasTramo } from "../demandas/pilares.
 import { zonasCercosPilar, type ZonasCercosPilar } from "../dibujoArmado.ts";
 import { solapesPilar } from "../solapes.ts";
 import { entradaPilar, geometriaPilar, ND_MINIMO, type EntradaPilar, type GeometriaPilar } from "./entradaPilar.ts";
-import { momentoEsviado, superficieGuardada, type SuperficieEsviada } from "./flexionEsviada.ts";
+import { momentoEsviado, superficieGuardada, type SeccionEsviada, type SuperficieEsviada } from "./flexionEsviada.ts";
 import { GAMMAS_SISMO, resistencias, TEXTO_GAMMAS_SISMO, type Gammas } from "./gammas.ts";
 import { ALCANCE_SUJETA, interioresPilar, textoInteriores } from "../interiores.ts";
 import { filasSismoCercosPilar, filasSismoPilar, MAYORACION_CORTANTE, zonaSismoPilar } from "../sismoArmado.ts";
@@ -145,25 +145,30 @@ export function entradaModulo(e: EntradaPilar, a: ArmadoPilar, g?: Gammas): RCCo
 
 /** Las filas de resistencia, que con el sismo van con sus γ. */
 const RESISTENTE = /^(nd-max|nm-|biaxial|flexion|flexotraccion|traccion|cortante|biela|torsion-(biela|cercos|longitudinal))/;
-const gammasDe = (d: Demanda): Gammas | undefined => (d.sismica ? GAMMAS_SISMO : undefined);
+export const gammasDe = (d: Demanda): Gammas | undefined => (d.sismica ? GAMMAS_SISMO : undefined);
 
-/** La superficie de agotamiento de un pilar rectangular con su armado; las barras, donde las pone el módulo. */
-function superficiePilar(geo: Pick<GeometriaPilar, "b" | "h" | "fck">, a: ArmadoPilar, g?: Gammas): SuperficieEsviada {
+/** La sección de un pilar rectangular con su armado; las barras, donde las pone el módulo. */
+export function seccionPilarEsviada(geo: Pick<GeometriaPilar, "b" | "h" | "fck">, a: ArmadoPilar, g?: Gammas): SeccionEsviada {
   const { b, h, fck } = geo;
   const [nB, oB, nH, oH, esq] = [a.caraB?.n ?? 0, a.caraB?.diametro ?? 0, a.caraH?.n ?? 0, a.caraH?.diametro ?? 0, a.esquinas ?? 0];
-  return superficieGuardada([b, h, fck, a.fyk, a.recubrimiento, a.cercos.diametro, esq, nB, oB, nH, oH, g?.c, g?.s].join("|"), () => {
-    const dPrima = a.recubrimiento + a.cercos.diametro + esq / 2;
-    const [v, w] = [h / 2 - dPrima, b / 2 - dPrima];
-    const barras: { v: number; w: number; area: number }[] = [];
-    for (const s of [-1, 1]) {
-      for (const t of [-1, 1]) barras.push({ v: s * v, w: t * w, area: getBarArea(esq) });
-      for (let i = 1; i <= nB; i++) barras.push({ v: s * v, w: -w + (2 * w * i) / (nB + 1), area: getBarArea(oB) });
-      for (let i = 1; i <= nH; i++) barras.push({ v: -v + (2 * v * i) / (nH + 1), w: s * w, area: getBarArea(oH) });
-    }
-    const mat = getConcrete(fck);
-    const { fcd, fyd } = resistencias(fck, a.fyk, g);
-    return { b, h, barras, fcd, fyd, epsC2: mat.eps_c2, epsCu: mat.eps_cu, nExp: mat.n };
-  });
+  const dPrima = a.recubrimiento + a.cercos.diametro + esq / 2;
+  const [v, w] = [h / 2 - dPrima, b / 2 - dPrima];
+  const barras: { v: number; w: number; area: number }[] = [];
+  for (const s of [-1, 1]) {
+    for (const t of [-1, 1]) barras.push({ v: s * v, w: t * w, area: getBarArea(esq) });
+    for (let i = 1; i <= nB; i++) barras.push({ v: s * v, w: -w + (2 * w * i) / (nB + 1), area: getBarArea(oB) });
+    for (let i = 1; i <= nH; i++) barras.push({ v: -v + (2 * v * i) / (nH + 1), w: s * w, area: getBarArea(oH) });
+  }
+  const mat = getConcrete(fck);
+  const { fcd, fyd } = resistencias(fck, a.fyk, g);
+  return { b, h, barras, fcd, fyd, epsC2: mat.eps_c2, epsCu: mat.eps_cu, nExp: mat.n };
+}
+
+/** Su superficie de agotamiento. */
+export function superficiePilar(geo: Pick<GeometriaPilar, "b" | "h" | "fck">, a: ArmadoPilar, g?: Gammas): SuperficieEsviada {
+  const { b, h, fck } = geo;
+  const [nB, oB, nH, oH, esq] = [a.caraB?.n ?? 0, a.caraB?.diametro ?? 0, a.caraH?.n ?? 0, a.caraH?.diametro ?? 0, a.esquinas ?? 0];
+  return superficieGuardada([b, h, fck, a.fyk, a.recubrimiento, a.cercos.diametro, esq, nB, oB, nH, oH, g?.c, g?.s].join("|"), () => seccionPilarEsviada(geo, a, g));
 }
 
 /** |MEd|/MRd con el axil `Nc` (kN, compresión positiva) en la dirección del momento; infinito si la sección no equilibra ese axil. */
@@ -178,7 +183,7 @@ function usoEsviado(sup: SuperficieEsviada, Nc: number, My: number, Mz: number):
  * Una llamada al módulo, con su fila `biaxial-check` (rectangular) cambiada por la de la sección exacta,
  * sobre los mismos momentos totales, con sus excentricidades. Si la sección se aplasta, la del módulo.
  */
-function moduloPilar(e: EntradaPilar, a: ArmadoPilar, g?: Gammas): ReturnType<typeof calcRCColumn> {
+export function moduloPilar(e: EntradaPilar, a: ArmadoPilar, g?: Gammas): ReturnType<typeof calcRCColumn> {
   const r = calcRCColumn(entradaModulo(e, a, g));
   if (!r.valid || e.sectionType !== "rectangular") return r;
   const k = r.checks.findIndex((f) => f.id === "biaxial-check");
@@ -208,7 +213,7 @@ function esPeor(previa: Pick<FilaPilar, "estado" | "aprovechamiento" | "fila"> |
 }
 
 /** Capacidad a flexión de una envolvente N–M del módulo con el axil N (kN, compresión positiva). */
-function capacidad(curva: InteractionPoint[], N: number): number | null {
+export function capacidad(curva: InteractionPoint[], N: number): number | null {
   if (curva.length < 2 || N < curva[0]!.N || N > curva[curva.length - 1]!.N) return null;
   for (let i = 0; i < curva.length - 1; i++) {
     const p = curva[i]!;
@@ -223,14 +228,14 @@ function capacidad(curva: InteractionPoint[], N: number): number | null {
  * (`buildColumnInteraction`, con su modelo de la sección), y las filas de una llamada con la
  * compresión mínima, de las que salen las reglas de armado de un pilar que sólo tracciona.
  */
-interface Envolventes {
+export interface Envolventes {
   y: InteractionPoint[];
   /** La superficie de la sección rectangular; en la circular basta una envolvente, con el momento resultante. */
   esviada: SuperficieEsviada | null;
   filas: CheckRow[];
 }
 
-function envolventes(e: Omit<EntradaPilar, "Nd" | "MEdy" | "MEdz">, a: ArmadoPilar, g?: Gammas): Envolventes | { error: string } {
+export function envolventes(e: Omit<EntradaPilar, "Nd" | "MEdy" | "MEdz">, a: ArmadoPilar, g?: Gammas): Envolventes | { error: string } {
   const minima: EntradaPilar = { ...e, Nd: ND_MINIMO, MEdy: 0, MEdz: 0 };
   const entrada = entradaModulo(minima, a, g);
   const r = moduloPilar(minima, a, g);
@@ -482,16 +487,16 @@ function filasInteriores(s: { b: number; h: number } | { D: number }, a: ArmadoP
 }
 
 /** D1: por cuánto va el cortante de un tramo. */
-const mayoracion = (t: DemandasTramo) => (t.sismo ? MAYORACION_CORTANTE : 1);
+export const mayoracion = (t: DemandasTramo) => (t.sismo ? MAYORACION_CORTANTE : 1);
 
 /** F22: la sección (pie, centro o cabeza) en que cae cada estación interior de un tramo con ese armado. */
-function zonasDe(t: DemandasTramo, geo: GeometriaPilar, a: ArmadoPilar): ZonasCercosPilar {
+export function zonasDe(t: DemandasTramo, geo: GeometriaPilar, a: ArmadoPilar): ZonasCercosPilar {
   const diametros = a.anillo ? [a.anillo.diametro] : [a.esquinas ?? 0, ...(a.caraB?.n ? [a.caraB.diametro] : []), ...(a.caraH?.n ? [a.caraH.diametro] : [])];
   return zonasCercosPilar(geo.sectionType === "circular" ? { D: geo.D! } : { b: geo.b, h: geo.h }, t.longitudLibre, Math.max(...diametros), solapesPilar(geo.fck, { fyk: a.fyk }), zonaSismoPilar(t.sismo, medidasPilar(geo)));
 }
 const zonaEn = (z: ZonasCercosPilar, s: number): Extremo => (s <= z.pie ? "base" : s >= z.libre - z.cabeza ? "cabeza" : "centro");
 /** Las secciones cuyos cercos tienen que resistir el cortante de una estación: la suya y la vecina a menos de un décimo del tramo. */
-const zonasCerca = (z: ZonasCercosPilar, s: number): Extremo[] => [...new Set([zonaEn(z, s), zonaEn(z, s - z.libre / 10), zonaEn(z, s + z.libre / 10)])];
+export const zonasCerca = (z: ZonasCercosPilar, s: number): Extremo[] => [...new Set([zonaEn(z, s), zonaEn(z, s - z.libre / 10), zonaEn(z, s + z.libre / 10)])];
 
 /**
  * CO1-f: si el cortante (o la torsión) de la sección central falla con los cercos del centro de `a`, en
@@ -605,12 +610,14 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
   };
   if (!betaUno) pendiente("β = 1 no vale: el segundo orden global está desactivado y la estructura es traslacional");
   const geo = geometriaPilar(t);
-  const envs = new Map<Gammas | undefined, Envolventes | { error: string }>();
+  // Por los γ y el Ø de los cercos de su sección, que mueve las barras (hasta JU3, los de la primera sección valían para las tres)
+  const envs = new Map<string, Envolventes | { error: string }>();
   let traccionada: { d: Demanda; extremo: Extremo; env: Envolventes } | undefined;
   let falla = false;
   const envolvente = (a: ArmadoPilar, g?: Gammas) => {
-    let env = envs.get(g);
-    if (!env) envs.set(g, (env = "motivo" in geo ? { error: geo.motivo } : envolventes({ ...geo, L: t.longitudLibre, beta: 1 }, a, g)));
+    const clave = `${g?.c}|${g?.s}|${a.cercos.diametro}`;
+    let env = envs.get(clave);
+    if (!env) envs.set(clave, (env = "motivo" in geo ? { error: geo.motivo } : envolventes({ ...geo, L: t.longitudLibre, beta: 1 }, a, g)));
     return env;
   };
   /** Las secciones con las reglas de sus cercos: el módulo se llamó con alguna de sus demandas. */

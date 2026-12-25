@@ -70,10 +70,11 @@ import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calcu
 import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { wkMax } from "../concreta/data/factors.ts";
 import { DATOS_ARMADO, type DatosArmado, type Exposicion } from "../armado.ts";
-import { areaBarrasMuro, armadoDintelParrilla, CARAS_MURO, cubre, DIRECCIONES_MURO, textoArmadoDintel, textoBarrasMuro, textoHorquillas, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
+import { areaBarrasMuro, armadoDintelParrilla, type ArmadoDintel, CARAS_MURO, cubre, DIRECCIONES_MURO, textoArmadoDintel, textoBarrasMuro, textoHorquillas, type ArmadoMuro, type CaraMuro, type DireccionMuro } from "../armadoMuros.ts";
 import { filasSismoMuro, motivoCercosBorde, motivoHuecosBorde } from "../sismoArmado.ts";
-import { cantoCapas, estadoCapas, mayorDiametro, separacionCapa, type Capa } from "../capas.ts";
-import { comoPantalla, type DemandasMuro, type EstacionMuro, type PuntoMN } from "../demandas/muros.ts";
+import { cantoCapas, estadoCapas, mayorDiametro, separacionCapa, type Capa, type CantoCapas, type SeparacionCapa } from "../capas.ts";
+import { apuntar } from "../origenFila.ts";
+import { comoPantalla, type DemandaMachon, type DemandasMuro, type DintelDemandas, type EstacionMuro, type MachonDemandas, type PuntoMN, type SeccionDintel } from "../demandas/muros.ts";
 
 /** El armado de un muro con los datos de la obra. */
 export interface ArmadoMuroObra extends ArmadoMuro {
@@ -349,7 +350,7 @@ export interface ComprobacionMuro {
 }
 
 /** La armadura de una cara de una dirección en una estación: el área (mm²/m), el mayor diámetro y los refuerzos que la cubren. */
-interface Cara {
+export interface CaraFranja {
   As: number;
   diametro: number;
   refuerzos: number[];
@@ -361,7 +362,7 @@ interface Cara {
  * cae en ella (antes, entero si cubría el centro de la franja: uno de 10 cm contaba como un metro). Sin
  * ella, el de un punto: entero si lo cubre.
  */
-function caraEn(a: ArmadoMuro, d: DireccionMuro, c: CaraMuro, e: Pick<EstacionMuro, "s" | "z">, banda?: readonly [number, number]): Cara {
+function caraEn(a: ArmadoMuro, d: DireccionMuro, c: CaraMuro, e: Pick<EstacionMuro, "s" | "z">, banda?: readonly [number, number]): CaraFranja {
   const base = a[d][c];
   let As = areaBarrasMuro(base);
   let diametro = base.diametro;
@@ -399,12 +400,41 @@ function fila(id: string, descripcion: string, articulo: string, util: number, v
   return { id, description: descripcion, valueStr: valor, limitStr: limite, utilization: util, status: toStatus(util), article: articulo };
 }
 
+/** JU5: con qué se ha sacado una fila (`justificar/muros.ts`); las reglas de armado no lo llevan: salen del armado. */
+export type OrigenMuro =
+  | ({ que: "flexion"; p: PuntoMN; MRd: number; modo: string } & SeccionFranjaMuro)
+  | ({ que: "pandeo"; p: PuntoMN; MRd: number; modo: string; planta: string; altura: number; beta: number; Md: number; e2: number; d: number } & SeccionFranjaMuro)
+  | { que: "cortante"; franja: string; indice: number; direccion: DireccionMuro; cara: CaraMuro; tension: CaraFranja; d: number; v: number; nTraccion: number; VRdc: number }
+  | { que: "fisuracion"; franja: string; indice: number; direccion: DireccionMuro; cara: CaraMuro; tension: CaraFranja; d: number; m: number; n: number; Ms: number; wk: number; limite: number }
+  | { que: "as-max"; As: number }
+  | { que: "capas"; k: CantoCapas; r: Record<CaraMuro, number> }
+  | { que: "libre"; sp: SeparacionCapa; capa: Capa }
+  | { que: "machon"; tipo: "flexion" | "pilar"; m: MachonDemandas; dem: DemandaMachon; barras: { cara: CaraMuro; y: number; area: number }[]; MRdz: number; pilar?: { MRdy: number; MEdy: number; a: number; altura: number; beta: number } }
+  | { que: "machon-cortante"; m: MachonDemandas; dem: DemandaMachon; VRd: number }
+  | { que: "dintel"; x: DintelDemandas; s: SeccionDintel; armado: ArmadoDintel; r: number }
+  | { que: "gran-canto"; x: DintelDemandas; armado: ArmadoDintel; r: number; z: number; machones: { inicio?: number; fin?: number } }
+  | { que: "malla"; As: number };
+export interface SeccionFranjaMuro {
+  franja: string;
+  indice: number;
+  direccion: DireccionMuro;
+  cara: CaraMuro;
+  tension: CaraFranja;
+  comp: CaraFranja;
+  seccion: Parameters<typeof capacidadFranja>[0];
+}
+/** La fila, con su origen apuntado. */
+function de(f: CheckRow, o: OrigenMuro): CheckRow {
+  apuntar(f, o);
+  return f;
+}
+
 /** Un grupo de estaciones con la misma sección para la flexión de una cara. */
 interface Grupo {
   direccion: DireccionMuro;
   cara: CaraMuro;
-  tension: Cara;
-  comp: Cara;
+  tension: CaraFranja;
+  comp: CaraFranja;
   estaciones: { franja: string; e: EstacionMuro }[];
 }
 
@@ -468,7 +498,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
     if (!x) {
       const [dt, dc] = [g.tension.diametro, g.comp.diametro];
       // Las áreas, con la tabulada de su mayor diámetro (la de `beamMNCapacity`)
-      const As = (x: Cara) => (x.As / AREA(x.diametro)) * getBarArea(x.diametro);
+      const As = (x: CaraFranja) => (x.As / AREA(x.diametro)) * getBarArea(x.diametro);
       const seccion = { b: 1000, h: t, fck, fyk: a.fyk, yComp: rc[otra(g.cara)] + cerco(g.direccion, otra(g.cara)) + dc / 2, AsComp: As(g.comp), yTens: t - rc[g.cara] - cerco(g.direccion, g.cara) - dt / 2, AsTens: As(g.tension) };
       capacidades.set(g, (x = { seccion, porN: new Map() }));
     }
@@ -492,6 +522,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
     if (c.mode !== "ok" || !(c.MRd > 0)) return { util: Infinity, MRd: 0, modo: c.mode };
     return { util: Md / c.MRd, MRd: c.MRd, modo: c.mode };
   };
+  const seccionMuro = (g: Grupo, franja: string, e: EstacionMuro): SeccionFranjaMuro => ({ franja, indice: e.indice, direccion: g.direccion, cara: g.cara, tension: g.tension, comp: g.comp, seccion: seccionDe(g).seccion });
   const grupoDe = (g: Grupo): GrupoMuro => (g.tension.refuerzos.length ? `refuerzo:${g.tension.refuerzos[g.tension.refuerzos.length - 1]!}` : `base:${g.direccion}:${g.cara}`);
   const textoCara = (g: Grupo) => `${textoBarrasMuro(a[g.direccion][g.cara])}${g.tension.refuerzos.map((i) => ` + R${i + 1} ${textoBarrasMuro(a.refuerzos![i]!.barras)}`).join("")}`;
 
@@ -523,7 +554,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
       comb: peor.p.comb,
       refuerzos: g.tension.refuerzos,
       grupo: grupoDe(g),
-      fila: fila(`${g.direccion}-${g.cara}/flexion`, `${que}, cara ${g.cara}`, art, peor.util, valor, Number.isFinite(peor.util) ? `MRd = ${f1(peor.MRd)} kN·m/m` : "—"),
+      fila: de(fila(`${g.direccion}-${g.cara}/flexion`, `${que}, cara ${g.cara}`, art, peor.util, valor, Number.isFinite(peor.util) ? `MRd = ${f1(peor.MRd)} kN·m/m` : "—"), { que: "flexion", ...seccionMuro(g, peor.franja, peor.e), p: peor.p, MRd: peor.MRd, modo: peor.modo }),
     });
   }
 
@@ -536,7 +567,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
         // A3-3: sin forjado que sujete la cabeza, el voladizo (β = 2), salvo que se escriba el β
         const Lk = (a.beta ?? (pl.libre ? 2 : 1)) * (pl.z1 - pl.z0) * 1000;
         const lambda = (Lk * Math.sqrt(12)) / t;
-        let peor: { util: number; MRd: number; Md: number; N: number; p: PuntoMN; e: EstacionMuro; g: Grupo; e2: number; lim: number } | null = null;
+        let peor: { util: number; MRd: number; modo: string; Md: number; N: number; p: PuntoMN; e: EstacionMuro; g: Grupo; e2: number; lim: number } | null = null;
         for (const e of fr.estaciones) {
           if (e.planta !== pl.planta) continue;
           for (const c of CARAS_MURO) {
@@ -556,7 +587,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
               const Md = (N * (e1 + Lk / 400 + e2)) / 1000;
               const x = eta(g, N, Md, peor?.util);
               if (!x) continue;
-              if (!peor || x.util > peor.util) peor = { util: x.util, MRd: x.MRd, Md, N, p, e, g, e2, lim };
+              if (!peor || x.util > peor.util) peor = { util: x.util, MRd: x.MRd, modo: x.modo, Md, N, p, e, g, e2, lim };
             }
           }
         }
@@ -576,7 +607,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
           comb: peor.p.comb,
           refuerzos: peor.g.tension.refuerzos,
           grupo: grupoDe(peor.g),
-          fila: fila(id, `Pandeo entre forjados (${pl.planta}), cara ${peor.g.cara}`, "CE A19 §5.8.8", peor.util, valor, Number.isFinite(peor.util) ? `MRd = ${f1(peor.MRd)} kN·m/m` : "—"),
+          fila: de(fila(id, `Pandeo entre forjados (${pl.planta}), cara ${peor.g.cara}`, "CE A19 §5.8.8", peor.util, valor, Number.isFinite(peor.util) ? `MRd = ${f1(peor.MRd)} kN·m/m` : "—"), { que: "pandeo", ...seccionMuro(peor.g, fr.franja.id, peor.e), p: peor.p, MRd: peor.MRd, modo: peor.modo, planta: pl.planta, altura: pl.z1 - pl.z0, beta: a.beta ?? (pl.libre ? 2 : 1), Md: peor.Md, e2: peor.e2, d: canto("vertical", peor.g.cara, peor.g.tension.diametro) }),
         });
         if (lambda > 100) pendientes.push({ motivo: `La esbeltez de ${fr.franja.id} en ${pl.planta} es ${f1(lambda)} (> 100): el método de la curvatura nominal no vale.` });
       }
@@ -584,7 +615,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
 
   // ─── Cortante fuera del plano (VRd,c sin cercos) ───────────────────────────────────────────
   {
-    const porSeccion = new Map<string, { util: number; v: number; VRdc: number; franja: string; e: EstacionMuro; dir: DireccionMuro; c: CaraMuro; cara: Cara }>();
+    const porSeccion = new Map<string, { util: number; v: number; VRdc: number; franja: string; e: EstacionMuro; dir: DireccionMuro; c: CaraMuro; cara: CaraFranja }>();
     for (const fr of d.franjas) {
       const dir = fr.franja.direccion;
       for (const e of fr.estaciones) {
@@ -618,7 +649,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
         comb: x.e.combV,
         refuerzos: x.cara.refuerzos,
         grupo: x.cara.refuerzos.length ? `refuerzo:${x.cara.refuerzos[x.cara.refuerzos.length - 1]!}` : `base:${x.dir}:${x.c}`,
-        fila: fila(id, "Cortante fuera del plano", "CE A19 §6.2.2", x.util, `VEd = ${f1(x.v)} kN/m`, `VRd,c = ${f1(x.VRdc)} kN/m`),
+        fila: de(fila(id, "Cortante fuera del plano", "CE A19 §6.2.2", x.util, `VEd = ${f1(x.v)} kN/m`, `VRd,c = ${f1(x.VRdc)} kN/m`), { que: "cortante", franja: x.franja, indice: x.e.indice, direccion: x.dir, cara: x.c, tension: x.cara, d: canto(x.dir, x.c, x.cara.diametro), v: x.v, nTraccion: x.e.nTraccion, VRdc: x.VRdc }),
       });
     }
   }
@@ -628,7 +659,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
   else {
     const lim = wkMax[a.exposicion] ?? 0.3;
     for (const g of grupos.values()) {
-      let peor: { wk: number; Ms: number; franja: string; e: EstacionMuro } | null = null;
+      let peor: { wk: number; m: number; Ms: number; franja: string; e: EstacionMuro } | null = null;
       const dd = canto(g.direccion, g.cara, g.tension.diametro);
       for (const { franja, e } of g.estaciones) {
         const m = g.cara === "izquierda" ? e.cpIzquierda : e.cpDerecha;
@@ -640,7 +671,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
         if (!(Ms > 1e-6)) continue;
         const inp: SectionInputs = { b: 1000, h: t, cover: rc[g.cara], stirrupDiam: cerco(g.direccion, g.cara), stirrupLegs: 0, fck, fyk: a.fyk, exposureClass: a.exposicion, Md: 0, VEd: 0, Ms, nBars: g.tension.As / AREA(g.tension.diametro), barDiam: g.tension.diametro, nBarsComp: 0, barDiamComp: 0, stirrupSpacing: 0, bondClass: "good" };
         const wk = fisuracionRC(inp, g.tension.As, dd).wk;
-        if (!peor || wk > peor.wk) peor = { wk, Ms, franja, e };
+        if (!peor || wk > peor.wk) peor = { wk, m, Ms, franja, e };
       }
       if (!peor) continue;
       const util = peor.wk / lim;
@@ -657,7 +688,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
         l: peor.e.l,
         refuerzos: g.tension.refuerzos,
         grupo: grupoDe(g),
-        fila: fila(id, `Fisuración, cara ${g.cara}`, "CE A19 §7.3", util, `wk = ${peor.wk.toFixed(3)} mm (Ms = ${f1(peor.Ms)} kN·m/m)`, `wmáx = ${lim} mm (${a.exposicion})`),
+        fila: de(fila(id, `Fisuración, cara ${g.cara}`, "CE A19 §7.3", util, `wk = ${peor.wk.toFixed(3)} mm (Ms = ${f1(peor.Ms)} kN·m/m)`, `wmáx = ${lim} mm (${a.exposicion})`), { que: "fisuracion", franja: peor.franja, indice: peor.e.indice, direccion: g.direccion, cara: g.cara, tension: g.tension, d: dd, m: peor.m, n: Math.max(0, peor.e.nCp), Ms: peor.Ms, wk: peor.wk, limite: lim }),
       });
     }
   }
@@ -687,7 +718,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
     let vMax = vi + vd;
     for (const fr of d.franjas) if (fr.franja.direccion === "vertical") for (const e of fr.estaciones) vMax = Math.max(vMax, caraEn(a, "vertical", "izquierda", e, banda(fr)).As + caraEn(a, "vertical", "derecha", e, banda(fr)).As);
     const filaMax = (CUANTIA_VERTICAL_MAXIMA * Ac) / vMax;
-    filas.push({ id: "vertical/as-max", direccion: "vertical", descripcion: "Armadura vertical máxima", articulo: "CE A19 §9.6.2(1)", aprovechamiento: vMax / (CUANTIA_VERTICAL_MAXIMA * Ac), estado: toStatus(vMax / (CUANTIA_VERTICAL_MAXIMA * Ac)), refuerzos: [], grupo: "seccion", fila: fila("vertical/as-max", "Armadura vertical máxima", "CE A19 §9.6.2(1)", 1 / filaMax, `As = ${vMax.toFixed(0)} mm²/m`, `4 % · Ac = ${(CUANTIA_VERTICAL_MAXIMA * Ac).toFixed(0)} mm²/m`) });
+    filas.push({ id: "vertical/as-max", direccion: "vertical", descripcion: "Armadura vertical máxima", articulo: "CE A19 §9.6.2(1)", aprovechamiento: vMax / (CUANTIA_VERTICAL_MAXIMA * Ac), estado: toStatus(vMax / (CUANTIA_VERTICAL_MAXIMA * Ac)), refuerzos: [], grupo: "seccion", fila: de(fila("vertical/as-max", "Armadura vertical máxima", "CE A19 §9.6.2(1)", 1 / filaMax, `As = ${vMax.toFixed(0)} mm²/m`, `4 % · Ac = ${(CUANTIA_VERTICAL_MAXIMA * Ac).toFixed(0)} mm²/m`), { que: "as-max", As: vMax }) });
     if (vMax > CUANTIA_ATADO * Ac) pendientes.push({ motivo: `La vertical de ${d.muro} llega al ${((100 * vMax) / Ac).toFixed(1)} % de Ac (> 2 %): pide atado transversal como el de un pilar (CE A19 §9.6.4(1)), que no se comprueba.` });
     // R5 (F29, R-e): las horquillas de §9.6.4(2), salvo la exención de su nota; sin ellas, pendiente
     const porQue = motivoHorquillas(a, d.tierras);
@@ -728,11 +759,11 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
         const m = mayorDiametro(capa(dir, c));
         const grupo: GrupoMuro = m.refuerzo >= 0 ? `refuerzo:${m.refuerzo}` : `base:${dir}:${c}`;
         const id = `${dir}-${c}/capas`;
-        filas.push({ id, direccion: dir, cara: c, descripcion: desc, articulo: "CE A19 §8.2(2)", aprovechamiento: k.aprovechamiento, estado: estadoCapas(k.aprovechamiento), refuerzos: m.refuerzo >= 0 ? [m.refuerzo] : [], grupo, fila: { ...fila(id, desc, "CE A19 §8.2(2)", k.aprovechamiento, valor, `t = ${t.toFixed(0)} mm`), status: estadoCapas(k.aprovechamiento) } });
+        filas.push({ id, direccion: dir, cara: c, descripcion: desc, articulo: "CE A19 §8.2(2)", aprovechamiento: k.aprovechamiento, estado: estadoCapas(k.aprovechamiento), refuerzos: m.refuerzo >= 0 ? [m.refuerzo] : [], grupo, fila: de({ ...fila(id, desc, "CE A19 §8.2(2)", k.aprovechamiento, valor, `t = ${t.toFixed(0)} mm`), status: estadoCapas(k.aprovechamiento) }, { que: "capas", k, r: rc }) });
         const sp = separacionCapa(capa(dir, c));
         const idl = `${dir}-${c}/libre`;
         const dl = `Distancia libre entre barras de la ${dir}, cara ${c}${sp.refuerzo >= 0 ? `, con el refuerzo ${sp.refuerzo + 1}` : ""}`;
-        filas.push({ id: idl, direccion: dir, cara: c, descripcion: dl, articulo: "CE A19 §8.2(2)", aprovechamiento: sp.aprovechamiento, estado: estadoCapas(sp.aprovechamiento), refuerzos: sp.refuerzo >= 0 ? [sp.refuerzo] : [], grupo: sp.refuerzo >= 0 ? `refuerzo:${sp.refuerzo}` : `base:${dir}:${c}`, fila: { ...fila(idl, dl, "CE A19 §8.2(2)", sp.aprovechamiento, `${sp.libre.toFixed(0)} mm`, `≥ máx(Ø; 20) = ${sp.libreMinima.toFixed(0)} mm`), status: estadoCapas(sp.aprovechamiento) } });
+        filas.push({ id: idl, direccion: dir, cara: c, descripcion: dl, articulo: "CE A19 §8.2(2)", aprovechamiento: sp.aprovechamiento, estado: estadoCapas(sp.aprovechamiento), refuerzos: sp.refuerzo >= 0 ? [sp.refuerzo] : [], grupo: sp.refuerzo >= 0 ? `refuerzo:${sp.refuerzo}` : `base:${dir}:${c}`, fila: de({ ...fila(idl, dl, "CE A19 §8.2(2)", sp.aprovechamiento, `${sp.libre.toFixed(0)} mm`, `≥ máx(Ø; 20) = ${sp.libreMinima.toFixed(0)} mm`), status: estadoCapas(sp.aprovechamiento) }, { que: "libre", sp, capa: capa(dir, c) }) });
       }
   }
 
@@ -805,13 +836,13 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
       if (f) {
         const id = `machon/${m.id}/flexion`;
         const valor = Number.isFinite(f.util) ? `Mz = ${f1(f.dem.mz)} kN·m con N = ${f1(-f.dem.n)} kN` : `N = ${f1(-f.dem.n)} kN (agota la sección)`;
-        filas.push({ id, direccion: "vertical", descripcion: `Flexocompresión en el plano del machón ${m.id} (${m.planta}, ${f2(m.largo)} m)`, articulo: "CE A19 §6.1", aprovechamiento: f.util, estado: toStatus(f.util), comb: f.dem.comb, refuerzos: [], grupo: grupoMachon, fila: fila(id, `Flexocompresión en el plano del machón ${m.id}`, "CE A19 §6.1", f.util, valor, Number.isFinite(f.util) ? `MRd = ${f1(f.MRd)} kN·m` : "—") });
+        filas.push({ id, direccion: "vertical", descripcion: `Flexocompresión en el plano del machón ${m.id} (${m.planta}, ${f2(m.largo)} m)`, articulo: "CE A19 §6.1", aprovechamiento: f.util, estado: toStatus(f.util), comb: f.dem.comb, refuerzos: [], grupo: grupoMachon, fila: de(fila(id, `Flexocompresión en el plano del machón ${m.id}`, "CE A19 §6.1", f.util, valor, Number.isFinite(f.util) ? `MRd = ${f1(f.MRd)} kN·m` : "—"), { que: "machon", tipo: "flexion", m, dem: f.dem, barras: barras(f.dem.z)!, MRdz: f.MRd }) });
       }
       const pp = peor.pilar;
       if (pp) {
         const id = `machon/${m.id}/pilar`;
         const valor = `Mz = ${f1(pp.MEdz)} / ${f1(pp.MRdz)}, My = ${f1(pp.MEdy)} / ${f1(pp.MRdy)} kN·m con N = ${f1(-pp.dem.n)} kN (a = ${pp.a.toFixed(2)}, λ = ${f1(pp.lambda)})`;
-        filas.push({ id, direccion: "vertical", descripcion: `Machón corto ${m.id} como pilar (${f2(m.largo)} m < 4t): flexión esviada con el pandeo fuera del plano (Lk = ${f2(Lk / 1000)} m)`, articulo: "CE A19 §5.8.9(4)", aprovechamiento: pp.util, estado: toStatus(pp.util), comb: pp.dem.comb, refuerzos: [], grupo: grupoMachon, fila: fila(id, `Machón corto ${m.id} como pilar`, "CE A19 §5.8.9(4)", pp.util, valor, "≤ 1") });
+        filas.push({ id, direccion: "vertical", descripcion: `Machón corto ${m.id} como pilar (${f2(m.largo)} m < 4t): flexión esviada con el pandeo fuera del plano (Lk = ${f2(Lk / 1000)} m)`, articulo: "CE A19 §5.8.9(4)", aprovechamiento: pp.util, estado: toStatus(pp.util), comb: pp.dem.comb, refuerzos: [], grupo: grupoMachon, fila: de(fila(id, `Machón corto ${m.id} como pilar`, "CE A19 §5.8.9(4)", pp.util, valor, "≤ 1"), { que: "machon", tipo: "pilar", m, dem: pp.dem, barras: barras(pp.dem.z)!, MRdz: pp.MRdz, pilar: { MRdy: pp.MRdy, MEdy: pp.MEdy, a: pp.a, altura: pl!.z1 - pl!.z0, beta: a.beta ?? (pl!.libre ? 2 : 1) } }) });
         if (lambda > 100) pendientes.push({ motivo: `La esbeltez del machón ${m.id} fuera de su plano es ${f1(lambda)} (> 100): el método de la curvatura nominal no vale.` });
       }
     }
@@ -827,17 +858,17 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
       const L = m.largo * 1000;
       const dd = CANTO_MACHON * L;
       const As = (Av / (1000 * t)) * t * dd;
-      let peor: { util: number; v: number; VRd: number; comb: string } | null = null;
+      let peor: { util: number; v: number; VRd: number; comb: string; q: DemandaMachon } | null = null;
       for (const q of m.demandas) {
         const sigmaCp = (-q.n * 1000) / (t * L);
         const s = calcRcShear({ b: t, d: dd, fck, fcd: hormigon.fcd, fyd, As, Asw, hasStirrups: Asw > 0, sigmaCp });
         const VRd = q.v > s.VRdmax ? s.VRdmax : Math.max(s.VRdc, Math.min(s.VRds, s.VRdmax));
         const util = VRd > 0 ? q.v / VRd : Infinity;
-        if (!peor || util > peor.util) peor = { util, v: q.v, VRd, comb: q.comb };
+        if (!peor || util > peor.util) peor = { util, v: q.v, VRd, comb: q.comb, q };
       }
       if (!peor) continue;
       const id = `machon/${m.id}/cortante`;
-      filas.push({ id, direccion: "horizontal", descripcion: `Cortante en el plano del machón ${m.id} (${m.planta}, ${f2(m.largo)} m)`, articulo: "CE A19 §6.2", aprovechamiento: peor.util, estado: toStatus(peor.util), comb: peor.comb, refuerzos: [], grupo: `base:horizontal:${areaBarrasMuro(a.horizontal.izquierda) <= areaBarrasMuro(a.horizontal.derecha) ? "izquierda" : "derecha"}`, fila: fila(id, `Cortante en el plano del machón ${m.id}`, "CE A19 §6.2", peor.util, `VEd = ${f1(peor.v)} kN`, `VRd = ${f1(peor.VRd)} kN`) });
+      filas.push({ id, direccion: "horizontal", descripcion: `Cortante en el plano del machón ${m.id} (${m.planta}, ${f2(m.largo)} m)`, articulo: "CE A19 §6.2", aprovechamiento: peor.util, estado: toStatus(peor.util), comb: peor.comb, refuerzos: [], grupo: `base:horizontal:${areaBarrasMuro(a.horizontal.izquierda) <= areaBarrasMuro(a.horizontal.derecha) ? "izquierda" : "derecha"}`, fila: de(fila(id, `Cortante en el plano del machón ${m.id}`, "CE A19 §6.2", peor.util, `VEd = ${f1(peor.v)} kN`, `VRd = ${f1(peor.VRd)} kN`), { que: "machon-cortante", m, dem: peor.q, VRd: peor.VRd }) });
     }
   }
 
@@ -864,7 +895,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
       for (const f of bt.filas) {
         const id = `dintel/${x.id}/${f.id}`;
         const grupo: GrupoMuro = f.grupo === "seccion" ? "seccion" : g(f.grupo);
-        filas.push({ id, descripcion: `${nombre}: ${f.descripcion}`, articulo: f.articulo, aprovechamiento: f.util, estado: f.estado ?? toStatus(f.util), ...(f.comb ? { comb: f.comb } : {}), refuerzos: [], grupo, fila: fila(id, f.descripcion, f.articulo, f.util, f.valor, f.limite) });
+        filas.push({ id, descripcion: `${nombre}: ${f.descripcion}`, articulo: f.articulo, aprovechamiento: f.util, estado: f.estado ?? toStatus(f.util), ...(f.comb ? { comb: f.comb } : {}), refuerzos: [], grupo, fila: de(fila(id, f.descripcion, f.articulo, f.util, f.valor, f.limite), { que: "gran-canto", x, armado: ad, r, z: bt.z, machones: { ...(mi ? { inicio: mi.largo * 1000 } : {}), ...(mf ? { fin: mf.largo * 1000 } : {}) } }) });
       }
       // La malla mínima del alma (§9.7(1)), en cada cara y dirección, con lo que cubre el centro del dintel
       const minimo = Math.max(MALLA_GRAN_CANTO * 1000 * t, MALLA_GRAN_CANTO_MINIMA);
@@ -873,7 +904,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
           const As = caraEn(a, dir, c, { s: (x.desde + x.hasta) / 2, z: (x.z0 + x.z1) / 2 }).As;
           const u = minimo / Math.max(As, 1e-9);
           const id = `dintel/${x.id}/malla-${dir}-${c}`;
-          filas.push({ id, direccion: dir, cara: c, descripcion: `${nombre}: Malla mínima del alma, ${dir} de la cara ${c}`, articulo: "CE A19 §9.7(1)", aprovechamiento: u, estado: toStatus(u), refuerzos: [], grupo: `base:${dir}:${c}`, fila: fila(id, `Malla mínima del alma del dintel ${x.id}, ${dir} ${c}`, "CE A19 §9.7(1)", u, `${As.toFixed(0)} mm²/m`, `${minimo.toFixed(0)} mm²/m`) });
+          filas.push({ id, direccion: dir, cara: c, descripcion: `${nombre}: Malla mínima del alma, ${dir} de la cara ${c}`, articulo: "CE A19 §9.7(1)", aprovechamiento: u, estado: toStatus(u), refuerzos: [], grupo: `base:${dir}:${c}`, fila: de(fila(id, `Malla mínima del alma del dintel ${x.id}, ${dir} ${c}`, "CE A19 §9.7(1)", u, `${As.toFixed(0)} mm²/m`, `${minimo.toFixed(0)} mm²/m`), { que: "malla", As }) });
         }
       continue;
     }
@@ -893,7 +924,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
       const nombre = `Dintel ${x.id} (${x.planta}, ${f2(x.luz)} × ${f2(x.canto)} m, ${propio ? textoArmadoDintel(ad) : `de la parrilla: ${textoArmadoDintel(ad)}`}), ${s.donde}`;
       const poner = (id: string, f: CheckRow, grupo: GrupoMuro, que: string, comb?: string) => {
         const u = f.status === "neutral" ? 0 : Number.isFinite(f.utilization) ? f.utilization : f.status === "fail" ? Infinity : 0;
-        filas.push({ id, descripcion: `${nombre}: ${que}`, articulo: f.article ?? "", aprovechamiento: u, estado: f.status === "neutral" ? "ok" : f.status, ...(comb ? { comb } : {}), refuerzos: [], grupo, fila: { ...f, id } });
+        filas.push({ id, descripcion: `${nombre}: ${que}`, articulo: f.article ?? "", aprovechamiento: u, estado: f.status === "neutral" ? "ok" : f.status, ...(comb ? { comb } : {}), refuerzos: [], grupo, fila: de({ ...f, id }, { que: "dintel", x, s, armado: ad, r }) });
       };
       for (const [sec, cara, M, Ms, grupo, comb] of [
         [res.vano, "inf", s.positivo, s.cpPositivo, g("inferior"), s.combPositivo],

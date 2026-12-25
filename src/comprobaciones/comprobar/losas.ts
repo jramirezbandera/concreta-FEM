@@ -197,7 +197,7 @@ export function vrdcCara(sec: Pick<ForjadosResult["vano"], "As" | "d">, b: numbe
   return Math.max(v1, v2);
 }
 
-interface CortanteCara {
+export interface CortanteCara {
   cara: "inferior" | "superior";
   /** El cortante de la estación que manda, kN (por metro o por nervio), y su resistente. */
   VEd: number;
@@ -216,7 +216,7 @@ interface CortanteCara {
 export const TRACCION_NULA = 1e-6;
 
 /** El área de hormigón que lleva el axil de un metro de losa o de un nervio (mm²) y su ancho de cortante (mm). */
-function seccionAxil(d: Pick<DemandasLosa, "espesor" | "reticular">, seccion: SeccionLosa): { Ac: number; b: number } {
+export function seccionAxil(d: Pick<DemandasLosa, "espesor" | "reticular">, seccion: SeccionLosa): { Ac: number; b: number } {
   const h = 1000 * d.espesor;
   if (seccion !== "nervio") return { Ac: 1000 * h, b: 1000 };
   const r = d.reticular!;
@@ -227,14 +227,14 @@ function seccionAxil(d: Pick<DemandasLosa, "espesor" | "reticular">, seccion: Se
  * LI5: lo que la tracción de membrana de una estación le quita a su VRd,c (kN, por metro o por nervio):
  * 0,15·σt·b·d (CE A19 §6.2.2(1), con σcp = −N/Ac). 0 en una losa horizontal y con compresión.
  */
-function reduccionCortante(d: Pick<DemandasLosa, "espesor" | "reticular">, seccion: SeccionLosa, e: EstacionLosa, canto: number): number {
+export function reduccionCortante(d: Pick<DemandasLosa, "espesor" | "reticular">, seccion: SeccionLosa, e: EstacionLosa, canto: number): number {
   if (!e.axil || !(e.axil.traccion > 0)) return 0;
   const { Ac, b } = seccionAxil(d, seccion);
   return (0.15 * (e.axil.traccion * e.ancho * 1000) * b * canto) / Ac / 1000;
 }
 
 /** El cortante sin cercos de un grupo, por la cara que tracciona en cada estación (CO3-l). */
-function cortantesPorCara(res: ForjadosResult, g: Pick<Grupo, "seccion" | "estaciones">, d: Pick<DemandasLosa, "material" | "reticular" | "espesor" | "inclinada">): CortanteCara[] {
+export function cortantesPorCara(res: ForjadosResult, g: Pick<Grupo, "seccion" | "estaciones">, d: Pick<DemandasLosa, "material" | "reticular" | "espesor" | "inclinada">): CortanteCara[] {
   const fck = d.material.tipo === "hormigon" ? d.material.fck : NaN;
   const b = g.seccion === "nervio" ? 1000 * d.reticular!.nervio : 1000;
   const vrdc = { inferior: vrdcCara(res.vano, b, fck), superior: vrdcCara(res.apoyo, b, fck) };
@@ -275,7 +275,7 @@ function cortantesPorCara(res: ForjadosResult, g: Pick<Grupo, "seccion" | "estac
 export const resistenteCercos = (res: Pick<ForjadosResult, "VRd" | "VRds" | "VRdmax">, e: Pick<EstacionLosa, "axil">): number => ((e.axil?.traccion ?? 0) > TRACCION_NULA ? Math.min(res.VRds / 2, 1.25 * res.VRdmax) : res.VRd);
 
 /** La sección de un grupo de estaciones: su clase, los refuerzos que las cubren en cada cara y sus cercos (−1, sin ellos). */
-interface Grupo {
+export interface Grupo {
   seccion: SeccionLosa;
   inf: number[];
   sup: number[];
@@ -338,7 +338,7 @@ export function cuasipermanenteEquivalente(e: EstacionLosa, cara: "inferior" | "
 }
 
 /** Los esfuerzos de un grupo, en lo que pide el módulo (por metro, o por nervio), con la estación que da cada uno. */
-interface Esfuerzos {
+export interface Esfuerzos {
   inferior: number;
   superior: number;
   cortante: number;
@@ -397,7 +397,7 @@ interface FlexionAxil {
   llamadas: () => number;
 }
 
-function flexionAxil(h: number, fck: number, fyk: number, res: ForjadosResult, cara: "inferior" | "superior"): FlexionAxil {
+export function flexionAxil(h: number, fck: number, fyk: number, res: ForjadosResult, cara: "inferior" | "superior"): FlexionAxil {
   const seccion = seccionFranja(h, fck, fyk, res, cara);
   const hechas = new Map<number, { util0: number; MRd: number; NtRd: number }>();
   const capacidad = (n: number) => {
@@ -515,6 +515,17 @@ export function entradasLosa(d: DemandasLosa, a: ArmadoLosa): { direccion: 1 | 2
 export interface OpcionesComprobarLosa {
   /** Sólo estas estaciones de esta dirección (para proponer un refuerzo): sin los pendientes de la losa entera. */
   solo?: { direccion: 1 | 2; estaciones: readonly EstacionLosa[] };
+  /** JU4: las filas de cada grupo de estaciones con lo que las ha dado (la justificación). */
+  ver?: (filas: readonly FilaLosa[], x: DetalleGrupoLosa) => void;
+}
+
+/** JU4: un grupo de estaciones comprobado: su sección, la entrada del módulo, sus esfuerzos y el resultado. */
+export interface DetalleGrupoLosa {
+  direccion: 1 | 2;
+  grupo: Grupo;
+  parcial: Parameters<typeof entradaLosa>[0];
+  esfuerzos: Esfuerzos;
+  res: ForjadosResult;
 }
 
 export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesComprobarLosa = {}): ComprobacionLosa {
@@ -578,6 +589,7 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
         pendiente(`el módulo no admite la sección ${g.seccion === "abaco" ? "de los ábacos" : g.seccion === "nervio" ? "del nervio" : "de la losa"} en ${eje.toUpperCase()}: ${res.error ?? "entrada no válida"}`);
         continue;
       }
+      const desde = filas.length;
       const basico = (cara: "inferior" | "superior"): GrupoLosa => {
         const ids = cara === "inferior" ? g.inf : g.sup;
         return ids.length ? `refuerzo:${Math.min(...ids)}` : `${g.seccion === "abaco" ? "abacos" : "base"}:${armaduraDe(k, cara)}`;
@@ -693,6 +705,7 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
             filas.push({ id: `${eje}/${f.id}`, direccion: k, seccion: g.seccion, refuerzos: [...new Set([...g.inf, ...g.sup])], descripcion: f.description, articulo: f.article, aprovechamiento: f.utilization, estado: f.status, ...(de ? { franja: de.franja, s: de.s, comb: de.combCortante } : {}), grupo, fila: f });
         }
       }
+      op.ver?.(filas.slice(desde), { direccion: k, grupo: g, parcial, esfuerzos: x, res });
     }
   }
   // R4 (F26): que quepan las cuatro capas de la parrilla y su separación libre
@@ -700,6 +713,18 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
   const r = fin();
   if (!op.solo) r.sinEstaciones = (a.refuerzos ?? []).map((_, i) => i).filter((i) => !cubiertas.has(i));
   return r;
+}
+
+/** Las cuatro capas de una maciza o de los ábacos, cada una con sus refuerzos, y el Ø de los cercos que las abrazan (mm; 0 sin ellos). */
+export function capasLosa(d: Pick<DemandasLosa, "reticular">, a: ArmadoLosa, seccion: "maciza" | "abaco"): { capas: Record<ArmaduraForjado, Capa>; cerco: number } {
+  const base = seccion === "abaco" ? a.abacos! : a.base;
+  const capa = (arm: ArmaduraForjado): Capa => ({
+    base: { diametro: base[arm].diametro, separacion: base[arm].separacion ?? Infinity },
+    refuerzos: (a.refuerzos ?? []).flatMap((r, i) => (r.armadura === arm && (seccion === "abaco") === (r.en === "abacos") && r.barras.separacion ? [{ indice: i, barras: { diametro: r.barras.diametro, separacion: r.barras.separacion } }] : [])),
+  });
+  // Los cercos de la losa (CO3-l) abrazan la parrilla por fuera: su diámetro va en el recubrimiento
+  const cerco = Math.max(0, ...(a.cercos ?? []).filter((x) => cercosPorMetro(x, !!d.reticular) && (seccion === "abaco") === (x.en === "abacos")).map((x) => x.cercos.diametro));
+  return { capas: Object.fromEntries(ARMADURAS_FORJADO.map((arm) => [arm, capa(arm)])) as Record<ArmaduraForjado, Capa>, cerco };
 }
 
 /**
@@ -713,15 +738,8 @@ export function filasCapasLosa(d: Pick<DemandasLosa, "espesor" | "reticular" | "
   const filas: FilaLosa[] = [];
   const secciones: ("maciza" | "abaco")[] = d.reticular ? (a.abacos && d.direcciones.some((x) => x.estaciones.some((e) => e.seccion === "abaco")) ? ["abaco"] : []) : ["maciza"];
   for (const seccion of secciones) {
-    const base = seccion === "abaco" ? a.abacos! : a.base;
-    const capa = (arm: ArmaduraForjado): Capa => ({
-      base: { diametro: base[arm].diametro, separacion: base[arm].separacion ?? Infinity },
-      refuerzos: (a.refuerzos ?? []).flatMap((r, i) => (r.armadura === arm && (seccion === "abaco") === (r.en === "abacos") && r.barras.separacion ? [{ indice: i, barras: { diametro: r.barras.diametro, separacion: r.barras.separacion } }] : [])),
-    });
-    const capas = Object.fromEntries(ARMADURAS_FORJADO.map((arm) => [arm, capa(arm)])) as Record<ArmaduraForjado, Capa>;
+    const { capas, cerco } = capasLosa(d, a, seccion);
     const h = 1000 * d.espesor;
-    // Los cercos de la losa (CO3-l) abrazan la parrilla por fuera: su diámetro va en el recubrimiento
-    const cerco = Math.max(0, ...(a.cercos ?? []).filter((x) => cercosPorMetro(x, !!d.reticular) && (seccion === "abaco") === (x.en === "abacos")).map((x) => x.cercos.diametro));
     const rec = a.recubrimiento + cerco;
     const c = cantoCapas(h, rec, [
       [capas["x-inf"], capas["y-inf"]],

@@ -24,7 +24,7 @@ import type { DemandasVano, ExtremoViga } from "./demandas/vigas.ts";
 import type { EncepadoCorrido } from "./armadoEncepadoCorrido.ts";
 import type { PropuestaCorrido } from "./armar/encepadoCorrido.ts";
 import { encepadoCorridoCompleto } from "./armadoEncepadoCorrido.ts";
-import { Corridos, avisoEmpujeCorridos, murosConEncepado, type CorridoComprobado } from "./encepadosCorridos.ts";
+import { Corridos, avisoEmpujeCorridos, murosConEncepado, type CorridoComprobado, type VerEncepado } from "./encepadosCorridos.ts";
 import { conFijas, conMarcas, esFija } from "./fijas.ts";
 import { capacidadMicropilote, faltaTerreno, obraMicropilotes, type Capacidad, type ObraMicropilotes } from "./micropilotes.ts";
 import { agotar, type Paso } from "./pasos.ts";
@@ -116,6 +116,8 @@ export interface OpcionesEncepados {
   filas?: boolean;
   /** Al proponer: sólo esta viga de cimentación (los encepados se comprueban como están). */
   soloViga?: string;
+  /** JU5: con qué se comprueba cada encepado, muro y viga, con sus filas recién hechas (la justificación). */
+  ver?: VerEncepado;
 }
 
 export function comprobarEncepados(q: Consultas, armado: ArmadoProyecto | undefined, obra: ObraProyecto | undefined, op: OpcionesEncepados = {}): Respuesta<ComprobacionEncepados> {
@@ -434,6 +436,7 @@ export function* pasosEncepados(q: Consultas, armado: ArmadoProyecto | undefined
       const valorM = `${M.toFixed(1).replace(".", ",")} kN·m`;
       filas = [...filas, m === null ? { id: "momento-lado", descripcion: `${texto}: lo lleva ${x.deLado.vigas.join(" y ")}`, articulo: "DB SE-C 5.4.3", aprovechamiento: 0, estado: "ok", comb, valor: valorM, informativa: true, grupo: "viga" } : { id: "momento-lado", descripcion: `${texto}: ${m}`, articulo: "DB SE-C 5.4.3", aprovechamiento: Infinity, estado: "fail", comb, valor: valorM, grupo: "viga" }];
     }
+    if (suyo && c && e) op.ver?.(id, { que: "pilar", D, e: e as EncepadoCompleto, cx, datos: datosDe(e), c, filas });
     const mm = suyo ? manda(filas) : undefined;
     const pendientes = [...(suyo ? (c?.pendientes ?? []) : []), ...motivos];
     valor.encepados.push({
@@ -483,8 +486,10 @@ export function* pasosEncepados(q: Consultas, armado: ArmadoProyecto | undefined
       c = p.comprobacion;
       if (p.viga) [viga, origen] = [p.viga, "propuesto"];
       else motivos.push({ motivo: `sin propuesta: ${p.motivo}` });
-    } else if (vigaCompleta(v)) c = comprobarVigaCimentacion(d, v.b, v.h, hv.fck, v.armado, obra?.armado);
-    else motivos.push({ motivo: "la viga del proyecto no tiene su sección (b, h) o su armado" });
+    } else if (vigaCompleta(v)) {
+      c = comprobarVigaCimentacion(d, v.b, v.h, hv.fck, v.armado, obra?.armado);
+      op.ver?.(id, { que: "viga", d, viga: v, fck: hv.fck, filas: c.filas });
+    } else motivos.push({ motivo: "la viga del proyecto no tiene su sección (b, h) o su armado" });
     const filas = c?.filas ?? [];
     const peso = (f: (typeof filas)[number]) => (f.estado === "fail" ? 2 : f.informativa || !f.comb ? 0 : 1);
     const m = filas.reduce<(typeof filas)[number] | undefined>((a, f) => (!a || peso(f) > peso(a) || (peso(f) === peso(a) && f.aprovechamiento > a.aprovechamiento) ? f : a), undefined);
@@ -499,7 +504,7 @@ export function* pasosEncepados(q: Consultas, armado: ArmadoProyecto | undefined
     // Con el tubo de la obra no llega, y con ningún otro tampoco: alargarlo no lo arregla
     for (const [id, p] of propuestasMuros) if (!p.encepado && porque[id]) p.motivo = `ningún tubo, a ninguna longitud, aguanta aquí ${porque[id]}${corridosEscritos[id]?.solera || !porque[id].includes("horizontal") ? "" : ": que la solera se lleve el empuje lo aliviaría"}`;
     const motivo = falta ?? (motivoMicro ? `sin micropilote: ${motivoMicro}` : listo(micro) ? null : `el micropilote de la obra no tiene ${conTope ? "" : "su tubo, su longitud o "}su placa (armado.micropilote); «fem armar» lo propone`);
-    valor.corridos = yield* corridos.resultados(propuestasMuros, cx, motivo, !!op.filas);
+    valor.corridos = yield* corridos.resultados(propuestasMuros, cx, motivo, !!op.filas, op.ver);
   }
 
   // ─── El resumen y los avisos ──────────────────────────────────────────────────────────────────

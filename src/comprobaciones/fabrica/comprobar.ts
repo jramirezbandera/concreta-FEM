@@ -25,7 +25,7 @@ import type { ApoyoConcentrado, MachonFabrica, NudoAxil, PlantaFabrica } from ".
 import type { Consultas, Respuesta } from "../../compilador/consultas.ts";
 import type { Material, Muro } from "../../compilador/fisico.ts";
 import type { Diagnostico } from "../../motor/diagnosticos.ts";
-import { fkFabrica } from "../../normas/cteFabrica.ts";
+import { fkFabrica, type PiezaFabrica } from "../../normas/cteFabrica.ts";
 import {
   compresionFabrica,
   EXCENTRICIDAD_CAPACIDAD,
@@ -40,10 +40,12 @@ import {
   fdFabrica,
   fluenciaFabrica,
   gammaFabrica,
+  type EjecucionFabrica,
 } from "../../normas/cteFabricaCalculo.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
 import { conjuntoCombinaciones } from "../../agente/combinaciones.ts";
 import { estadoCapas } from "../capas.ts";
+import { apuntar } from "../origenFila.ts";
 import { SITUACIONES_ELU } from "../demandas/pilares.ts";
 import { FABRICA_DEFECTO, type DatosFabricaMuro, type FabricaObra } from "./datos.ts";
 
@@ -70,6 +72,42 @@ export interface FilaFabrica {
   l?: number;
   comb?: string;
 }
+
+/** JU5: con qué se ha sacado una fila (`../justificar/fabrica.ts`). mm, kN y N/mm². */
+export type OrigenFabrica =
+  | {
+      que: "compresion";
+      donde: "cabeza" | "centro" | "pie";
+      t: number;
+      h: number;
+      libre: boolean;
+      hd: number;
+      fk: number;
+      gamma: number;
+      extraordinaria: boolean;
+      ejecucion: EjecucionFabrica;
+      pieza: PiezaFabrica;
+      /** m². */
+      area: number;
+      /** N, la que acompaña a la excentricidad y lo que carga de más un lado, kN/m. */
+      N: number;
+      Ne: number;
+      Nc: number;
+      D: number;
+      /** Lo que se remete la tabica del forjado, y si cuenta en el pie. */
+      a: number;
+      conBase: boolean;
+      e: number;
+      factor: number;
+      NRd: number;
+      /** La compresión de la sección, por caso base. */
+      porCaso: Float64Array;
+    }
+  | { que: "esbeltez"; t: number; h: number; libre: boolean; hd: number }
+  | { que: "espesor"; t: number; minimo: number; motivo: string; articulo: string }
+  | { que: "tension"; objeto: string; t: number; ancho: number; entrega: number; R: number; largo: number; encima: number; fk: number; gamma: number; area: number; xi: number; sigma: number; limite: number; porCaso: Float64Array }
+  | { que: "excentricidad"; t: number; entrega: number }
+  | { que: "limite"; valor: number; limite: number; unidad: string; queValor: string; articulo: string; alReves?: true };
 
 /** Con qué se ha comprobado, para enseñarlo. */
 export interface HipotesisFabrica {
@@ -132,6 +170,8 @@ interface Ventana {
   machon: MachonFabrica;
   s: number;
   puntos: Punto[];
+  /** [cabeza, pie, izquierda, derecha, centrado] por caso base, kN/m. */
+  porCaso: Float64Array;
 }
 
 /** Lo que cada machón tiene de altura: la libre y si está sujeto arriba. */
@@ -190,7 +230,11 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
   const filas: FilaFabrica[] = [];
   const pendientes: { motivo: string }[] = [];
   const diagnosticos: Diagnostico[] = [...elu.diagnosticos];
-  const fila = (f: Omit<FilaFabrica, "estado">) => filas.push({ ...f, estado: estadoCapas(f.aprovechamiento) });
+  const fila = (f: Omit<FilaFabrica, "estado">, o: OrigenFabrica) => {
+    const x = { ...f, estado: estadoCapas(f.aprovechamiento) };
+    apuntar(x, o);
+    filas.push(x);
+  };
 
   // La sobrecarga y la nieve, a cero: lo que baja de las plantas de encima al medir la excentricidad (5.2.3(3))
   const variable = q.fisico.casos.map((x) => x.accion?.tipo === "Q" || x.accion?.tipo === "S");
@@ -246,7 +290,7 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
           puntos.push({ comb: x.comb, extraordinaria: x.extraordinaria, N: [cabeza, (cabeza + pie) / 2, pie], Ne: [Ne, Ne + medio], D });
         }
       }
-      ventanas.push({ machon: m, s: (a + b) / 2, puntos });
+      ventanas.push({ machon: m, s: (a + b) / 2, puntos, porCaso: v });
     }
   }
 
@@ -260,6 +304,7 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
     hd: number;
     s: number;
     comb: string;
+    de?: { v: Ventana; p: Punto; gamma: number; area: number; a: number; conBase: boolean };
   }
   /** Las tres secciones de un machón con un grueso dado, y su mayor altura de cálculo. */
   const machonCon = (m: MachonFabrica, grueso: number): { peor: Record<"cabeza" | "centro" | "pie", Peor>; hd: number } => {
@@ -275,7 +320,8 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
     for (const v of ventanas) {
       if (v.machon !== m) continue;
       for (const p of v.puntos) {
-        const fd = fdFabrica(fk, p.extraordinaria ? hipotesis.gammaExtraordinaria : hipotesis.gamma, area);
+        const gamma = p.extraordinaria ? hipotesis.gammaExtraordinaria : hipotesis.gamma;
+        const fd = fdFabrica(fk, gamma, area);
         const M = Math.min((p.D * (grueso + a)) / 4, EXCENTRICIDAD_CAPACIDAD * grueso * Math.max(0, p.Ne[0]));
         const cabeza = (m: number, ea: number) => Math.min(excentricidadFabrica(m, ea, grueso), EXCENTRICIDAD_CAPACIDAD * grueso);
         const rel = (momento: number, N: number) => (momento <= 1e-9 ? 0 : N > 1e-9 ? momento / N : Infinity);
@@ -288,7 +334,7 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
           const factor = factorFabrica(e, grueso, remetido);
           const NRd = compresionFabrica(factor, grueso, fd);
           const u = N <= 1e-9 ? 0 : NRd > 0 ? N / NRd : Infinity;
-          if (u > peor[donde].u) peor[donde] = { u, N, NRd, e, factor, hd, s: v.s, comb: p.comb };
+          if (u > peor[donde].u) peor[donde] = { u, N, NRd, e, factor, hd, s: v.s, comb: p.comb, de: { v, p, gamma, area, a, conBase } };
         };
         probar("cabeza", p.N[0], cabeza(rel(M, p.Ne[0]), ea));
         probar("centro", p.N[1], excentricidadMedia(excentricidadFabrica(rel(M / 2, p.Ne[1]), ea, grueso), grueso, hd, fluenciaFabrica(material.pieza)));
@@ -299,6 +345,11 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
   };
 
   const NOMBRE = { cabeza: "Compresión en la cabeza", centro: "Compresión a media altura", pie: "Compresión en el pie" } as const;
+  const origenCompresion = (m: MachonFabrica, donde: "cabeza" | "centro" | "pie", p: Peor): OrigenFabrica => {
+    const [al, { v, p: q0, gamma, area, a, conBase }] = [alturas.get(m.id)!, p.de!];
+    const porCaso = Float64Array.from({ length: nb }, (_, k) => (donde === "cabeza" ? v.porCaso[5 * k]! : donde === "pie" ? v.porCaso[5 * k + 1]! : (v.porCaso[5 * k]! + v.porCaso[5 * k + 1]!) / 2));
+    return { que: "compresion", donde, t, h: al.h, libre: al.libre, hd: p.hd, fk, gamma, extraordinaria: q0.extraordinaria, ejecucion, pieza: material.pieza, area, N: p.N, Ne: donde === "centro" ? q0.Ne[1] : q0.Ne[0], Nc: q0.Ne[0], D: q0.D, a, conBase, e: p.e, factor: p.factor, NRd: p.NRd, porCaso };
+  };
   let [uCompresion, seccion] = [0, undefined as SeccionFabrica | undefined];
   let uSeccion = -1;
   for (const m of c.machones) {
@@ -306,19 +357,19 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
     for (const donde of ["cabeza", "centro", "pie"] as const) {
       const p = peor[donde];
       if (p.u < 0) continue;
-      fila({ id: `compresion/${m.id}/${donde}`, descripcion: `${NOMBRE[donde]} (${m.planta})`, articulo: "DB SE-F 5.2.2 y 5.2.3", aprovechamiento: p.u, valor: `${n1(p.N)} kN/m, con e = ${n0(p.e)} mm`, limite: `${n1(p.NRd)} kN/m (Φ = ${n2(p.factor)})`, franja: m.id, l: p.s, comb: p.comb });
+      fila({ id: `compresion/${m.id}/${donde}`, descripcion: `${NOMBRE[donde]} (${m.planta})`, articulo: "DB SE-F 5.2.2 y 5.2.3", aprovechamiento: p.u, valor: `${n1(p.N)} kN/m, con e = ${n0(p.e)} mm`, limite: `${n1(p.NRd)} kN/m (Φ = ${n2(p.factor)})`, franja: m.id, l: p.s, comb: p.comb }, origenCompresion(m, donde, p));
       uCompresion = Math.max(uCompresion, p.u);
       if (p.u > uSeccion) [uSeccion, seccion] = [p.u, { machon: m.id, donde, N: p.N, e: p.e, factor: p.factor, hd: p.hd, t }];
     }
-    fila({ id: `esbeltez/${m.id}`, descripcion: `Esbeltez (${m.planta})`, articulo: "DB SE-F 5.2.6", aprovechamiento: hd / t / ESBELTEZ_MAXIMA_FABRICA, valor: `${n1(hd / t)} (hd = ${n2(hd / 1000)} m)`, limite: String(ESBELTEZ_MAXIMA_FABRICA), franja: m.id });
+    fila({ id: `esbeltez/${m.id}`, descripcion: `Esbeltez (${m.planta})`, articulo: "DB SE-F 5.2.6", aprovechamiento: hd / t / ESBELTEZ_MAXIMA_FABRICA, valor: `${n1(hd / t)} (hd = ${n2(hd / 1000)} m)`, limite: String(ESBELTEZ_MAXIMA_FABRICA), franja: m.id }, { que: "esbeltez", t, h: alturas.get(m.id)!.h, libre: alturas.get(m.id)!.libre, hd });
   }
-  fila({ id: "espesor", descripcion: "Espesor mínimo de un muro de carga", articulo: "DB SE-F 5.2.1(10)", aprovechamiento: ESPESOR_MINIMO_FABRICA / t, valor: `${n0(t)} mm`, limite: `${ESPESOR_MINIMO_FABRICA} mm` });
+  fila({ id: "espesor", descripcion: "Espesor mínimo de un muro de carga", articulo: "DB SE-F 5.2.1(10)", aprovechamiento: ESPESOR_MINIMO_FABRICA / t, valor: `${n0(t)} mm`, limite: `${ESPESOR_MINIMO_FABRICA} mm` }, { que: "espesor", t, minimo: ESPESOR_MINIMO_FABRICA, motivo: "Un muro de carga, por fino que sea lo que aguanta", articulo: "DB SE-F 5.2.1(10)" });
 
   // Lo que apoya en un punto
   const junto = new Map<string, number>();
   for (const x of c.apoyos) {
     const m = c.machones.find((y) => y.planta === x.planta && y.tramo === x.tramo && x.s >= y.desde - 0.05 && x.s <= y.hasta + 0.05);
-    const { u, comb, sigma, limite, entrega, ancho } = concentrada(x, m);
+    const { u, comb, sigma, limite, entrega, ancho, ...suya } = concentrada(x, m);
     if (comb === "") continue;
     const repetido = junto.get(`${x.objeto}@${x.planta}`) ?? 0;
     junto.set(`${x.objeto}@${x.planta}`, repetido + 1);
@@ -327,8 +378,8 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
       pendientes.push({ motivo: `No se comprueba el apoyo de ${x.objeto} en ${muro.id} (${x.planta}): su sección no tiene un ancho conocido.` });
       continue;
     }
-    fila({ id: `${id}/tension`, descripcion: `Tensión bajo el apoyo de ${x.objeto} (${x.planta}), de ${n0(ancho)} × ${n0(entrega)} mm`, articulo: "DB SE-F 5.2.7", aprovechamiento: u, valor: `${n2(sigma)} N/mm²`, limite: `${n2(limite)} N/mm²`, ...(m ? { franja: m.id } : {}), l: x.s, comb });
-    if (!x.pasa && x.tipo !== "pilar") fila({ id: `${id}/excentricidad`, descripcion: `Excentricidad del apoyo de ${x.objeto} (${x.planta})`, articulo: "DB SE-F 5.2.7(3)", aprovechamiento: (t - entrega) / 2 / (t / 4), valor: `${n0((t - entrega) / 2)} mm`, limite: `${n0(t / 4)} mm (t/4)`, ...(m ? { franja: m.id } : {}), l: x.s });
+    fila({ id: `${id}/tension`, descripcion: `Tensión bajo el apoyo de ${x.objeto} (${x.planta}), de ${n0(ancho)} × ${n0(entrega)} mm`, articulo: "DB SE-F 5.2.7", aprovechamiento: u, valor: `${n2(sigma)} N/mm²`, limite: `${n2(limite)} N/mm²`, ...(m ? { franja: m.id } : {}), l: x.s, comb }, { que: "tension", objeto: x.objeto, t, ancho, entrega, sigma, limite, fk, ...suya });
+    if (!x.pasa && x.tipo !== "pilar") fila({ id: `${id}/excentricidad`, descripcion: `Excentricidad del apoyo de ${x.objeto} (${x.planta})`, articulo: "DB SE-F 5.2.7(3)", aprovechamiento: (t - entrega) / 2 / (t / 4), valor: `${n0((t - entrega) / 2)} mm`, limite: `${n0(t / 4)} mm (t/4)`, ...(m ? { franja: m.id } : {}), l: x.s }, { que: "excentricidad", t, entrega });
   }
   function concentrada(x: ApoyoConcentrado, m: MachonFabrica | undefined) {
     const ancho = 1000 * x.ancho;
@@ -342,15 +393,22 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
     const logico = q.sup.porLogico(v, 4);
     const al = m && alturas.get(m.id)!;
     const xi = m ? factorConcentrada(material.pieza, 1000 * Math.min(x.s - m.desde, m.hasta - x.s) - ancho / 2, al!.h) : 1;
-    let r = { u: 0, comb: "", sigma: 0, limite: 0, entrega, ancho };
+    const area = m ? (m.hasta - m.desde) * muro.espesor : Infinity;
+    let r = { u: 0, comb: "", sigma: 0, limite: 0, entrega, ancho, R: 0, largo: 0, encima: 0, gamma: 0, area, xi, porCaso: new Float64Array() };
     for (const y of combinaciones) {
       const z = q.sup.partirLogico(logico, 4, y.f);
       const mas = (i: number) => z.estatica[i]! + z.sismo[i]!;
       if (Math.max(mas(0), mas(2), mas(3)) <= REACCION_MINIMA) continue;
-      const R = Math.max(mas(0) / (sigue && x.tipo !== "pilar" ? t : entrega), mas(2) / entrega, mas(3) / entrega);
+      const largos = [sigue && x.tipo !== "pilar" ? t : entrega, entrega, entrega];
+      const R = Math.max(mas(0) / largos[0]!, mas(2) / entrega, mas(3) / entrega);
       const sigma = (1000 * R) / ancho + Math.max(0, mas(1)) / t;
-      const limite = xi * fdFabrica(fk, y.extraordinaria ? hipotesis.gammaExtraordinaria : hipotesis.gamma, m ? (m.hasta - m.desde) * muro.espesor : Infinity);
-      if (sigma / limite > r.u) r = { u: sigma / limite, comb: y.comb, sigma, limite, entrega, ancho };
+      const gamma = y.extraordinaria ? hipotesis.gammaExtraordinaria : hipotesis.gamma;
+      const limite = xi * fdFabrica(fk, gamma, area);
+      if (sigma / limite > r.u) {
+        const i = [mas(0) / largos[0]!, mas(2) / entrega, mas(3) / entrega].indexOf(R);
+        const j = [0, 2, 3][i]!;
+        r = { u: sigma / limite, comb: y.comb, sigma, limite, entrega, ancho, R: mas(j), largo: largos[i]!, encima: Math.max(0, mas(1)), gamma, area, xi, porCaso: Float64Array.from({ length: nb }, (_, k) => v[4 * k + j]!) };
+      }
     }
     return r;
   }
@@ -392,14 +450,14 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
     const alturasEdificio = q.fisico.plantas.filter((p, i) => p.tipo !== "escalon" && (cotas[i] ?? 0) > 1e-6).length;
     if (llega(ab, 0.08) || llega(ac, 0.08)) {
       const maximo = llega(ab, 0.12) || ac > 0.12 + 1e-9 ? 2 : 4;
-      fila({ id: "sismo/alturas", descripcion: "Plantas de un edificio con muros de carga de fábrica", articulo: "NCSE-02 1.2.3 y 4.4.1", aprovechamiento: alturasEdificio / maximo, valor: String(alturasEdificio), limite: `${maximo} (ab = ${n2(ab)} g, ac = ${n2(ac)} g)` });
+      fila({ id: "sismo/alturas", descripcion: "Plantas de un edificio con muros de carga de fábrica", articulo: "NCSE-02 1.2.3 y 4.4.1", aprovechamiento: alturasEdificio / maximo, valor: String(alturasEdificio), limite: `${maximo} (ab = ${n2(ab)} g, ac = ${n2(ac)} g)` }, { que: "limite", valor: alturasEdificio, limite: maximo, unidad: "", queValor: "Plantas del edificio sobre la rasante", articulo: "NCSE-02 1.2.3 y 4.4.1" });
     }
     const alto = llega(ac, 0.12);
     const minimo = exterior ? (alto ? (esBloque(material.pieza) ? 180 : 240) : 140) : alto ? 140 : 120;
-    fila({ id: "sismo/espesor", descripcion: `Espesor mínimo con sismo de un muro ${exterior ? "exterior" : "interior"}`, articulo: "NCSE-02 4.4.1", aprovechamiento: minimo / t, valor: `${n0(t)} mm`, limite: `${minimo} mm` });
+    fila({ id: "sismo/espesor", descripcion: `Espesor mínimo con sismo de un muro ${exterior ? "exterior" : "interior"}`, articulo: "NCSE-02 4.4.1", aprovechamiento: minimo / t, valor: `${n0(t)} mm`, limite: `${minimo} mm` }, { que: "espesor", t, minimo, motivo: `Con sismo, un muro ${exterior ? "exterior" : "interior"} de esta fábrica`, articulo: "NCSE-02 4.4.1" });
     if (llega(ac, 0.08)) {
       const h = Math.max(0, ...[...alturas.values()].map((x) => x.h));
-      fila({ id: "sismo/altura", descripcion: "Altura de la planta con sismo", articulo: "NCSE-02 4.4.1", aprovechamiento: h / (20 * t), valor: `${n2(h / 1000)} m`, limite: `${n2((20 * t) / 1000)} m (20 veces el espesor)` });
+      fila({ id: "sismo/altura", descripcion: "Altura de la planta con sismo", articulo: "NCSE-02 4.4.1", aprovechamiento: h / (20 * t), valor: `${n2(h / 1000)} m`, limite: `${n2((20 * t) / 1000)} m (20 veces el espesor)` }, { que: "limite", valor: h, limite: 20 * t, unidad: "mm", queValor: "Altura libre de la planta más alta; su límite, 20 veces el espesor", articulo: "NCSE-02 4.4.1" });
       diagnosticos.push({
         codigo: "comprobacion/fabrica-sismo-mixta",
         severidad: "aviso",
@@ -416,10 +474,10 @@ export function comprobarFabrica(q: Consultas, muro: Muro, material: Extract<Mat
         return [{ m, L: 1000 * (m.hasta - m.desde), min: primero || ultimo ? 800 : 600 }];
       });
       const peor = largos.reduce<(typeof largos)[number] | null>((a, b) => (!a || b.min / b.L > a.min / a.L ? b : a), null);
-      if (peor) fila({ id: "sismo/huecos", descripcion: peor.min === 800 ? "Distancia de un hueco a la esquina" : "Distancia entre huecos", articulo: "NCSE-02 4.4.2", aprovechamiento: peor.min / peor.L, valor: `${n0(peor.L)} mm`, limite: `${peor.min} mm`, franja: peor.m.id });
+      if (peor) fila({ id: "sismo/huecos", descripcion: peor.min === 800 ? "Distancia de un hueco a la esquina" : "Distancia entre huecos", articulo: "NCSE-02 4.4.2", aprovechamiento: peor.min / peor.L, valor: `${n0(peor.L)} mm`, limite: `${peor.min} mm`, franja: peor.m.id }, { que: "limite", valor: peor.L, limite: peor.min, unidad: "mm", queValor: "Largo del machón más corto", articulo: "NCSE-02 4.4.2", alReves: true });
       const h = Math.max(0, ...[...alturas.values()].map((x) => x.h));
       const cuadrado = (40 * t) ** 2 - h * h;
-      if (cuadrado <= 0) fila({ id: "sismo/diagonal", descripcion: "Diagonal de un paño entre refuerzos", articulo: "NCSE-02 4.4.4", aprovechamiento: h / (40 * t), valor: `más de ${n2(h / 1000)} m`, limite: `${n2((40 * t) / 1000)} m (40 veces el espesor)` });
+      if (cuadrado <= 0) fila({ id: "sismo/diagonal", descripcion: "Diagonal de un paño entre refuerzos", articulo: "NCSE-02 4.4.4", aprovechamiento: h / (40 * t), valor: `más de ${n2(h / 1000)} m`, limite: `${n2((40 * t) / 1000)} m (40 veces el espesor)` }, { que: "limite", valor: h, limite: 40 * t, unidad: "mm", queValor: "La altura sola ya pasa de lo que admite la diagonal del paño: 40 veces el espesor", articulo: "NCSE-02 4.4.4" });
       else
         diagnosticos.push({
           codigo: "comprobacion/fabrica-refuerzos",

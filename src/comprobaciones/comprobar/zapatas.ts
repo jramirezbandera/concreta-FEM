@@ -40,6 +40,7 @@ import { calcIsolatedFooting, posicionPilar, vigasActivas, type IsolatedFootingR
 import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calculations/types.ts";
 import { DATOS_ARMADO, tipoZapata, type DatosArmado, type ParrillaZapata, type Zapata } from "../armado.ts";
 import type { CargaZapata, DemandasZapata, EscalarCombinado } from "../demandas/zapatas.ts";
+import { limiteDe, valorDe } from "../cifras.ts";
 import { deslizamientoGiro, filasTerrenoSituacion } from "../terrenoSituacion.ts";
 
 /** Una viga centradora que se separa más que esto (grados) de la perpendicular al lindero no se le da al módulo. */
@@ -182,6 +183,14 @@ export interface OpcionesComprobarZapata {
   parar?: boolean;
   /** Empezar por esta terna. */
   primero?: { grupo: "geo" | "elu"; i: number };
+  /** JU4: aquí se apunta de qué sale cada fila (por su id): la entrada del módulo y la carga (la justificación). */
+  ver?: Map<string, OrigenFilaZapata>;
+}
+
+/** JU4: la llamada al módulo que da una fila y la carga del pilar de la que sale. */
+export interface OrigenFilaZapata {
+  entrada: IsolatedFootingInputs;
+  carga: CargaZapata;
 }
 
 /** Una zapata con dimensiones y parrilla inferior: la que se puede comprobar. */
@@ -262,10 +271,7 @@ function grupoDe(id: string, r: CheckRow): GrupoZapata {
   return `inferior-${d}`;
 }
 
-const UNIDAD: Record<string, string> = { soilPressure: "kPa", stress: "MPa", linearLoad: "kN/m" };
-const num = (x: number) => (Math.abs(x) >= 100 ? x.toFixed(0) : x.toFixed(Math.abs(x) >= 10 ? 1 : 2)).replace(".", ",");
-export const valorDe = (r: CheckRow): string | undefined => r.value ?? r.valueStr ?? (r.valueNum !== undefined ? `${num(r.valueNum)}${r.valueQty ? ` ${UNIDAD[r.valueQty] ?? ""}`.trimEnd() : ""}` : undefined);
-export const limiteDe = (r: CheckRow): string | undefined => r.limit ?? r.limitStr ?? (r.limitNum !== undefined ? `${num(r.limitNum)}${r.limitQty ? ` ${UNIDAD[r.limitQty] ?? ""}`.trimEnd() : ""}` : undefined);
+export { limiteDe, valorDe };
 
 /** Lo que va igual en las tres llamadas: la geometría, los materiales, el terreno y la armadura, en los ejes del módulo. */
 export function entradaBase(D: DemandasZapata, z: ZapataCompleta, d: DatosZapata, o: Orientacion, vigas: { x?: number; y?: number }): IsolatedFootingInputs {
@@ -556,7 +562,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
   const armaduraCarga: { x?: ArmaduraCarga; y?: ArmaduraCarga } = {};
   let primera: ComprobacionZapata["primera"];
   let parado = false;
-  const tomar = (rs: readonly CheckRow[], quiere: (id: string) => boolean, comb: string, terna: { grupo: "geo" | "elu"; i: number }) => {
+  const tomar = (rs: readonly CheckRow[], quiere: (id: string) => boolean, comb: string, terna: { grupo: "geo" | "elu"; i: number }, entrada: IsolatedFootingInputs) => {
     let falla = false;
     for (const r of rs) {
       if (r.status === "neutral" || !quiere(r.id)) continue;
@@ -565,7 +571,10 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
       const f: FilaZapata = { id, descripcion: aZapata(o, r.description), articulo: r.article, aprovechamiento: u, estado: r.status, comb, grupo: grupoDe(id, r), ...(valorDe(r) ? { valor: valorDe(r) } : {}), ...(limiteDe(r) ? { limite: limiteDe(r) } : {}), ...(r.status === "warn" && u >= 1 ? { informativa: true as const } : {}) };
       const prev = filas.get(id);
       const peso = (x: FilaZapata) => (x.estado === "fail" ? 1 : 0);
-      if (!prev || peso(f) > peso(prev) || (peso(f) === peso(prev) && f.aprovechamiento > prev.aprovechamiento)) filas.set(id, f);
+      if (!prev || peso(f) > peso(prev) || (peso(f) === peso(prev) && f.aprovechamiento > prev.aprovechamiento)) {
+        filas.set(id, f);
+        op.ver?.set(id, { entrada, carga: (terna.grupo === "geo" ? geo : elu)[terna.i]! });
+      }
       if (r.status === "fail") falla = true;
     }
     if (falla && !primera) primera = terna;
@@ -606,7 +615,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     const r = delTerreno(inp, c.comb, (id) => FILAS_TERRENO.has(id));
     if (!r) return;
     // R5 (F14): el vuelco con los coeficientes de su situación
-    tomar(filasTerrenoSituacion(r.checks, c.situacion), (id) => FILAS_TERRENO.has(id), c.comb, { grupo: "geo", i });
+    tomar(filasTerrenoSituacion(r.checks, c.situacion), (id) => FILAS_TERRENO.has(id), c.comb, { grupo: "geo", i }, inp);
     if (!presion || r.qb > presion.qb) presion = { qb: r.qb, sigmaMax: r.sigma_max, sigmaMin: r.sigma_min, distribucion: r.distributionType, fraccionApoyada: r.loaded_area_fraction, tensionAdmisible: sigma, comb: c.comb };
     r.dN.forEach((dN, k) => dN !== null && descargar("geo", k === 0 ? "x" : "y", c.comb, dN));
     if (parado) return;
@@ -615,12 +624,12 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     if (Mz > MZ_MINIMO) {
       const g = deslizamientoGiro(m.H, Mz, r.Rd, r.Beq, r.Leq, c.situacion);
       const u = g.aprovechamiento;
-      tomar([{ id: FILA_GIRO, description: "Deslizamiento con el par alrededor de la vertical (rozamiento de la base)", value: g.valor, limit: g.limite, utilization: u, status: Number.isFinite(u) ? toStatus(u) : "fail", article: "CTE DB-SE-C 4.2.2.1.2 (tabla 2.1)" }], () => true, c.comb, { grupo: "geo", i });
+      tomar([{ id: FILA_GIRO, description: "Deslizamiento con el par alrededor de la vertical (rozamiento de la base)", value: g.valor, limit: g.limite, utilization: u, status: Number.isFinite(u) ? toStatus(u) : "fail", article: "CTE DB-SE-C 4.2.2.1.2 (tabla 2.1)" }], () => true, c.comb, { grupo: "geo", i }, inp);
     }
     if (parado || !(m.H > 0)) return;
     const rd = delTerreno({ ...inp, H: m.H }, c.comb, (id) => id === FILA_DESLIZAMIENTO);
     // R5 (F14): γR de su situación
-    if (rd) tomar(filasTerrenoSituacion(rd.checks, c.situacion), (id) => id === FILA_DESLIZAMIENTO, c.comb, { grupo: "geo", i });
+    if (rd) tomar(filasTerrenoSituacion(rd.checks, c.situacion), (id) => id === FILA_DESLIZAMIENTO, c.comb, { grupo: "geo", i }, { ...inp, H: m.H });
   };
   const armado = (c: CargaZapata, i: number) => {
     const m = delModulo(c);
@@ -628,12 +637,13 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
       for (const y of cen.lista) y.incompleta ??= `en ${c.comb} el pilar tira de la zapata (N = ${m.N.toFixed(1).replace(".", ",")} kN) y los esfuerzos de la viga en esa combinación no se conocen`;
       return void (tira = !tira || m.N < tira.N ? { N: m.N, comb: c.comb } : tira);
     }
-    const r = llamar({ ...e0, loadsAreFactored: true, N: m.N, Mx: m.Mx, My: m.My, H: 0 }, c.comb);
+    const inp = { ...e0, loadsAreFactored: true, N: m.N, Mx: m.Mx, My: m.My, H: 0 };
+    const r = llamar(inp, c.comb);
     if (!r) {
       for (const y of cen.lista) y.incompleta ??= `el módulo de zapatas no admite la combinación ${c.comb} y los esfuerzos de la viga en ella no se conocen`;
       return;
     }
-    tomar(r.checks, (id) => !FILAS_TERRENO.has(id) && id !== FILA_DESLIZAMIENTO, c.comb, { grupo: "elu", i });
+    tomar(r.checks, (id) => !FILAS_TERRENO.has(id) && id !== FILA_DESLIZAMIENTO, c.comb, { grupo: "elu", i }, inp);
     // Lo que pide la carga en cada dirección que se comprueba (en los ejes de la zapata)
     for (const k of ["x", "y"] as const) {
       if (!r.checks.some((x) => x.status !== "neutral" && (x.id === `biela-tirante-${k}` || x.id === `flexion-${k}`))) continue;

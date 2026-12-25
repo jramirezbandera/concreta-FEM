@@ -187,7 +187,7 @@ export function vanoDe(d: DemandasVigaCimentacion): DemandasVano | { motivo: str
 }
 
 /** La viga como la ve el módulo de vigas: su sección rectangular y su hormigón. */
-function comoViga(d: DemandasVigaCimentacion, b: number, h: number, fck: number): DemandasViga {
+export function comoViga(d: Pick<DemandasVigaCimentacion, "id">, b: number, h: number, fck: number): DemandasViga {
   const seccion = { id: `${dec(b, 2)} × ${dec(h, 2)}`, forma: "rectangular", b, h, material: "hormigon" } as unknown as Seccion;
   const material = { id: `HA-${fck}`, tipo: "hormigon", fck } as Material;
   return { viga: d.id, seccion, material, axilSinValor: true, situaciones: [], combinaciones: 0, vanos: [] };

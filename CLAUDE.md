@@ -1817,6 +1817,13 @@
   - **Quien lea `cerco` de `seccionVigaArmada`** tiene que mirar `gancho`: entonces no es un rectángulo cerrado.
   - **Por confirmar por el usuario:** los 15 cm. Los bancos de Chrome no se han pasado.
 - **2026-12-25: de un pórtico a otro sin salir del banco de armado** (de la prueba de uso; `comprobaciones.md` §8.68). Flechas a los lados del nombre, con el número de los planos (`porticosNumerados`); en los demás tipos, de fila en fila. El cuadro de pilares ya no se queda tapado por el panel de abajo maximizado.
+- **2026-12-25: JU1 a JU5 hechos, cada comprobación se despliega** (pedido por el usuario; `docs/fem3d/justificacion.md` §7). Un clic en su fila enseña lo solicitado y lo que aguanta, de qué hipótesis sale y, en lo que ya lo tiene, el desarrollo paso a paso con su artículo. El cálculo no cambia.
+  - **La justificación no calcula por su cuenta** (`src/comprobaciones/justificar/`): cada paso se evalúa y se compara con el valor del módulo, y si no cuadra sale un error en lugar de la explicación. Quien cambie una comprobación cambia también su desarrollo, y quien añada una fila apunta con qué la ha sacado (`apuntar`, `origenFila.ts`): si no, la app dice que no lo tiene. Lo vigilan `src/visor/justificacion*.test.ts`.
+  - **JU3, los pilares de hormigón y el punzonamiento, el mismo día** (§8): todas sus filas, también en las puntas de los muros. Lo vigila además `justificar/justificar.test.ts`, con piezas al azar.
+  - **Corregido (JU3-1):** un pilar con cercos de otro diámetro en el pie o la cabeza se comprobaba a tracción y a torsión con las barras de la primera sección.
+  - **JU4, las losas y las zapatas aisladas, el mismo día** (§9).
+  - **JU5, lo demás, el mismo día** (§10): el acero, la madera, las viguetas y las chapas, los muros de hormigón y de fábrica, toda la cimentación, los encepados y las escaleras.
+  - **Sin desarrollo:** el incendio. Sigue JU6 (la hoja de la pieza en PDF y en `fem`). Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

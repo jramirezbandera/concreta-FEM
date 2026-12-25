@@ -26,6 +26,7 @@ import { comprobarVanoMadera, exigenciaActiva, incendioVanoMadera } from "./made
 import { esMadera, piezaMadera, type ContextoMadera } from "./madera/pieza.ts";
 import { mezclarPortico, type VanoPropuesto } from "./armar/mezclaVigas.ts";
 import { datosDespiece, porticosDe, type VanoPortico } from "./porticos.ts";
+import { cifrasDe } from "./cifras.ts";
 
 /** El armado de las vigas del proyecto: por viga, el de cada vano en su orden (null, el que no lo tiene). */
 export type ArmadoVigas = Record<string, (ArmadoVanoViga | null)[]>;
@@ -38,6 +39,9 @@ export interface FilaResumenViga {
   /** null si la fila falla sin cociente. */
   aprovechamiento: number | null;
   estado: FilaViga["estado"];
+  /** JU1: lo solicitado y su límite, escritos (`cifras.ts`). */
+  valor?: string;
+  limite?: string;
   comb?: string;
   /** Estación de la demanda a lo largo de la viga, m. */
   s?: number;
@@ -101,6 +105,8 @@ export interface OpcionesVigas {
   madera?: ContextoMadera;
   /** Fase IN: la resistencia al fuego (`obra.incendio` y `armado.incendio`). Sin ninguna escrita, no se comprueba. */
   incendio?: ContextoIncendio;
+  /** JU5: lo comprobado de cada vano de acero o de madera, con sus filas enteras (`origenDe`). */
+  ver?: (viga: string, vano: number, c: ComprobacionVano, d: DemandasViga) => void;
   /** Al proponer, corridas y refuerzos de diámetros distintos (CO2-n). `false`, una armadura por zona, como antes (para medir). */
   mezclar?: boolean;
 }
@@ -113,6 +119,7 @@ const fila = (f: FilaViga): FilaResumenViga => ({
   articulo: f.articulo,
   aprovechamiento: finito(f.aprovechamiento),
   estado: f.estado,
+  ...cifrasDe(f.fila),
   ...(f.comb ? { comb: f.comb } : {}),
   ...(f.s !== undefined ? { s: f.s } : {}),
   ...(f.pesimos ? { pesimos: true as const } : {}),
@@ -174,6 +181,7 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
         const vu = vuelcoVano(q, id, v, op.acero?.[id]);
         const c = comprobarVanoAcero(d.valor, v, vu.valido ? vu.valor : null, op.acero?.[id], { flechaActiva: datos?.flechaActiva ?? DATOS_ARMADO.flechaActiva });
         resumen.llamadas += c.llamadas;
+        op.ver?.(id, v.indice, c, d.valor);
         const p = perfilAcero(d.valor.seccion, d.valor.material);
         const m = manda(c);
         return {
@@ -191,6 +199,7 @@ export function* pasosVigas(q: Consultas, armado: ArmadoVigas | undefined, datos
       if (esMadera(d.valor.material)) {
         const c = comprobarVanoMadera(q, d.valor, v, op.madera, { flechaActiva: datos?.flechaActiva ?? DATOS_ARMADO.flechaActiva });
         resumen.llamadas += c.llamadas;
+        op.ver?.(id, v.indice, c, d.valor);
         const p = piezaMadera(d.valor.seccion, d.valor.material);
         const m = manda(c);
         return {

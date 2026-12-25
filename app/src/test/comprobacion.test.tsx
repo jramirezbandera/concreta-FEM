@@ -367,7 +367,14 @@ describe("CO6 · DOM: Comprobación", () => {
     expect(document.querySelector("[data-estado-ficha]")!.textContent).toBe("Cumple");
     // En el banco, las comprobaciones a lo ancho (dónde y con qué combinación) y los esfuerzos del tramo con la combinación de cada pésimo
     const ancha = document.querySelector("[data-banco-armado] [data-filas-modulo][data-ancha]")!;
-    expect(within(ancha as HTMLElement).getAllByRole("columnheader").map((x) => x.textContent)).toEqual(["Comprobación", "Dónde", "Combinación", "Aprov."]);
+    expect(within(ancha as HTMLElement).getAllByRole("columnheader").map((x) => x.textContent)).toEqual(["Comprobación", "Valor", "Límite", "Dónde", "Combinación", "Aprov."]);
+    // JU1: un clic en la que manda la despliega debajo, con lo solicitado por hipótesis; otro la pliega
+    const abrir = ancha.querySelector<HTMLButtonElement>("tr[data-manda] .ju-abrir")!;
+    fireEvent.click(abrir);
+    expect(abrir.getAttribute("aria-expanded")).toBe("true");
+    await waitFor(() => expect(ancha.querySelectorAll("[data-desglose] tbody tr").length).toBeGreaterThan(0), { timeout: 60_000 });
+    fireEvent.click(abrir);
+    expect(ancha.querySelector("[data-justificacion]")).toBeNull();
     await waitFor(() => expect(document.querySelectorAll("[data-ternas-tramo] tbody tr").length).toBe(8), { timeout: 60_000 });
     expect(document.querySelector('[data-ternas-tramo] [data-terna="cabeza N-"]')!.textContent).toMatch(/ELU/);
     // §8.11: el croquis de la sección, con las barras del armado, que sigue a lo que se escribe; §8.55: se guarda solo y queda fijado

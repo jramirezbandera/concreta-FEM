@@ -31,6 +31,7 @@ import { dec } from "../concreta/lib/units/format.ts";
 import type { SteelColumnInputs } from "../concreta/data/defaults.ts";
 import { areaCortanteY, GAMMA_M0, limiteElastico, perfilAcero, tensionTorsion, type DatosAcero, type PerfilAcero } from "../acero/perfil.ts";
 import type { Demanda, DemandasTramo } from "../demandas/pilares.ts";
+import { apuntar } from "../origenFila.ts";
 import { fundirTrozos, type ComprobacionTramo, type Extremo, type FilaPilar, type Pendiente } from "./pilares.ts";
 
 /** Por debajo de esto (kN, kN·m), un esfuerzo es cero. */
@@ -66,6 +67,17 @@ export function entradaColumna(p: PerfilAcero, Ly: number, Lz: number, betaY: nu
   };
 }
 
+/** JU5: con qué se comprueba una sección como pilar: el perfil, sus longitudes (m), sus β y la demanda. */
+export interface OrigenColumna {
+  que: "columna";
+  p: PerfilAcero;
+  Ly: number;
+  Lz: number;
+  betaY: number;
+  betaZ: number;
+  d: Demanda;
+}
+
 export interface OpcionesPiezaAcero {
   /** La pieza sólo trabaja a tracción (un tirante): la esbeltez no es una comprobación suya. */
   soloTraccion?: boolean;
@@ -79,12 +91,13 @@ export class FilasAcero {
   readonly pendientes = new Map<string, Pendiente>();
   llamadas = 0;
 
-  poner(fila: CheckRow, d: Demanda, extremo: Extremo): void {
+  poner(fila: CheckRow, d: Demanda, extremo: Extremo, origen?: unknown): void {
     const informativa = fila.status === "neutral";
     const u = informativa ? 0 : fila.utilization;
     const previa = this.filas.get(fila.id);
     // De las informativas (la clase), la de la clase más alta
     if (previa && (informativa ? (fila.tag ?? "") <= (previa.fila.tag ?? "") : !(u > previa.aprovechamiento))) return;
+    if (origen) apuntar(fila, origen);
     this.filas.set(fila.id, {
       id: fila.id,
       descripcion: fila.description,
@@ -112,8 +125,9 @@ export class FilasAcero {
  * de la tracción, el cortante y la torsión.
  */
 export function comprobarDemandaAcero(r: FilasAcero, p: PerfilAcero, Ly: number, Lz: number, betaY: number, betaZ: number, d: Demanda, extremo: Extremo, op: OpcionesPiezaAcero = {}): void {
+  const origen: OrigenColumna = { que: "columna", p, Ly, Lz, betaY, betaZ, d };
   const poner = (f: CheckRow) => {
-    if (!op.solo || op.solo(f.id)) r.poner(f, d, extremo);
+    if (!op.solo || op.solo(f.id)) r.poner(f, d, extremo, origen);
   };
   const [N, Vy, Vz, T, My, Mz] = d.esfuerzos as [number, number, number, number, number, number];
   const s = p.seccion;

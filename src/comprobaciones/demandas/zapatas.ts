@@ -104,6 +104,8 @@ export interface DemandasZapata {
    * centradoras, también con los dos.
    */
   porCasoSinDescarga?(h: number): Float64Array;
+  /** Fase ZT: como `porCaso`, con el axil entero del pilar (sin lo que se llevan las vigas de cimentación del modelo). */
+  porCasoPilar?(h: number): Float64Array;
   /**
    * A3-5: una magnitud escalar por caso base (`v[k]`, lineal en las cargas: la descarga de una viga
    * centradora, la reacción del terreno), en cada combinación de cada grupo: su valor; con el sismo del
@@ -366,6 +368,7 @@ export function demandasZapata(q: Consultas, id: string): Respuesta<DemandasZapa
       combinaciones: { geo: cg.valor.length, elu: ce.valor.length },
       cargas,
       porCaso,
+      ...(Rpilar ? { porCasoPilar: (h: number) => porCasoDe(Rpilar!, h, "pilar") } : {}),
       cargasCon,
       combinarEscalar,
     },

@@ -28,6 +28,7 @@ import { E_ACERO, GAMMA_M0, GAMMA_M1, G_ACERO, limiteElastico, perfilAcero, tens
 import type { VuelcoVano } from "../demandas/vigasAcero.ts";
 import type { DemandasVano, DemandasViga, FlechaVano, ZonaViga } from "../demandas/vigas.ts";
 import { comprobarDemandaAcero, FilasAcero } from "./pilaresAcero.ts";
+import { apuntar } from "../origenFila.ts";
 import { losQueMandan } from "../demandas/interaccion.ts";
 import { interaccionZona, type ComprobacionVano, type FilaViga, type PendienteViga } from "./vigas.ts";
 
@@ -98,6 +99,22 @@ export function vuelcoTramo(p: PerfilAcero, base: SteelBeamResult, L: number, ME
   return { Mcr, MbRd: (chi * W * fy) / GAMMA_M1 / 1e6, MEd, C1, lambda, chi };
 }
 
+/** JU5: de qué sale cada fila de una viga de acero (las de su axil, `OrigenColumna`). */
+export type OrigenVigaAcero =
+  | { que: "seccion"; p: PerfilAcero; L: number; My: number; Vz: number; e: { comb: string; s: number; esfuerzos?: readonly number[] } | null }
+  | { que: "torsion"; p: PerfilAcero; T: number; e: { comb: string; s: number; esfuerzos: readonly number[] } }
+  | { que: "vuelco"; p: PerfilAcero; base: SteelBeamResult; c: VuelcoComprobado; L: number; cinco: readonly number[]; ala: "superior" | "inferior"; otraFija: boolean };
+/** La flecha de una viga o una barra de acero, elástica (m). */
+export interface OrigenFlecha {
+  que: "flecha";
+  f: FlechaVano;
+  valor: number;
+  s: number;
+  comb: string;
+  denominador: number;
+  activa: boolean;
+}
+
 export interface OpcionesVanoAcero {
   /** El denominador de la flecha activa admisible (`obra.armado.flechaActiva`; por defecto, 400). */
   flechaActiva?: number;
@@ -111,11 +128,12 @@ export function comprobarVanoAcero(d: DemandasViga, v: DemandasVano, vuelco: Vue
   const pendiente = (motivo: string, zona?: ZonaViga) => {
     if (!pendientes.has(motivo)) pendientes.set(motivo, { motivo, ...(zona ? { zona } : {}) });
   };
-  const anotar = (fila: CheckRow, zona?: ZonaViga, e?: { comb: string; s: number; pesimos?: true } | null, id = fila.id) => {
+  const anotar = (fila: CheckRow, zona?: ZonaViga, e?: { comb: string; s: number; pesimos?: true } | null, id = fila.id, origen?: OrigenVigaAcero) => {
     const informativa = fila.status === "neutral";
     const u = informativa ? 0 : fila.utilization;
     const previa = filas.get(id);
     if (previa && (informativa ? (fila.tag ?? "") <= (previa.fila.tag ?? "") : !(u > previa.aprovechamiento))) return;
+    if (origen) apuntar(fila, origen);
     filas.set(id, {
       id,
       ...(zona ? { zona } : {}),
@@ -163,18 +181,18 @@ export function comprobarVanoAcero(d: DemandasViga, v: DemandasVano, vuelco: Vue
       llamadas++;
       if (!r.valid) {
         pendiente(`el módulo de vigas de acero no comprueba la sección: ${r.error ?? "entrada no válida"}`, z.zona);
-        for (const f of r.checks) if (f.id === "classification") anotar(f, z.zona, e);
+        for (const f of r.checks) if (f.id === "classification") anotar(f, z.zona, e, f.id, { que: "seccion", p, L, My, Vz, e });
         continue;
       }
       base ??= r;
-      for (const f of r.checks) if (DE_SECCION.has(f.id)) anotar(f, z.zona, e);
+      for (const f of r.checks) if (DE_SECCION.has(f.id)) anotar(f, z.zona, e, f.id, { que: "seccion", p, L, My, Vz, e });
     }
   if (!base) {
     // Sin esfuerzos (o con la sección sin comprobar): la sección sola, para la clase y el vuelco
     const r = calcSteelBeam(entradaViga(p, L, 0, 0, 0));
     llamadas++;
     if (r.valid) base = r;
-    for (const f of r.checks) if (f.id === "classification") anotar(f);
+    for (const f of r.checks) if (f.id === "classification") anotar(f, undefined, null, f.id, { que: "seccion", p, L, My: 0, Vz: 0, e: null });
   }
 
   // ─── El axil, la flexión lateral, el cortante lateral y la torsión ───────────────────────────
@@ -206,7 +224,7 @@ export function comprobarVanoAcero(d: DemandasViga, v: DemandasVano, vuelco: Vue
     const T = Math.abs(z.torsion.valor);
     if (!(T > MINIMO)) continue;
     const t = T * tensionTorsion(s);
-    anotar(makeCheck("torsion", "Torsión uniforme  τt,Ed / (fy/√3/γM0)", t, tau, `${dec(t, 1)} N/mm²`, `${dec(tau, 1)} N/mm²`, "CE Anejo 22 §6.2.7"), z.zona, z.torsion);
+    anotar(makeCheck("torsion", "Torsión uniforme  τt,Ed / (fy/√3/γM0)", t, tau, `${dec(t, 1)} N/mm²`, `${dec(tau, 1)} N/mm²`, "CE Anejo 22 §6.2.7"), z.zona, z.torsion, "torsion", { que: "torsion", p, T, e: z.torsion });
   }
 
   // ─── El vuelco, ala por ala ──────────────────────────────────────────────────────────────────
@@ -223,7 +241,7 @@ export function comprobarVanoAcero(d: DemandasViga, v: DemandasVano, vuelco: Vue
       const signo = ala === "superior" ? 1 : -1;
       // Con la otra ala sujeta en continuo, donde ésta tracciona no vuelca nada; con las dos libres, la ley entera (la pieza vuelca como un todo)
       const otraFija = !((ala === "superior" ? vuelco.lcrInf : vuelco.lcrSup) > 0);
-      let peor: { c: VuelcoComprobado; comb: string; s: number; a: number; b: number } | null = null;
+      let peor: { c: VuelcoComprobado; comb: string; s: number; a: number; b: number; cinco: readonly number[] } | null = null;
       let seVuelca = true;
       for (const t of vuelco.tramos) {
         if (t.ala !== ala) continue;
@@ -239,13 +257,13 @@ export function comprobarVanoAcero(d: DemandasViga, v: DemandasVano, vuelco: Vue
             seVuelca = false;
             continue;
           }
-          if (!peor || c.MEd / c.MbRd > peor.c.MEd / peor.c.MbRd) peor = { c, comb: l.comb, s: signo > 0 ? l.sMax : l.sMin, a: t.desde, b: t.hasta };
+          if (!peor || c.MEd / c.MbRd > peor.c.MEd / peor.c.MbRd) peor = { c, comb: l.comb, s: signo > 0 ? l.sMax : l.sMin, a: t.desde, b: t.hasta, cinco: l.cinco };
         }
       }
       if (peor) {
         const { c } = peor;
         const descripcion = `Vuelco del ala ${ala}  Mb,Rd (tramo ${dec(peor.a, 2)}–${dec(peor.b, 2)} m, C1 = ${dec(c.C1, 2)}, λ̄LT = ${dec(c.lambda, 2)}, χLT = ${dec(c.chi, 2)})`;
-        anotar(makeCheckQty(id, descripcion, c.MEd, c.MbRd, "moment", articulo), undefined, { comb: peor.comb, s: peor.s });
+        anotar(makeCheckQty(id, descripcion, c.MEd, c.MbRd, "moment", articulo), undefined, { comb: peor.comb, s: peor.s }, id, { que: "vuelco", p, base, c, L: peor.b - peor.a, cinco: peor.cinco, ala, otraFija });
       } else if (!seVuelca) anotar(makeCheckNeutral(id, `Vuelco del ala ${ala}: la sección es cerrada`, "NO VUELCA", articulo));
       else anotar(makeCheckNeutral(id, `Vuelco del ala ${ala}: no se comprime en ninguna combinación`, "SIN COMPRESIÓN", articulo));
     }
@@ -273,6 +291,7 @@ export function flechasAcero(f: FlechaVano, flechaActiva: number): { fila: Check
     const adm = f.luz / denominador;
     const u = adm > 0 ? x.valor / adm : Infinity;
     const row: CheckRow = { id, description, value: `δ = ${dec(1000 * x.valor, 1)} mm`, limit: `${f.voladizo ? "2L" : "L"}/${denominador} = ${dec(1000 * adm, 1)} mm`, utilization: u, status: toStatus(u), article };
+    apuntar(row, { que: "flecha", f, valor: x.valor, s: x.s, comb: x.comb, denominador, activa: id === "flecha-activa" } satisfies OrigenFlecha);
     return { fila: row, comb: x.comb, s: x.s };
   };
   return [

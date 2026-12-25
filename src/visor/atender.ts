@@ -9,7 +9,7 @@ import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { DatosArmado as DatosArmadoObra } from "../comprobaciones/armado.ts";
 import { agotar } from "../comprobaciones/pasos.ts";
 import type { Consultas } from "../compilador/consultas.ts";
-import { claveAlDia, datosComprobacion, datosComprobaciones, datosPortico, esfuerzosPortico, esfuerzosTramoPilar, faltanAlDia, pasosAlDia, pasosArmar, pasosInforme, obraZapatasDe, ponerObraZapatas, type ObraZapatas, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
+import { claveAlDia, datosComprobacion, datosComprobaciones, datosJustificacion, datosPortico, esfuerzosPortico, esfuerzosTramoPilar, faltanAlDia, pasosAlDia, pasosArmar, pasosInforme, obraZapatasDe, ponerObraZapatas, type ObraZapatas, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
 import type { OpcionesCompilacion, ModeloFisico } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { datosEscaleras } from "./escaleras.ts";
@@ -95,6 +95,8 @@ export class Atendedor {
         });
       case "comprobacion":
         return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(datosComprobacion(s, p.de, p.clave, p.armado)));
+      case "justificacion":
+        return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(datosJustificacion(s, p.de, p.clave, p.fila, p.armado)));
       case "punzonamiento-3d":
         return this.conAlDia(s, p.datos, "punzonamiento", p.armado, undefined, () => de(punzonamiento3D(s, p.armado)));
       case "nudos":
@@ -302,10 +304,10 @@ export class Atendedor {
         return de(datosPilares(s, p.planta, p.combinaciones, p.malla));
       case "pilar":
         return de(datosPilar(s, p.id, p.combinaciones));
-      case "vigas":
-        return de(datosVigas(s, p.planta, p.combinaciones));
       case "escaleras":
         return de(datosEscaleras(s, p.combinaciones));
+      case "vigas":
+        return de(datosVigas(s, p.planta, p.combinaciones));
       case "armado":
         return de(datosArmado(s, p.planta, p.combinaciones, p.armadura, { ...(p.escala ? { escala: p.escala } : {}), ...(p.armado ? { armado: p.armado } : {}), ...(p.soloExceso !== undefined ? { soloExceso: p.soloExceso } : {}), ...(p.filtro ? { filtro: p.filtro } : {}) }));
       case "armado3d":
@@ -391,6 +393,7 @@ export class Atendedor {
       case "nudos":
       case "comprobaciones":
       case "comprobacion":
+      case "justificacion":
       case "punzonamiento-3d":
       case "comprobacion-solido":
       case "armar":

@@ -34,6 +34,9 @@ export function barrasCimentacion(f: ModeloFisico, armado: ArmadoProyecto | unde
     const en = (u: number, v: number, h: number): V3 => [z.origen[0] + u * c - v * s, z.origen[1] + u * s + v * c, h];
     const puntos = z.encima.flatMap((e) => e.anillos.flat());
     const vuelos = (i: 0 | 1, largo: number): [number, number] => [Math.min(...puntos.map((q) => q[i])), largo - Math.max(...puntos.map((q) => q[i]))];
+    // En la capa de fuera, las de x; en una medianera con el lindero según y, las de y, como se comprueba (y el croquis)
+    const suya = z.que === "Zapata" ? armado?.zapatas?.[id]?.linderos : undefined;
+    const fuera = suya?.length === 1 && suya[0]![1] === "y" ? "y" : "x";
     for (const cara of ["inferior", "superior"] as const)
       for (const dir of ["x", "y"] as const) {
         const suyas = z.barras.filter((b) => b.cara === cara && b.dir === dir);
@@ -41,8 +44,7 @@ export function barrasCimentacion(f: ModeloFisico, armado: ArmadoProyecto | unde
         const o = suyas[0]!.p.diametro;
         const otra = z.barras.find((b) => b.cara === cara && b.dir !== dir)?.p.diametro ?? 0;
         const [largo, ancho] = dir === "x" ? [z.x, z.y] : [z.y, z.x];
-        // En la capa de fuera, las de x
-        const capa = rec + o / 2000 + (dir === "y" ? otra / 1000 : 0);
+        const capa = rec + o / 2000 + (dir !== fuera ? otra / 1000 : 0);
         const h = cara === "inferior" ? z1 - z.h + capa : z1 - capa;
         const filas = repartir(rec, ancho - rec, suyas[0]!.separacion / 1000);
         // Las piezas de una barra larga, una detrás de otra con su solape

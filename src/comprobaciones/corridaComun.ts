@@ -30,6 +30,7 @@ import type { DatosZapata } from "./comprobar/zapatas.ts";
 import { getConcrete, getFyd } from "./concreta/data/materials.ts";
 import { asMinRectangular } from "./concreta/lib/calculations/cuantiaMinima.ts";
 import type { ComprobacionCorrida, DemandasCorrida, FilaCorrida, PropuestaCorrida } from "./corridas.ts";
+import { apuntar } from "./origenFila.ts";
 import { coeficientesTerreno } from "./terrenoSituacion.ts";
 
 const PESO_HORMIGON = 25;
@@ -110,15 +111,23 @@ export function resultanteComun(D: DemandasCorrida, g: GeometriaComun): Float64A
   return r;
 }
 
+/** JU5: con qué se ha sacado una fila de la común (`justificar/corridas.ts`): su geometría, su peso y las cargas de la combinación en su centro. */
+export type OrigenComun =
+  | { que: "comun"; cual: "levantamiento" | "vuelco-u" | "vuelco-n" | "presion" | "deslizamiento" | "equilibrio"; g: GeometriaComun; W: number; c: { situacion: string; N: number; Qu: number; Qn: number; H: number }; adm?: number; gm?: number }
+  | { que: "comunHormigon"; cual: "tirante" | "flexion" | "cortante" | "interior" | "interior-cortante"; q: number; g: GeometriaComun; W: number; c: { N: number; Qu: number; Qn: number; conPeso: boolean }; v: number; t: number };
+
 /** Comprueba la zapata común de un muro. */
 export function comprobarComun(D: DemandasCorrida, z: CorridaCompleta, d: DatosZapata, op: { soloTerreno?: boolean } = {}): ComprobacionCorrida {
   const filas = new Map<string, FilaCorrida>();
   const pendientes: ComprobacionCorrida["pendientes"] = [];
-  const fila = (f: Omit<FilaCorrida, "estado"> & { estado?: FilaCorrida["estado"] }) => {
+  const fila = (f: Omit<FilaCorrida, "estado"> & { estado?: FilaCorrida["estado"] }, origen: () => OrigenComun | { que: "cuantia"; barras: BarrasZapata; geometrica: true } | { que: "separacion"; s: number } | { que: "dato" }) => {
     const x: FilaCorrida = { ...f, estado: f.estado ?? (f.aprovechamiento <= 1 + 1e-9 ? "ok" : "fail") };
     const prev = filas.get(x.id);
     const peso = (y: FilaCorrida) => (y.estado === "fail" ? 1 : 0);
-    if (!prev || peso(x) > peso(prev) || (peso(x) === peso(prev) && x.aprovechamiento > prev.aprovechamiento)) filas.set(x.id, x);
+    if (!prev || peso(x) > peso(prev) || (peso(x) === peso(prev) && x.aprovechamiento > prev.aprovechamiento)) {
+      apuntar(x, origen());
+      filas.set(x.id, x);
+    }
   };
   const vacia = (motivo: string): ComprobacionCorrida => ({ muro: D.muro, cumple: false, filas: [], pendientes: [{ motivo }], rigida: true, modos: [], secciones: [], centradoras: [], juntas: [], llamadas: 0 });
   const h = z.h;
@@ -162,25 +171,27 @@ export function comprobarComun(D: DemandasCorrida, z: CorridaCompleta, d: DatosZ
       const Nt = c.N + W;
       if (!(c.N > 0)) {
         const gm = c.situacion === "GEO-SIS" ? 1.2 : 1.8;
-        fila({ id: "comun:levantamiento", descripcion: "El muro entero tira de su zapata: la tracción, con el peso de la zapata y de sus tierras", articulo: "CTE DB SE-C 2.4.2.2", aprovechamiento: (gm * -c.N) / (0.9 * W), comb: c.comb, grupo: "vuelos", valor: `${m1(gm)}·T = ${m1(gm * -c.N)} kN`, limite: `0,9·W = ${m1(0.9 * W)} kN` });
+        fila({ id: "comun:levantamiento", descripcion: "El muro entero tira de su zapata: la tracción, con el peso de la zapata y de sus tierras", articulo: "CTE DB SE-C 2.4.2.2", aprovechamiento: (gm * -c.N) / (0.9 * W), comb: c.comb, grupo: "vuelos", valor: `${m1(gm)}·T = ${m1(gm * -c.N)} kN`, limite: `0,9·W = ${m1(0.9 * W)} kN` }, () => ({ que: "comun", cual: "levantamiento", g, W, c, gm }));
         if (!(Nt > 0)) continue;
       }
       const adm = c.situacion === "GEO-SIS" ? (d.tensionAdmisibleSismo ?? d.tensionAdmisible) : d.tensionAdmisible;
       const [eu, en] = [Math.abs(c.Qu) / Nt, Math.abs(c.Qn) / Nt];
-      fila({ id: "comun:vuelco-u", descripcion: `Vuelco según el primer tramo del muro (${donde})`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (4 * eu) / g.Lu, comb: c.comb, grupo: "vuelos", valor: `e = ${m2(eu)} m`, limite: `L/4 = ${m2(g.Lu / 4)} m` });
-      fila({ id: "comun:vuelco-n", descripcion: `Vuelco a través del primer tramo del muro (${donde})`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (4 * en) / g.Ln, comb: c.comb, grupo: "vuelos", valor: `e = ${m2(en)} m`, limite: `L/4 = ${m2(g.Ln / 4)} m` });
+      fila({ id: "comun:vuelco-u", descripcion: `Vuelco según el primer tramo del muro (${donde})`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (4 * eu) / g.Lu, comb: c.comb, grupo: "vuelos", valor: `e = ${m2(eu)} m`, limite: `L/4 = ${m2(g.Lu / 4)} m` }, () => ({ que: "comun", cual: "vuelco-u", g, W, c }));
+      fila({ id: "comun:vuelco-n", descripcion: `Vuelco a través del primer tramo del muro (${donde})`, articulo: "CTE DB SE-C 4.4.1", aprovechamiento: (4 * en) / g.Ln, comb: c.comb, grupo: "vuelos", valor: `e = ${m2(en)} m`, limite: `L/4 = ${m2(g.Ln / 4)} m` }, () => ({ que: "comun", cual: "vuelco-n", g, W, c }));
       const [Le, Be] = [g.Lu - 2 * eu, g.Ln - 2 * en];
       const qb = Le > 0 && Be > 0 ? Nt / (Le * Be) : Infinity;
-      fila({ id: "comun:presion", descripcion: `Presión sobre el terreno (${donde}, sobre el área equivalente)`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: qb / adm, comb: c.comb, grupo: "vuelos", valor: `${m1(qb)} kPa`, limite: `${m1(adm)} kPa` });
+      fila({ id: "comun:presion", descripcion: `Presión sobre el terreno (${donde}, sobre el área equivalente)`, articulo: "CTE DB SE-C 4.3.1.3", aprovechamiento: qb / adm, comb: c.comb, grupo: "vuelos", valor: `${m1(qb)} kPa`, limite: `${m1(adm)} kPa` }, () => ({ que: "comun", cual: "presion", g, W, c, adm }));
       // R5 (F14): γR de la situación (CTE DB SE-C, tabla 2.1: 1,5; con sismo, 1,1)
       const gR = coeficientesTerreno(c.situacion);
-      fila({ id: "comun:deslizamiento", descripcion: "Deslizamiento", articulo: "CTE DB SE-C 4.4.1 (tabla 2.1)", aprovechamiento: (gR.deslizamiento * c.H) / (d.rozamiento * Nt), comb: c.comb, grupo: "vuelos", valor: `H = ${m1(c.H)} kN`, limite: `μ·N/${gR.textoDeslizamiento} = ${m1((d.rozamiento * Nt) / gR.deslizamiento)} kN` });
+      fila({ id: "comun:deslizamiento", descripcion: "Deslizamiento", articulo: "CTE DB SE-C 4.4.1 (tabla 2.1)", aprovechamiento: (gR.deslizamiento * c.H) / (d.rozamiento * Nt), comb: c.comb, grupo: "vuelos", valor: `H = ${m1(c.H)} kN`, limite: `μ·N/${gR.textoDeslizamiento} = ${m1((d.rozamiento * Nt) / gR.deslizamiento)} kN` }, () => ({ que: "comun", cual: "deslizamiento", g, W, c }));
     }
   const rigida = v <= 2 * h + 1e-9;
   if (!op.soloTerreno) {
     // ── El hormigón ──
     let q = 0;
     let comb = "";
+    let manda: { N: number; Qu: number; Qn: number; conPeso: boolean } | undefined;
+    const suyo = (cual: "tirante" | "flexion" | "cortante" | "interior" | "interior-cortante") => (): OrigenComun => ({ que: "comunHormigon", cual, q, g, W, c: manda!, v, t: D.espesor });
     for (const c of cargas(D.elu)) {
       llamadas++;
       if (!(c.N > 0)) continue;
@@ -191,26 +202,27 @@ export function comprobarComun(D: DemandasCorrida, z: CorridaCompleta, d: DatosZ
         return Le > 0 && Be > 0 ? Le * Be : 0;
       };
       let p = area(c.N) > 0 ? c.N / area(c.N) : 0;
+      const conPeso = !p;
       if (!p && area(c.N + W) > 0) p = (c.N + W) / area(c.N + W);
       if (!p) {
-        fila({ id: "comun:equilibrio", descripcion: "La resultante de cálculo cae fuera de la zapata", articulo: "CTE DB SE-C 4.4.1", aprovechamiento: Infinity, comb: c.comb, grupo: "vuelos" });
+        fila({ id: "comun:equilibrio", descripcion: "La resultante de cálculo cae fuera de la zapata", articulo: "CTE DB SE-C 4.4.1", aprovechamiento: Infinity, comb: c.comb, grupo: "vuelos" }, () => ({ que: "comun", cual: "equilibrio", g, W, c }));
         continue;
       }
-      if (p > q) [q, comb] = [p, c.comb];
+      if (p > q) [q, comb, manda] = [p, c.comb, { N: c.N, Qu: c.Qu, Qn: c.Qn, conPeso }];
     }
     const t = D.espesor;
     if (q > 0 && v > 1e-9) {
       if (rigida) {
         const Td = (q * v * (v / 2 + 0.25 * t)) / (0.85 * (dInf / 1000));
-        fila({ id: "comun:tirante-vuelo", descripcion: `Armadura inferior en el vuelo (biela y tirante; ${m2(v)} m)`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: (Td * 1000) / (AsInf * fyd), comb, grupo: "transversal", valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsInf * fyd) / 1000)} kN/m` });
+        fila({ id: "comun:tirante-vuelo", descripcion: `Armadura inferior en el vuelo (biela y tirante; ${m2(v)} m)`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: (Td * 1000) / (AsInf * fyd), comb, grupo: "transversal", valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsInf * fyd) / 1000)} kN/m` }, suyo("tirante"));
       } else {
         const Md = (q * (v + 0.15 * t) ** 2) / 2;
         const r = momentoResistente(AsInf, 1000, dInf, conc.fcd, fyd);
-        fila({ id: "comun:flexion-vuelo", descripcion: `Flexión del vuelo (a 0,15·t dentro de la cara; ${m2(v)} m)`, articulo: "CE Anejo 19 §6.1", aprovechamiento: r.sobrearmada ? Infinity : Md / Math.max(r.MRd, 1e-9), comb, grupo: r.sobrearmada ? "canto" : "transversal", valor: `MEd = ${m1(Md)} kN·m/m`, limite: `MRd = ${m1(r.MRd)} kN·m/m` });
+        fila({ id: "comun:flexion-vuelo", descripcion: `Flexión del vuelo (a 0,15·t dentro de la cara; ${m2(v)} m)`, articulo: "CE Anejo 19 §6.1", aprovechamiento: r.sobrearmada ? Infinity : Md / Math.max(r.MRd, 1e-9), comb, grupo: r.sobrearmada ? "canto" : "transversal", valor: `MEd = ${m1(Md)} kN·m/m`, limite: `MRd = ${m1(r.MRd)} kN·m/m` }, suyo("flexion"));
         if (v > dInf / 1000) {
           const Vd = q * (v - dInf / 1000);
           const VRd = cortanteResistente(1000, dInf, AsInf / (1000 * dInf), d.fck);
-          fila({ id: "comun:cortante-vuelo", descripcion: "Cortante del vuelo, a un canto útil de la cara", articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vd / VRd, comb, grupo: "canto", valor: `VEd = ${m1(Vd)} kN/m`, limite: `VRd,c = ${m1(VRd)} kN/m` });
+          fila({ id: "comun:cortante-vuelo", descripcion: "Cortante del vuelo, a un canto útil de la cara", articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vd / VRd, comb, grupo: "canto", valor: `VEd = ${m1(Vd)} kN/m`, limite: `VRd,c = ${m1(VRd)} kN/m` }, suyo("cortante"));
         }
       }
     }
@@ -219,26 +231,26 @@ export function comprobarComun(D: DemandasCorrida, z: CorridaCompleta, d: DatosZ
       const Md = (q * g.luz * g.luz) / 8;
       if (sup) {
         const r = momentoResistente(areaPorMetro(sup), 1000, dSup, conc.fcd, fyd);
-        fila({ id: "comun:interior-superior", descripcion: `Entre los muros (luz libre de ${m2(g.luz)} m): la armadura superior`, articulo: "CE Anejo 19 §6.1", aprovechamiento: r.sobrearmada ? Infinity : Md / Math.max(r.MRd, 1e-9), comb, grupo: r.sobrearmada ? "canto" : "superior", valor: `MEd = ${m1(Md)} kN·m/m`, limite: `MRd = ${m1(r.MRd)} kN·m/m` });
+        fila({ id: "comun:interior-superior", descripcion: `Entre los muros (luz libre de ${m2(g.luz)} m): la armadura superior`, articulo: "CE Anejo 19 §6.1", aprovechamiento: r.sobrearmada ? Infinity : Md / Math.max(r.MRd, 1e-9), comb, grupo: r.sobrearmada ? "canto" : "superior", valor: `MEd = ${m1(Md)} kN·m/m`, limite: `MRd = ${m1(r.MRd)} kN·m/m` }, suyo("interior"));
       } else {
         const Mcr = (((0.7 * conc.fctm) / 1.5) * 1000 * h * h) / 6;
-        fila({ id: "comun:interior-superior", descripcion: `Entre los muros (luz libre de ${m2(g.luz)} m): la cara superior, sin armadura`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Md / Mcr, comb, grupo: "superior", valor: `MEd = ${m1(Md)} kN·m/m`, limite: `fctd·h²/6 = ${m1(Mcr)} kN·m/m` });
+        fila({ id: "comun:interior-superior", descripcion: `Entre los muros (luz libre de ${m2(g.luz)} m): la cara superior, sin armadura`, articulo: "CE Anejo 19 §12.6.1", aprovechamiento: Md / Mcr, comb, grupo: "superior", valor: `MEd = ${m1(Md)} kN·m/m`, limite: `fctd·h²/6 = ${m1(Mcr)} kN·m/m` }, suyo("interior"));
       }
       const dc = sup ? dSup : dInf;
       if (g.luz / 2 > dc / 1000) {
         const Vd = q * (g.luz / 2 - dc / 1000);
         const VRd = cortanteResistente(1000, dc, sup ? areaPorMetro(sup) / (1000 * dc) : 0, d.fck);
-        fila({ id: "comun:interior-cortante", descripcion: "Entre los muros: el cortante a un canto útil de su cara", articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vd / VRd, comb, grupo: "canto", valor: `VEd = ${m1(Vd)} kN/m`, limite: `VRd,c = ${m1(VRd)} kN/m` });
+        fila({ id: "comun:interior-cortante", descripcion: "Entre los muros: el cortante a un canto útil de su cara", articulo: "CE Anejo 19 §6.2.2", aprovechamiento: Vd / VRd, comb, grupo: "canto", valor: `VEd = ${m1(Vd)} kN/m`, limite: `VRd,c = ${m1(VRd)} kN/m` }, suyo("interior-cortante"));
       }
     }
     // Cuantías y separaciones
     const asMin = Math.max(asMinRectangular(1000, h * 1000, conc.fctm, fyd), cuantiaGeometrica(d.fyk) * 1000 * h * 1000);
     for (const [k, b] of [["transversal", bt], ["longitudinal", bl]] as const) {
-      fila({ id: `cuantia-min-${k}`, descripcion: `Cuantía mínima de la armadura inferior (${k})`, articulo: "CE Anejo 19 §9.2.1.1 y §9.3.1.1", aprovechamiento: asMin / areaPorMetro(b), grupo: k, valor: `${areaPorMetro(b).toFixed(0)} mm²/m`, limite: `${asMin.toFixed(0)} mm²/m` });
-      fila({ id: `separacion-${k}`, descripcion: `Separación de la armadura inferior (${k})`, articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: b.separacion / S_MAX, grupo: k, valor: `${b.separacion} mm`, limite: `${S_MAX} mm` });
+      fila({ id: `cuantia-min-${k}`, descripcion: `Cuantía mínima de la armadura inferior (${k})`, articulo: "CE Anejo 19 §9.2.1.1 y §9.3.1.1", aprovechamiento: asMin / areaPorMetro(b), grupo: k, valor: `${areaPorMetro(b).toFixed(0)} mm²/m`, limite: `${asMin.toFixed(0)} mm²/m` }, () => ({ que: "cuantia", barras: b, geometrica: true }));
+      fila({ id: `separacion-${k}`, descripcion: `Separación de la armadura inferior (${k})`, articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: b.separacion / S_MAX, grupo: k, valor: `${b.separacion} mm`, limite: `${S_MAX} mm` }, () => ({ que: "separacion", s: b.separacion }));
     }
-    if (sup) fila({ id: "separacion-superior", descripcion: "Separación de la armadura superior", articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: sup.separacion / S_MAX, grupo: "superior", valor: `${sup.separacion} mm`, limite: `${S_MAX} mm` });
-    fila({ id: "comun:predimensionado", descripcion: "La zapata común se comprueba como sólido rígido, con la presión uniforme sobre el área equivalente: es un predimensionado (la losa, en el modelo como losa de cimentación)", articulo: "—", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "canto" });
+    if (sup) fila({ id: "separacion-superior", descripcion: "Separación de la armadura superior", articulo: "CE Anejo 19 §9.3.1.1", aprovechamiento: sup.separacion / S_MAX, grupo: "superior", valor: `${sup.separacion} mm`, limite: `${S_MAX} mm` }, () => ({ que: "separacion", s: sup.separacion }));
+    fila({ id: "comun:predimensionado", descripcion: "La zapata común se comprueba como sólido rígido, con la presión uniforme sobre el área equivalente: es un predimensionado (la losa, en el modelo como losa de cimentación)", articulo: "—", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "canto" }, () => ({ que: "dato" }));
   }
   const lista = [...filas.values()];
   return { muro: D.muro, cumple: !pendientes.length && lista.length > 0 && !lista.some((f) => f.estado === "fail"), filas: lista, pendientes, rigida, modos: [], secciones: [], centradoras: [], juntas: [], llamadas };
