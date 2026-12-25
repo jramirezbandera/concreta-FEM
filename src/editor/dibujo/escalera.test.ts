@@ -56,6 +56,7 @@ describe("los peldaños", () => {
     expect(repartirTabicas(3, "U")).toEqual([9, 9]);
     expect(repartirTabicas(2.9, "U")).toEqual([9, 9]);
     expect(repartirTabicas(2.9, "L")).toEqual([9, 8]);
+    expect([3, 2.9, 2.7, 3.4].map((h) => repartirTabicas(h, "C"))).toEqual([[6, 6, 6], [6, 5, 6], [5, 6, 5], [7, 6, 7]]);
     expect(repartirTabicas(2.1, "recta")).toEqual([12]);
     expect(repartirTabicas(3, "recta")).toEqual([9, 9]);
     expect(repartirTabicas(3, "recta", { max: 0.2 })).toEqual([8, 7]);
@@ -81,6 +82,33 @@ describe("con tres clics", () => {
     expect(calcularEscalera(r, e).ok).toBe(true);
     const c = compilar(r);
     expect(c.diagnosticos.filter((d) => d.severidad === "error").map((d) => d.mensaje)).toEqual([]);
+  });
+
+  it("en C, con su hueco y dos muretes; con el tercer tramo más corto si una planta es más baja", () => {
+    const m = modelo({ plantas: [{ id: "P2", altura: null }, { id: "P1", altura: 2.7 }, { id: "P0", altura: 3 }] as never });
+    const p = dibujar(m, { forma: "C" }, [[1.5, 1.5], [3, 1.52], [2, 3]]);
+    expect(p.hecho!.avisos ?? []).toEqual([]);
+    const r = hecho(m, p).modelo;
+    const e = r.escaleras![0]!;
+    expect(e).toMatchObject({ forma: "C", tabicas: [6, 6, 6], pisos: [{ planta: "P2", tabicas: [6, 6, 4] }], rellano: { en: "fondo", apoyo: "murete" } });
+    expect([e.ojo, e.meseta]).toEqual([undefined, undefined]);
+    // 1,40 + 1,00 por 1,00 + 1,40 + 1,00
+    expect(Math.abs(area(r.losas!.find((l) => l.planta === "P1")!.huecos![0]!))).toBeCloseTo(2.4 * 3.4, 9);
+    const c = calcularEscalera(r, e);
+    if (!c.ok) throw new Error(c.problemas.map((x) => x.mensaje).join());
+    // Dos muretes por planta, de dos muros cada uno
+    expect(c.valor.murete.length).toBeGreaterThan(3);
+    const k = compilar(r);
+    expect(k.diagnosticos.filter((d) => d.severidad === "error").map((d) => d.mensaje)).toEqual([]);
+  });
+
+  it("una planta mucho más baja deja cortos los primeros tramos en todas, y se dice", () => {
+    const m = modelo({ plantas: [{ id: "P2", altura: null }, { id: "P1", altura: 3 }, { id: "P0", altura: 1.5 }] as never });
+    const clics: Vec2[] = [[1.5, 1.5], [3, 1.52], [2, 3]];
+    const p = dibujar(m, { forma: "C", hueco: false }, clics);
+    expect(p.hecho!.avisos!.join()).toMatch(/De P0 a P1 sólo sube 1,50 m, y los dos primeros tramos son iguales en todas las plantas: se quedan en 3 \+ 3 tabicas\. Si la escalera puede arrancar en P1/);
+    expect(dibujar(m, { forma: "C", hueco: false, desde: "P1" }, clics).hecho!.avisos ?? []).not.toContainEqual(expect.stringMatching(/sólo sube/));
+    expect(dibujar(m, { hueco: false }, clics).hecho!.avisos ?? []).not.toContainEqual(expect.stringMatching(/sólo sube/));
   });
 
   it("a la derecha y hacia −Y, en L y recta", () => {
@@ -119,13 +147,13 @@ describe("con tres clics", () => {
 describe("la geometría", () => {
   const base = { id: "E", desde: "P0", hasta: "P1", inicio: [2, 3], direccion: 30, giro: "izquierda", ancho: 1, huella: 0.28, canto: 0.16, material: "HA-30", solado: 1, uso: 3 } as unknown as Escalera;
   it("la huella es la suma de sus partes, también con tramos distintos", () => {
-    for (const x of [{ forma: "U", tabicas: [9, 9], ojo: 0.1 }, { forma: "U", tabicas: [10, 7] }, { forma: "U", tabicas: [7, 10], ojo: 0.2 }, { forma: "L", tabicas: [9, 8] }, { forma: "recta", tabicas: [9, 9], meseta: 1.4 }, { forma: "recta", tabicas: [12] }]) {
+    for (const x of [{ forma: "U", tabicas: [9, 9], ojo: 0.1 }, { forma: "U", tabicas: [10, 7] }, { forma: "U", tabicas: [7, 10], ojo: 0.2 }, { forma: "C", tabicas: [6, 6, 6] }, { forma: "C", tabicas: [7, 4, 5] }, { forma: "C", tabicas: [5, 8, 6] }, { forma: "L", tabicas: [9, 8] }, { forma: "recta", tabicas: [9, 9], meseta: 1.4 }, { forma: "recta", tabicas: [12] }]) {
       const e = { ...base, ...x } as Escalera;
       const p = plantaEscalera(e);
-      const partes = [...p.tramos, ...(p.rellano ? [p.rellano] : [])].reduce((s, a) => s + Math.abs(area(a)), 0);
-      const ojo = p.ojo * (e.tabicas[0]! > e.tabicas[1]! ? p.R[1] : p.R[0]);
-      const pasa = e.forma === "U" && p.R[1] > p.R[0] ? p.ojo * (p.R[1] - p.R[0]) : 0;
-      expect(area(p.huella)).toBeCloseTo(partes + ojo + pasa, 9);
+      const partes = [...p.tramos, ...p.rellanos].reduce((s, a) => s + Math.abs(area(a)), 0);
+      // El ojo, abierto a lo largo del primer tramo y, en una U, también del segundo
+      const ojo = p.ojo * (e.forma === "U" ? Math.max(p.R[0]!, p.R[1]!) : p.R[0]!);
+      expect(area(p.huella)).toBeCloseTo(partes + ojo, 9);
     }
   });
   it("los volúmenes: el hormigón de los tramos y del rellano, y el murete de rellano a rellano", () => {
@@ -139,6 +167,19 @@ describe("la geometría", () => {
     expect(de("rellano")).toBeCloseTo(2 * 2 * 0.16, 9);
     expect(de("murete")).toBeCloseTo(2 * 0.12 * (4.5 - 0.16), 9);
     expect(lineasRellano(e)).toHaveLength(1);
+  });
+  it("los de una C: tres tramos, dos rellanos cuadrados y un murete por cada uno", () => {
+    const e = { ...base, forma: "C", tabicas: [6, 6, 6], hasta: "P2", rellano: { en: "fondo", apoyo: "murete", espesor: 0.12, material: "x" } } as Escalera;
+    const v = volumenesEscalera(modelo(), e);
+    const de = (q: string) => v.filter((x) => x.que === q).reduce((s, x) => s + Math.abs(area(x.perfil)) * x.ancho, 0);
+    const t = 3 / 18;
+    expect(de("tramo")).toBeCloseTo(2 * 3 * 1.4 * (0.16 * Math.hypot(1, t / 0.28) + t / 2), 9);
+    expect(de("rellano")).toBeCloseTo(2 * 2 * 0.16, 9);
+    // Cada uno, por sus dos bordes de fuera, desde la cimentación hasta el rellano de la última planta
+    const alto = 4 + 5 - 2 * 0.16;
+    expect(de("murete") / (0.12 * 2 * alto)).toBeGreaterThan(0.9);
+    expect(de("murete") / (0.12 * 2 * alto)).toBeLessThan(1.001);
+    expect(lineasRellano(e)).toHaveLength(4);
   });
 });
 
@@ -157,6 +198,12 @@ describe("la tabla", () => {
     const e = hecho(m, dibujar(m, {}, [[1.5, 1.5], [3, 1.5], [2, 3]])).modelo.escaleras![0]!;
     const f = def.fila(e as never, contexto(m));
     expect(filaConValor(def, f, "forma", "recta")).toMatchObject({ giro: "", ojo: "", apoyo: "murete" });
+    // De una forma a otra, las mismas tabicas repartidas en sus tramos
+    const c = filaConValor(def, { ...f, pisos: "P2: 10 + 10" }, "forma", "C");
+    expect(c).toMatchObject({ tabicas: "6 + 6 + 6", pisos: "P2: 7 + 6 + 7", ojo: "", apoyo: "murete", giro: "izquierda" });
+    expect(def.objeto(c, contexto(m)).ok).toBe(true);
+    expect(filaConValor(def, c, "forma", "U")).toMatchObject({ tabicas: "9 + 9", pisos: "P2: 10 + 10" });
+    expect(def.objeto({ ...f, forma: "C" }, contexto(m)).ok).toBe(false);
     expect(filaConValor(def, f, "tabicas", "18")).toMatchObject({ apoyo: "", espesor: "", materialMurete: "" });
     expect(filaConValor(def, f, "apoyo", "viga")).toMatchObject({ espesor: "", b: "0,25", h: "0,35" });
     expect(def.objeto({ ...f, derecho: "2 kN" }, contexto(m)).ok).toBe(false);
@@ -235,6 +282,15 @@ describe("cambiarla después de ponerla", () => {
     expect(!chica.ok && chica.mensaje).toMatch(/30 cm/);
   });
 
+  it("en C, el costado cambia el ancho de todos sus tramos, y su hueco la sigue", () => {
+    const p = puesta({ forma: "C" });
+    const as = asas(p.modelo, ["ES1"], "P1");
+    expect(as.map((a) => a.ruta[1])).toEqual(["esquina", "esquina", "esquina", "esquina", "costado"]);
+    const w = con(p, moverAsa(p.modelo, as[4]!, [as[4]!.p[0] + 0.5, as[4]!.p[1] + 0.4]));
+    expect(w.modelo.escaleras![0]!.ancho).toBeCloseTo(1.2, 9);
+    hueco(w).forEach((x, i) => expect(x).toBeCloseTo(huella(w)[i]!, 9));
+  });
+
   it("al cambiar una medida en su ficha, el hueco se ajusta", () => {
     const p = puesta();
     const r = conHuecos(p.modelo, { op: "cambiar", coleccion: "escaleras", id: "ES1", objeto: { ...p.modelo.escaleras![0]!, ancho: 1.1 } as never });
@@ -248,7 +304,7 @@ describe("cambiarla después de ponerla", () => {
     const s = plantaEscalera(p.modelo.escaleras![0]!);
     for (const planta of ["P0", "P1", "P2"]) {
       const ix = indiceEnganches(p.modelo, planta);
-      for (const q of [...s.huella, ...s.rellano!]) {
+      for (const q of [...s.huella, ...s.rellanos[0]!]) {
         const a = apuntar(ix, [q[0] + 0.03, q[1] - 0.02], 0.08);
         expect(a.p).toEqual(q);
       }
@@ -276,6 +332,23 @@ describe("en un núcleo de pantallas", () => {
     const k = compilar(p.modelo);
     expect(k.valido).toBe(true);
     expect(k.diagnosticos.filter((d) => /ajuste|borde-en-muro/.test(d.codigo))).toEqual([]);
+  });
+  it("en C alrededor de un ascensor: los rellanos en las pantallas, y las del ascensor no estorban", () => {
+    // Interior de 2,40 × 3,40 tras una meseta de 1,20, y la caja del ascensor en el ojo
+    const caja = { ...muro, puntos: [[2, 0.5], [5.65, 0.5], [5.65, 5.15], [2, 5.15], [2, 0.5]], huecos: undefined };
+    const ascensor = { ...muro, id: "M2", puntos: [[3.3, 1.9], [4.35, 1.9], [4.35, 2.95], [3.3, 2.95], [3.3, 1.9]], espesor: 0.15, huecos: undefined };
+    const m = modelo({ muros: [caja, ascensor] as never });
+    const r = dibujar(m, { forma: "C", tabicas: [6, 6, 6] }, [[5.525, 2.625], [5.525, 3.5], [4, 3]]);
+    const e = hecho(m, r).modelo;
+    expect(e.escaleras![0]!.rellano).toEqual({ en: "fondo", apoyo: "muro", muros: ["M1"] });
+    const k = compilar(e);
+    expect(k.diagnosticos.filter((d) => d.severidad === "error").map((d) => d.mensaje).join("\n")).toEqual("");
+    // Todo lo que lleva, a los forjados y a las pantallas
+    const c = calcularEscalera(e, e.escaleras![0]!);
+    if (!c.ok) throw new Error(c.problemas.map((x) => x.mensaje).join());
+    const F = c.valor.cargas.reduce((s, x) => s + (x.tipo === "lineal" && x.caso === c.valor.casos[2] ? -x.q[2] * Math.hypot(x.puntos[1]![0] - x.puntos[0]![0], x.puntos[1]![1] - x.puntos[0]![1]) : 0), 0);
+    const suelo = c.valor.arranque ? c.valor.arranque.porMetro[2]! * e.escaleras![0]!.ancho : 0;
+    expect((F + suelo) / c.valor.pisos.reduce((s, p) => s + p.total[2]!, 0)).toBeCloseTo(1, 9);
   });
   it("con el murete elegido, se respeta; con los muros sin marcar y lejos de ellos, se dice", () => {
     const m = nucleo();

@@ -2375,7 +2375,7 @@ export function vistaComprobacion(s: Sesion, planta: string, tipo: TipoComprobac
       const p = fichas.get(e.id);
       if (!p) continue;
       const g = plantaEscalera(escaleraEnPlanta(pl.f, e, planta));
-      anotar(p, [...g.tramos, ...(g.rellano ? [g.rellano] : [])], centroEscalera(escaleraEnPlanta(pl.f, e, planta)), `${e.id} ${valor(p)}`);
+      anotar(p, [...g.tramos, ...g.rellanos], centroEscalera(escaleraEnPlanta(pl.f, e, planta)), `${e.id} ${valor(p)}`);
       P.push(...primitivasEscalera(pl.f, e, planta, { estilo: (x) => x, rotulos: false }).filter((x) => x.tipo === "linea"));
     }
   } else if (tipo === "vigas") {

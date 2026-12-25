@@ -271,6 +271,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
     [ctrl],
   );
   const creado = foto.creado && m.pilares?.some((p) => p.id === foto.creado!.id) ? foto.creado : null;
+  const avisos = foto.aviso?.split("\n") ?? [];
   if (h === "elegir") return null;
   if (esEditar(h)) return <PlantillaEditarPanel h={h} foto={foto} ctrl={ctrl} modelo={m} planta={planta} t={t.editar ?? {}} poner={(c) => setPlantillas({ ...t, editar: { ...t.editar, ...c } })} />;
   if (esPlantillaDxf(h))
@@ -344,6 +345,8 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
           <span className="dib-tecla">{/^Deshecho/.test(foto.hecho) ? "Ctrl+Y" : "Ctrl+Z"}</span>
         </p>
       )}
+      {!foto.error && foto.hecho && avisos.slice(0, 3).map((a) => <p key={a} className="msj warn" data-aviso-herramienta>{a}</p>)}
+      {!foto.error && foto.hecho && avisos.length > 3 && <p className="nota">Y {avisos.length - 3} más, abajo, en Diagnósticos.</p>}
 
       {h === "pilar" && (
         <Seccion titulo="Plantilla" valor="para los siguientes">

@@ -2,7 +2,7 @@
 import { useMemo } from "react";
 import { avisosMedidas } from "../../../src/compilador/escaleras.ts";
 import type { BordeEscalera, Escalera, ModeloFisico } from "../../../src/compilador/fisico.ts";
-import { escaleraDelPiso, nivelesEscalera } from "../../../src/compilador/plantaEscalera.ts";
+import { enEsquina, escaleraDelPiso, nivelesEscalera } from "../../../src/compilador/plantaEscalera.ts";
 import type { Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
 import { datosEscalera, ESCALERA_DEFECTO as D, fabricas, type PlantillaEscalera } from "../../../src/editor/escaleras.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
@@ -30,8 +30,10 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
   const alta = pisos.length ? pisos.reduce((a, b) => (b.alto > a.alto ? b : a)) : null;
   const avisos = e && alta ? avisosMedidas(e, pisos.map((x) => ({ alto: x.alto, escalera: x.e }))) : [];
   const forma = p.forma ?? D.forma;
-  const apoyo = p.apoyo ?? "murete";
-  const conRellano = e ? e.tabicas.length === 2 : forma !== "recta";
+  const esquina = enEsquina(forma);
+  const apoyo = p.apoyo === "viga" && esquina ? "murete" : (p.apoyo ?? "murete");
+  const tramos = e ? e.tabicas.length : forma === "recta" ? 1 : forma === "C" ? 3 : 2;
+  const conRellano = tramos > 1;
   const fs = fabricas(m);
   const opciones = m.plantas.map((x) => <option key={x.id} value={x.id}>{x.id}</option>);
   return (
@@ -39,7 +41,7 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
       {"error" in datos && <p className="msj warn">{datos.error}</p>}
       <Seccion titulo="Forma">
         <div className="py-1">
-          <Segmentado etiqueta="Tramos" valor={forma} opciones={[["U", "Ida y vuelta"], ["L", "En L"], ["recta", "Recta"]]} onCambio={(x) => poner({ forma: x, tabicas: undefined, partida: undefined })} />
+          <Segmentado etiqueta="Tramos" valor={forma} opciones={[["U", "Ida y vuelta"], ["L", "En L"], ["C", "En C"], ["recta", "Recta"]]} onCambio={(x) => poner({ forma: x, tabicas: undefined, partida: undefined })} />
           <label className="campo">
             <NombreCampo texto="Desde" />
             <select className="sel" value={p.desde ?? ""} aria-label="Planta de la que arranca" onChange={(x) => poner({ desde: x.target.value || undefined })}>
@@ -64,7 +66,7 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
           <NumeroCampo etiqueta="ancho" unidad="m" valor={p.ancho ?? D.ancho} onCambio={(ancho) => poner({ ancho })} max={6} />
           {forma === "U" && <NumeroCampo etiqueta="ojo" unidad="m" valor={p.ojo ?? D.ojo} cero onCambio={(ojo) => poner({ ojo })} max={6} ayuda="La separación entre los dos tramos." />}
           <NumeroCampo etiqueta="huella" unidad="m" valor={p.huella ?? D.huella} onCambio={(huella) => poner({ huella })} max={1} />
-          <CampoTabicas valor={e?.tabicas ?? p.tabicas ?? []} escrito={!!p.tabicas} dos={conRellano} varias={!!e?.pisos} onCambio={(tabicas) => poner({ tabicas })} />
+          <CampoTabicas valor={e?.tabicas ?? p.tabicas ?? []} escrito={!!p.tabicas} tramos={tramos} varias={!!e?.pisos} onCambio={(tabicas) => poner({ tabicas })} />
           {forma === "recta" && (
             <label className="chk">
               <input type="checkbox" checked={conRellano} onChange={(x) => poner({ partida: x.target.checked || undefined, tabicas: undefined })} />
@@ -77,10 +79,11 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
         </div>
       </Seccion>
       {conRellano && (
-        <Seccion titulo="Apoyo del rellano">
+        <Seccion titulo={forma === "C" ? "Apoyo de los rellanos" : "Apoyo del rellano"}>
           <div className="py-1">
-            <Segmentado etiqueta="Sobre" valor={apoyo} opciones={[["murete", "Murete"], ["muro", "Muro"], ["viga", "Viga"]]} onCambio={(x) => poner({ apoyo: x })} />
-            {forma !== "L" && (
+            <Segmentado etiqueta="Sobre" valor={apoyo} opciones={esquina ? [["murete", "Murete"], ["muro", "Muro"]] : [["murete", "Murete"], ["muro", "Muro"], ["viga", "Viga"]]} onCambio={(x) => poner({ apoyo: x })} />
+            {esquina && <p className="nota">{forma === "C" ? "Cada rellano" : "El rellano"} apoya en sus dos bordes de fuera.</p>}
+            {!esquina && (
               <Segmentado
                 etiqueta="En"
                 valor={p.en ?? "fondo"}
@@ -163,11 +166,11 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
   );
 }
 
-function CampoTabicas({ valor, escrito, dos, varias, onCambio }: { varias: boolean; valor: readonly number[]; escrito: boolean; dos: boolean; onCambio: (v: number[] | undefined) => void }) {
+function CampoTabicas({ valor, escrito, tramos, varias, onCambio }: { varias: boolean; valor: readonly number[]; escrito: boolean; tramos: number; onCambio: (v: number[] | undefined) => void }) {
   const poner = (i: number, s: string) => {
     const n = Math.round(Number(s));
     if (!(n >= 2 && n <= 60)) return;
-    const r = dos ? [valor[0] ?? 2, valor[1] ?? 2] : [valor[0] ?? 2];
+    const r = Array.from({ length: tramos }, (_, k) => valor[k] ?? 2);
     r[i] = n;
     onCambio(r);
   };
@@ -175,8 +178,8 @@ function CampoTabicas({ valor, escrito, dos, varias, onCambio }: { varias: boole
     <div className="campo">
       <NombreCampo texto="Peldaños" />
       <span className="flex items-center gap-2">
-        {(dos ? [0, 1] : [0]).map((i) => (
-          <input key={i} type="number" min={2} max={60} className="sel min-w-0 flex-1" value={valor[i] ?? ""} aria-label={dos ? `Tabicas del tramo ${i + 1}` : "Tabicas"} onChange={(x) => poner(i, x.target.value)} />
+        {Array.from({ length: tramos }, (_, i) => (
+          <input key={i} type="number" min={2} max={60} className="sel min-w-0 flex-1" value={valor[i] ?? ""} aria-label={tramos > 1 ? `Tabicas del tramo ${i + 1}` : "Tabicas"} onChange={(x) => poner(i, x.target.value)} />
         ))}
         {escrito && <button type="button" className="btn" title="Repartir: según la altura de la planta" onClick={() => onCambio(undefined)}>Repartir</button>}
       </span>

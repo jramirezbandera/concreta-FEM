@@ -7,6 +7,7 @@
  */
 import { escaleras, type EscaleraConsulta, type ExtremoFranja } from "../agente/escaleras.ts";
 import type { Escalera } from "../compilador/fisico.ts";
+import { largoRellano } from "../compilador/plantaEscalera.ts";
 import { estacionesViga, flechasUnidad, momento } from "../compilador/vigaQuebrada.ts";
 import { rcElasticModulusMPa } from "../comprobaciones/concreta/lib/frame-core/sections.ts";
 import type { Combinaciones, Resultado } from "./datos.ts";
@@ -14,9 +15,9 @@ import { resumenConjunto } from "./datos.ts";
 import type { EleccionCombinaciones, Sesion } from "./sesion.ts";
 
 export interface TramoEscalera {
-  id: "1" | "2" | "rellano";
+  id: "1" | "2" | "3" | "rellano";
   nombre: string;
-  /** En una sección desarrollada, dónde empieza y hacia dónde va (la del segundo tramo se cuenta desde su llegada); en la del rellano de lado a lado, null. */
+  /** En una sección desarrollada, dónde empieza y hacia dónde va (la del último tramo se cuenta desde su llegada); en la del rellano de lado a lado, null. */
   x0: number | null;
   sentido: 1 | -1;
   /** Momento por metro de ancho, kN·m/m, en cada estación de la sección: el mayor con la cara de abajo traccionada y con la de arriba (negativo). */
@@ -53,7 +54,7 @@ export interface DatosEscaleras {
   escaleras: EscaleraResultado[];
 }
 
-const NOMBRE = { "1": "Primer tramo", "2": "Segundo tramo", rellano: "Rellano, de lado a lado" } as const;
+const NOMBRE = { "1": "Primer tramo", "2": "Segundo tramo", "3": "Tercer tramo", rellano: "Rellano, de lado a lado" } as const;
 
 export function datosEscaleras(s: Sesion, eleccion: EleccionCombinaciones): Resultado<DatosEscaleras> {
   const q = s.q;
@@ -90,7 +91,7 @@ export function datosEscaleras(s: Sesion, eleccion: EleccionCombinaciones): Resu
       pisos: x.pisos.map((p, i): PisoResultado => {
         const pc = c.pisos[i]!;
         const e = pc.escalera;
-        const largo = e.tabicas.reduce((t, n) => t + (n - 1) * e.huella, 0) + (e.tabicas.length < 2 ? 0 : e.forma === "L" ? e.ancho : (e.meseta ?? e.ancho));
+        const largo = e.tabicas.reduce((t, n) => t + (n - 1) * e.huella, 0) + (e.tabicas.length - 1) * largoRellano(e);
         return {
           de: p.de,
           a: p.a,
@@ -99,11 +100,14 @@ export function datosEscaleras(s: Sesion, eleccion: EleccionCombinaciones): Resu
           tabica: p.tabica,
           tramos: p.franjas.map((f, j): TramoEscalera => {
             const v = pc.franjas[j]!.viga;
-            const vuelve = f.franja === "2";
+            const vuelve = f.franja !== "1" && f.franja === String(e.tabicas.length);
+            // El de en medio de una en C va de centro a centro de los rellanos
+            const x0 = vuelve ? largo : f.franja === "2" ? (e.tabicas[0]! - 1) * e.huella + e.ancho / 2 : 0;
+            const en = (y: number) => (vuelve ? x0 - y : x0 + y);
             const M = estacionesViga(v, 0.1).map((y) => {
               const m = c.casos.map((_, n) => momento(v, n, y));
               const ms = elu.map((z) => suma(z.f, m));
-              return { x: vuelve ? largo - y : y, max: Math.max(0, ...ms), min: Math.min(0, ...ms) };
+              return { x: en(y), max: Math.max(0, ...ms), min: Math.min(0, ...ms) };
             });
             let flecha: TramoEscalera["flecha"] = null;
             if (EI !== null && els.length) {
@@ -114,14 +118,14 @@ export function datosEscaleras(s: Sesion, eleccion: EleccionCombinaciones): Resu
             return {
               id: f.franja,
               nombre: e.tabicas.length < 2 || (e.forma === "recta" && f.franja === "1" && p.franjas.length < 2) ? "Losa" : NOMBRE[f.franja],
-              x0: f.franja === "rellano" ? null : vuelve ? largo : 0,
+              x0: f.franja === "rellano" ? null : x0,
               sentido: vuelve ? -1 : 1,
               M: vuelve ? M.reverse() : M,
               Mpos: f.Mpos,
               Mneg: f.Mneg,
               V: f.V,
               flecha,
-              apoyos: f.apoyos.filter((a) => a.apoyo !== "el rellano, que va de lado a lado").map((a) => ({ nombre: a.apoyo, x: f.franja === "rellano" ? null : vuelve ? largo - a.x : a.x, v: a.max.v, comb: a.max.comb })),
+              apoyos: f.apoyos.filter((a) => a.apoyo !== "el rellano, que va de lado a lado").map((a) => ({ nombre: a.apoyo, x: f.franja === "rellano" ? null : en(a.x), v: a.max.v, comb: a.max.comb })),
             };
           }),
         };

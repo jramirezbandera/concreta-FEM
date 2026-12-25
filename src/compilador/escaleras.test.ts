@@ -11,11 +11,12 @@ import type { EscaleraConsulta } from "../agente/escaleras.ts";
 import { sensatezPrevia } from "../agente/sensatez.ts";
 import { calcular } from "../motor/calcular.ts";
 import { iniciarNucleo } from "../nucleo/index.ts";
+import { CASOS_C, compararC } from "../../validacion/es/formaC.ts";
 import { compararFormas } from "../../validacion/es/formas.ts";
 import { ANCHO, B, L, LM, OJO, Q, suelta, T } from "../../validacion/es/modelos.ts";
 import { compilar } from "./compilar.ts";
 import { Consultas } from "./consultas.ts";
-import { calcularEscalera, resolverEscaleras, type EscaleraCalculada } from "./escaleras.ts";
+import { MAYOR_EN_C, repartoC, calcularEscalera, resolverEscaleras, type EscaleraCalculada } from "./escaleras.ts";
 import type { CargaFisica, Escalera, ModeloFisico, OpcionesCompilacion, Vec2 } from "./fisico.ts";
 import { cortante, momento, vigaQuebrada } from "./vigaQuebrada.ts";
 
@@ -33,6 +34,7 @@ const U: Escalera = {
   bordes: { izquierdo: { tipo: "barandilla", peso: 0.5 }, derecho: { tipo: "cerramiento", peso: 2 } }, deslizante: true,
 };
 const HUECO_U = rect(1, 4.24, 1, 3.1);
+const { ojo: _ojo, ...SIN_OJO } = U;
 
 /** Dos plantas de 3 m y 7 × 6 m, con cuatro pilares, vigas en los bordes y un hueco. */
 function edificio(escaleras: Escalera[] | undefined, hueco: Vec2[] | null = HUECO_U, mas: Partial<ModeloFisico> = {}): ModeloFisico {
@@ -173,12 +175,45 @@ describe("cada forma y cada apoyo del rellano, frente a la malla", () => {
   });
 });
 
+describe("la escalera en C, frente a la malla", () => {
+  it.each(CASOS_C)("%s: los momentos, por encima, y cada apoyo, cerca", (_n, e) => {
+    const xs = compararC(e, false);
+    const mayor = (q: string, k: "viga" | "malla") => Math.max(...xs.filter((x) => x.que.startsWith(q)).map((x) => x[k]));
+    // Un solo armado en toda ella: cuenta el mayor de cada cara
+    expect(mayor("momento", "viga") / mayor("momento", "malla")).toBeGreaterThan(1.8);
+    expect(mayor("de arriba", "viga") / mayor("de arriba", "malla")).toBeGreaterThan(1.05);
+    for (const x of xs.filter((y) => y.que.endsWith(", kN") || y.que.startsWith("  "))) {
+      const d = x.viga / x.malla;
+      const donde = `${x.que.trim()}: ${d.toFixed(2)}`;
+      if (/arranque|llegada/.test(x.que)) expect(d, donde).toBeGreaterThan(0.98);
+      // Lo que se le pide al murete lleva MAYOR_EN_C
+      expect(d * (x.que.startsWith("  ") ? MAYOR_EN_C : 1), donde).toBeGreaterThan(0.94);
+      expect(d, donde).toBeLessThan(1.3);
+    }
+    expect(suma(xs.filter((x) => / kN$/.test(x.que)).map((x) => x.viga)) / suma(xs.filter((x) => / kN$/.test(x.que)).map((x) => x.malla))).toBeCloseTo(1, 6);
+    // Sujeta en los dos forjados, el tiro que se supone es mayor
+    const t = compararC(e, true)[0]!;
+    expect(t.viga).toBeGreaterThan(t.malla);
+  });
+  it("con los tramos desiguales, siempre en equilibrio y sin tirar de ningún apoyo", () => {
+    for (const R of [[0.28, 0.28, 5], [5, 0.28, 0.28], [0.28, 5, 0.28], [3, 3, 0.28]] as [number, number, number][])
+      for (const b of [0.8, 2]) {
+        const r = repartoC(10, 8, b, R);
+        const apoyos = [r.arranque, r.llegada, ...r.fondo, ...r.costado];
+        expect(Math.min(...apoyos)).toBeGreaterThan(0);
+        expect(suma(apoyos)).toBeCloseTo(10 * suma(R) + 2 * 8 * b, 9);
+      }
+  });
+});
+
 describe("las cargas y las reacciones", () => {
   const formas: [string, Escalera, Vec2[]][] = [
     ["U con murete en el fondo", U, HUECO_U],
     ["U con el rellano entre muretes a los lados", { ...U, rellano: { ...U.rellano!, en: "lados" } as Escalera["rellano"] }, HUECO_U],
     ["U apoyada en el quiebro", { ...U, rellano: { ...U.rellano!, en: "arranque" } as Escalera["rellano"] }, HUECO_U],
     ["L", { ...U, forma: "L", tabicas: [10, 8] }, [[1, 1], [4.52, 1], [4.52, 3.96], [3.52, 3.96], [3.52, 2], [1, 2]]],
+    ["C", { ...SIN_OJO, forma: "C", tabicas: [6, 6, 6] }, rect(1, 3.4, 1, 4.4)],
+    ["C hacia la derecha, desigual", { ...SIN_OJO, forma: "C", inicio: [1, 3.9], giro: "derecha", tabicas: [6, 5, 7] }, [[1, 3.4], [1, 4.4], [3.4, 4.4], [3.4, 1.28], [0.72, 1.28], [0.72, 2.28], [1, 2.28]]],
     ["recta de un tramo", { ...U, forma: "recta", tabicas: [18], rellano: undefined, huella: 0.25, giro: undefined } as unknown as Escalera, rect(1, 5.25, 1, 2)],
     ["recta con rellano y un murete", { ...U, forma: "recta", huella: 0.25 }, rect(1, 6, 1, 2)],
     ["recta con el rellano al aire", { ...U, forma: "recta", huella: 0.25, rellano: undefined } as unknown as Escalera, rect(1, 6, 1, 2)],

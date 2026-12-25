@@ -60,6 +60,21 @@ function preparar() {
 
 const viga = (p: Proyecto, id: string) => p.modelo.vigas!.find((x) => x.id === id)!.puntos;
 
+describe("los avisos de lo que se acaba de dibujar", () => {
+  it("siguen a la vista aunque la pieza nueva quede elegida; con otra cosa elegida, se van", () => {
+    const { ctrl, clic } = preparar();
+    ctrl.ponerHerramienta("escalera");
+    for (const q of [[1, 1], [3, 1], [2, 3]] as Vec2[]) clic(q);
+    const { hecho, aviso } = ctrl.instantanea();
+    expect(hecho).toMatch(/^Escalera ES1/);
+    expect(aviso).toBeTruthy();
+    ctrl.ponerElegidos(["ES1"]);
+    expect(ctrl.instantanea().aviso).toBe(aviso);
+    ctrl.ponerElegidos(["P11"]);
+    expect(ctrl.instantanea().aviso).toBeNull();
+  });
+});
+
 describe("Mover, Copiar, Girar y Simetría", () => {
   it("sin nada elegido, el clic elige; sin Ctrl, lo confirma; después, punto base y destino tecleado", () => {
     const { ctrl, clic, hechos, proyecto } = preparar();

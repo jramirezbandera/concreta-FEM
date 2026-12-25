@@ -907,7 +907,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
                   {foto.falta ? foto.falta !== foto.error && <strong className="font-semibold text-state-warn-text" data-falta-plantilla>{foto.falta}{foto.puntos > 0 && ` ${foto.puntos === 1 ? "El punto puesto se conserva" : `Los ${foto.puntos} puntos puestos se conservan`}.`}</strong> : <>{foto.listo && <strong className="font-semibold text-state-ok-text">Listo. </strong>}{primeraFrase(foto.ayuda)}</>}
                   {!foto.falta && !foto.error && !foto.campo && !/x; y|u; z/.test(foto.ayuda) && foto.herramienta !== "inclinar" && !(esEditar(foto.herramienta) && !foto.transformando) && <span className="text-text-tertiary"> O teclee las coordenadas.</span>}
                   {foto.error && <strong className="font-semibold text-state-fail"> {foto.error}</strong>}
-                  {!foto.error && foto.aviso && <span className="text-state-warn"> {foto.aviso}</span>}
+                  {!foto.error && foto.aviso && <span className="text-state-warn"> {textoAviso(foto.aviso)}</span>}
                   {foto.terminable && (
                     <button type="button" className="enlace ml-2 font-semibold" style={{ pointerEvents: "auto" }} onClick={() => ctrl.terminar()} data-terminar title="Terminar con los puntos puestos (Intro o doble clic)">
                       Terminar
@@ -1587,6 +1587,11 @@ function ResumenPlanta() {
 // ─── Panel inferior: combinaciones ──────────────────────────────────────────────────────────────
 
 /** La primera frase de un texto (hasta el primer «. »), con su punto. */
+/** El aviso de una herramienta en una línea: con varios, el primero y cuántos más hay en Propiedades. */
+const textoAviso = (t: string): string => {
+  const [a, ...mas] = t.split("\n");
+  return `${a}${mas.length ? ` Y ${mas.length} ${mas.length === 1 ? "aviso" : "avisos"} más, en Propiedades.` : ""}`;
+};
 export const primeraFrase = (t: string): string => {
   const k = t.indexOf(". ");
   return k < 0 ? t : t.slice(0, k + 1);

@@ -77,6 +77,9 @@ const FORMAS: [string, () => ModeloFisico][] = [
   ["U, murete en el quiebro", () => edificio([con({}, "arranque")])],
   ["U, viga entre pilares", () => enViga()],
   ["L", () => edificio([con({ forma: "L", tabicas: [10, 8] })], [[1, 1], [4.52, 1], [4.52, 3.96], [3.52, 3.96], [3.52, 2], [1, 2]])],
+  // (con 3 kN/m² le basta lo mínimo)
+  ["C", () => edificio([con({ forma: "C", ojo: undefined, tabicas: [6, 6, 6], uso: 12 })], rect(1, 3.4, 1, 4.4))],
+  ["C de tramos desiguales y más ancha", () => edificio([con({ forma: "C", ojo: undefined, inicio: [1, 1.7], ancho: 1.4, tabicas: [5, 8, 5], huella: 0.3 })], rect(1, 3.6, 1, 5.9))],
   ["recta de un tramo", () => edificio([{ ...U, forma: "recta", tabicas: [18], rellano: undefined, giro: undefined, huella: 0.25, canto: 0.2, bordes: {} } as unknown as Escalera], rect(1, 5.25, 1, 2))],
   ["recta con rellano y murete", () => edificio([con({ forma: "recta", huella: 0.25, uso: 12 })], rect(1, 6, 1, 2))],
   ["recta con el rellano entre lados", () => edificio([con({ forma: "recta", huella: 0.25 }, "lados")], rect(1, 6, 1, 2))],

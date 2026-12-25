@@ -241,7 +241,7 @@ Queda la puerta de uso en una obra (criterio 9) y, después, ES4. Los bancos de 
 - **Se engancha a ella** (esquinas, bordes y sus medios) y tiene puntos para arrastrarla: las esquinas la llevan entera, el fondo cambia el rellano y el costado, el ancho.
 - **Entre pantallas:** si el rellano queda junto a un muro que sube con ella y no se ha elegido apoyo, apoya en él; los lados del hueco que van junto a un muro llegan a su eje y no llevan zuncho (antes iba uno dentro del muro, que lo movía 3 cm). Puede arrancar y llegar a la cara de un muro. Su unión al muro (las esperas) no se despieza.
 - **El dibujo de medidas** es el de cada forma: la planta con la subida y el apoyo, y la sección; la de ida y vuelta, volviendo.
-- **Falta** la escalera en C, de tres tramos con dos rellanos en las esquinas.
+- La escalera en C, de tres tramos con dos rellanos en las esquinas: §14.
 
 ## 13. Alturas distintas, forjados a otra cota, cargas y resultados (2026-12-25)
 
@@ -254,3 +254,36 @@ De la prueba de uso con una casa con cubierta inclinada.
 - **Las cargas se ven** en planta, alzado y 3D (`cargasEscalera.ts`): lo de cada tramo y cada rellano en el caso activo, con las barandillas repartidas. Las pone el programa y se eligen con la escalera.
 - **Resultados · Escaleras** (`src/visor/escaleras.ts`), sólo si la obra tiene: los momentos sobre la sección desarrollada, el cortante, la flecha elástica y lo que deja en cada apoyo, por metro.
 - **Pruebas:** `src/visor/escaleras.test.ts`. Con las plantas iguales y los forjados en su cota, los números de antes.
+
+## 14. La escalera en C (2026-12-25)
+
+Pedida por el usuario: tres tramos con un rellano en cada esquina, alrededor de un ojo o de un ascensor. Las demás formas dan los mismos números, planos y dibujos.
+
+- **El objeto:** `forma: "C"` con tres tabicas (`[6, 6, 6]`). Los rellanos son cuadrados, del ancho de la escalera; el ojo es el largo del tramo de en medio, así que ni `ojo` ni `meseta` se escriben. `en`, sólo `"fondo"`.
+- **Los apoyos:** cada rellano apoya en sus dos bordes de fuera, como el de una L, en un murete o en muros. **Una viga no:** tendría que doblar en la esquina. Entre pantallas, con el ascensor en el ojo, los rellanos cogen las de la caja.
+- **Plantas de distinta altura:** los dos primeros tramos son iguales en todas, para que los rellanos caigan unos sobre otros, y cambia el tercero.
+
+### 14.1 El cálculo
+
+El primer tramo y el último se calculan hasta el fondo de su rellano, con todo él y la mitad del de en medio encima; el de en medio, de centro a centro de los rellanos. La regla de la L no servía: al lado de la malla dejaba cortos los forjados (hasta la mitad) y pasaba de largo en los momentos (hasta cinco veces).
+
+Lo que va a cada apoyo sale de un ajuste (`repartoC`) a 176 escaleras calculadas con la malla: anchos de 0,80 a 2,00 m y de 3 a 12 tabicas por tramo. Siempre suma lo que pesa la escalera.
+
+| Frente a la malla | con los tramos de fuera iguales | en las 176 |
+|---|---|---|
+| Los dos forjados | de −1 a +18 % | de −17 a +23 % |
+| Cada borde de rellano | a menos del 22 % | de −18 a +27 % |
+| El momento de abajo | por encima | de 1,9 a 3,8 veces |
+
+- **El murete** se comprueba con 1,3 veces su parte (`MAYOR_EN_C`), que cubre lo que el ajuste deja corto.
+- **El momento de arriba** en los quiebros se toma con el ancho o el largo del tramo, el mayor: con el de en medio corto, la malla da más que la cuenta de siempre.
+- `validacion/es/formaC.ts` y su salida; cuatro escaleras quedan en las pruebas (`src/compilador/escaleras.test.ts`).
+
+### 14.2 El armado y los planos
+
+- **Un solo armado para toda la escalera,** como en las demás. El plano y la ficha dibujan tres cortes: el primer tramo con su rellano, el de en medio con los dos y el último con el suyo. Ninguna barra dobla siguiendo un rincón.
+- El tramo de en medio largo pide más por la flecha: con diez peldaños en medio y 1,20 de ancho, Ø16/100. Suele salir mejor repartir los peldaños.
+- **Corregido, de ES3:** el dibujo del armado en Comprobación se rompía si el rellano no apoyaba en un murete por el fondo.
+- **Corregido, de antes y en todas las herramientas de dibujo:** sus avisos se borraban en cuanto la pieza nueva quedaba elegida (por ejemplo, que no se había abierto el hueco). Ahora se ven, y están en Propiedades.
+- **Una planta mucho más baja** (la cimentación a 1,50 m) deja cortos los primeros tramos en todas, en C y en L: se avisa y se propone arrancar una más arriba.
+- El hueco de una C deja abierto el ojo entero, que es donde va el ascensor, también donde el tercer tramo es más corto.

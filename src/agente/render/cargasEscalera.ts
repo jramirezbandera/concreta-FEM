@@ -46,7 +46,7 @@ export function cargasEscaleras(f: ModeloFisico, caso: string): CargaDeEscalera[
         if (qt > 0) trozos.push({ contorno: g.tramos[i]!, q: qt, rellano: false, plano: { x0: s.origen[0], y0: s.origen[1], z0: z, gx: m * s.d[0], gy: m * s.d[1], pendiente: m, cos: 1 / Math.hypot(1, m) } });
         z = fin;
       });
-      if (g.rellano && qr > 0) trozos.push({ contorno: g.rellano, q: qr, rellano: true, plano: { x0: 0, y0: 0, z0: p.zRellano!, gx: 0, gy: 0, pendiente: 0, cos: 1 } });
+      if (qr > 0) g.rellanos.forEach((contorno, i) => trozos.push({ contorno, q: qr, rellano: true, plano: { x0: 0, y0: 0, z0: p.zRellanos[i]!, gx: 0, gy: 0, pendiente: 0, cos: 1 } }));
       return trozos.length ? [{ escalera: c.escalera.id, planta: p.arriba, desde: k ? null : p.abajo, z1: p.z1, trozos }] : [];
     });
   });
@@ -56,5 +56,5 @@ export function cargasEscaleras(f: ModeloFisico, caso: string): CargaDeEscalera[
 export function textoCargaEscalera(trozos: readonly TrozoCargado[]): string {
   const mayor = (r: boolean) => Math.max(0, ...trozos.filter((x) => x.rellano === r).map((x) => x.q));
   const [t, r] = [mayor(false), mayor(true)].map((x) => rotulo(Math.round(x * 100) / 100));
-  return !(mayor(true) > 0) || r === t ? `↓ ${t} kN/m²` : `↓ ${t} kN/m² en los tramos, ${r} en el rellano`;
+  return !(mayor(true) > 0) || r === t ? `↓ ${t} kN/m²` : `↓ ${t} kN/m² en los tramos, ${r} ${trozos.filter((x) => x.rellano).length > 1 ? "en los rellanos" : "en el rellano"}`;
 }

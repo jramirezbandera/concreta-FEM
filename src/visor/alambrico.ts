@@ -197,7 +197,7 @@ export function alambrico(f: ModeloFisico, compilado?: CompiladoDibujo | null): 
       const i = indice.get(s.arriba)!;
       const t = (s.z1 - s.z0) / s.e.tabicas.reduce((a, b) => a + b, 0);
       let z = s.z0;
-      const zr = z + s.e.tabicas[0]! * t;
+      const cotasRellano: number[] = [];
       p.subidas.forEach((x) => {
         const fin = z + x.tabicas * t;
         const q = (s: number, v: number, c: number): [number, number, number] => [x.origen[0] + s * x.d[0] - v * x.d[1], x.origen[1] + s * x.d[1] + v * x.d[0], c];
@@ -205,8 +205,9 @@ export function alambrico(f: ModeloFisico, compilado?: CompiladoDibujo | null): 
         for (const v of [-m, m]) poner(q(0, v, z), q(x.largo, v, fin), i);
         for (const [s, c] of [[0, z], [x.largo, fin]] as const) poner(q(s, -m, c), q(s, m, c), i);
         z = fin;
+        cotasRellano.push(fin);
       });
-      if (p.rellano) anillo(p.rellano, zr, i);
+      p.rellanos.forEach((q, k) => anillo(q, cotasRellano[k]!, i));
     }
   }
   // Apoyos, como en el sólido

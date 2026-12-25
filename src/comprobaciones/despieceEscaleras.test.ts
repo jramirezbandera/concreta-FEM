@@ -11,6 +11,8 @@ const escaleras: Record<string, Escalera> = {
   "recta con rellano": { ...base, forma: "recta", tabicas: [9, 9], meseta: 1.2, rellano: { en: "fondo", apoyo: "murete", espesor: 0.12, material: "LP" } } as unknown as Escalera,
   U: { ...base, forma: "U", giro: "izquierda", ojo: 0.1, tabicas: [9, 9], rellano: { en: "fondo", apoyo: "murete", espesor: 0.12, material: "LP" } } as unknown as Escalera,
   "U desigual": { ...base, forma: "U", giro: "izquierda", tabicas: [11, 6], meseta: 1.4, rellano: { en: "lados", apoyo: "murete", espesor: 0.12, material: "LP" } } as unknown as Escalera,
+  C: { ...base, forma: "C", giro: "izquierda", tabicas: [6, 6, 6], rellano: { en: "fondo", apoyo: "murete", espesor: 0.12, material: "LP" } } as unknown as Escalera,
+  "C con el de en medio corto": { ...base, forma: "C", giro: "derecha", tabicas: [8, 3, 7], rellano: { en: "fondo", apoyo: "murete", espesor: 0.12, material: "LP" } } as unknown as Escalera,
   L: { ...base, forma: "L", giro: "derecha", tabicas: [8, 10], rellano: { en: "fondo", apoyo: "murete", espesor: 0.12, material: "LP" } } as unknown as Escalera,
 };
 const armado: ArmadoEscalera = { inferior: { diametro: 12, separacion: 150 }, superior: { diametro: 10, separacion: 200 }, reparto: { diametro: 8, separacion: 200 } };
@@ -44,7 +46,7 @@ describe.each(Object.entries(escaleras))("despiece de una escalera: %s", (_n, e)
   it("las que cruzan un rincón tienen su anclaje más allá de él", () => {
     const { pisos, datos } = de(e);
     const s = seccionEscalera(e, altoDe(e));
-    if (!s.quiebros) return;
+    if (!s.quiebros.length) return;
     const k = pisos[0]!.cortes[0]!;
     const b = k.barras.find((x) => x.que === "de abajo, primer tramo")!;
     // Desde la vertical del rincón de abajo hasta la punta
@@ -52,7 +54,7 @@ describe.each(Object.entries(escaleras))("despiece de una escalera: %s", (_n, e)
     for (let i = b.puntos.length - 1; i > 0; i--) {
       const [p, q] = [b.puntos[i - 1]!, b.puntos[i]!];
       const L = Math.hypot(q[0] - p[0], q[1] - p[1]);
-      const x = s.quiebros[0]![0];
+      const x = s.quiebros[0]![0][0];
       l += p[0] >= x ? L : q[0] > x ? (L * (q[0] - x)) / (q[0] - p[0]) : 0;
     }
     expect(l).toBeGreaterThan(datos.anclaje(12, "inferior") * 0.95);

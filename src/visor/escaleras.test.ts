@@ -85,7 +85,7 @@ describe("plantas de distinta altura", () => {
     if (!r.ok) throw new Error("no");
     r.valor.pisos.forEach((p) => {
       const g = plantaEscalera(p.escalera);
-      const qA = g.tramos.reduce((s, t) => s + Math.abs(area(t)), 0) * p.porM2.tramo[2]! + Math.abs(area(g.rellano!)) * p.porM2.rellano[2]!;
+      const qA = g.tramos.reduce((s, t) => s + Math.abs(area(t)), 0) * p.porM2.tramo[2]! + Math.abs(area(g.rellanos[0]!)) * p.porM2.rellano[2]!;
       expect(p.total[2]).toBeCloseTo(qA, 9);
       const R = p.franjas.reduce((s, f) => s + f.reacciones[2]!.reduce((a, b) => a + b, 0) * f.ancho, 0);
       expect(R).toBeCloseTo(qA, 9);

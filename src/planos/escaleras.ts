@@ -6,7 +6,7 @@
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
 import type { ArmadoEscalera } from "../comprobaciones/armado.ts";
-import { apoyoArranque, bajoLosa, datosDespieceEscalera, despieceEscalera, type BarraCorte, type CorteEscalera, type PisoDespiezado } from "../comprobaciones/despieceEscaleras.ts";
+import { apoyoArranque, apoyoEnCorte, bajoLosa, datosDespieceEscalera, despieceEscalera, type BarraCorte, type CorteEscalera, type PisoDespiezado } from "../comprobaciones/despieceEscaleras.ts";
 import type { Escalera, ModeloFisico } from "../compilador/fisico.ts";
 import { pisosEscalera, plantaEscalera, sePuedeDibujar } from "../compilador/plantaEscalera.ts";
 import { anchoTexto, type OrigenPlano, type Vec2 } from "./dibujo.ts";
@@ -99,7 +99,7 @@ function dibujarPlanta(l: Lienzo, e: Escalera, v0: number): { ancho: number; alt
   const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
   const IZQ = 12;
   const q = (a: Vec2): [number, number] => [IZQ + l.mm(a[0] - x0), v0 + l.mm(y1 - a[1])];
-  for (const a of [...p.tramos, ...(p.rellano ? [p.rellano] : [])]) l.linea("forjados", a.map(q), true);
+  for (const a of [...p.tramos, ...p.rellanos]) l.linea("forjados", a.map(q), true);
   const punto = (s: (typeof p.subidas)[number], d: number, t: number): Vec2 => [s.origen[0] + d * s.d[0] - t * s.d[1], s.origen[1] + d * s.d[1] + t * s.d[0]];
   let k = 0;
   const camino: Vec2[] = [];
@@ -128,12 +128,13 @@ function dibujarPlanta(l: Lienzo, e: Escalera, v0: number): { ancho: number; alt
       else l.cota(q([x0, a]), q([x0, b]), [IZQ - por, v0], metros(b - a));
     }
   };
-  const bordes = (i: 0 | 1) => [...p.tramos.flat(), ...(p.rellano ?? [])].map((a) => a[i]);
+  const bordes = (i: 0 | 1) => [...p.tramos, ...p.rellanos].flat().map((a) => a[i]);
   cadena(bordes(0), true, 5);
   cadena(bordes(1), false, 5);
   const abajo = v0 + l.mm(y1 - y0) + 10;
   const r = e.rellano;
-  const apoya = !r ? null : r.apoyo === "murete" ? `El rellano apoya en un murete de ${cm(r.espesor)} cm` : r.apoyo === "muro" ? `El rellano apoya en ${r.muros.join(", ")}` : `El rellano apoya en una viga de ${cm(r.b)} × ${cm(r.h)} cm`;
+  const quien = e.forma === "C" ? "Cada rellano" : "El rellano";
+  const apoya = !r ? null : r.apoyo === "murete" ? `${quien} apoya en un murete de ${cm(r.espesor)} cm` : r.apoyo === "muro" ? `${quien} apoya en ${r.muros.join(", ")}` : `El rellano apoya en una viga de ${cm(r.b)} × ${cm(r.h)} cm`;
   if (apoya) l.texto(apoya, 0, abajo, H.texto);
   return { ancho: Math.max(IZQ + l.mm(x1 - x0), apoya ? anchoTexto(apoya, H.texto) : 0), alto: l.mm(y1 - y0) + (apoya ? 13 : 9) };
 }
@@ -165,11 +166,10 @@ function dibujarCorte(l: Lienzo, x: EscaleraPlano, c: CorteEscalera, tabica: num
   if (c.llega) l.linea("forjados", [q(c.llega), q([Math.max(x1, c.llega[0] + 0.3), c.llega[1]])]);
   const r = e.rellano;
   const cajas: [number, number, number, number][] = [];
-  if (c.rellano && r) {
-    const [xa, xb] = c.rellano;
+  for (const y of r ? c.rellanos : []) {
+    if (!r) break;
     const ancho = r.apoyo === "murete" ? r.espesor : r.apoyo === "viga" ? r.b : 0;
-    const deB = c.nombre.startsWith("Rellano");
-    const xm = r.en === "arranque" ? (deB ? null : xa) : r.en === "fondo" ? (deB ? xa + ancho / 2 : xb - ancho / 2) : null;
+    const xm = apoyoEnCorte(y, r.en, ancho);
     if (xm !== null && ancho > 0) {
       const [za, zc] = [bajoLosa(c, xm - ancho / 2), bajoLosa(c, xm + ancho / 2)];
       const zb = Math.min(za, zc);
@@ -220,26 +220,22 @@ function dibujarCorte(l: Lienzo, x: EscaleraPlano, c: CorteEscalera, tabica: num
   }
   // Las medidas, debajo y a la derecha
   const base = Math.max(v0 + arriba + l.mm(z1 - z0), ...cajas.map((k) => k[3])) + 5;
-  const cadena: [number, number, string][] = [];
-  const tramo = (xo: number, n: number) => cadena.push([xo, xo + (n - 1) * e.huella, `${n - 1} × ${cm(e.huella)} = ${metros((n - 1) * e.huella)}`]);
-  const [n1, n2] = [e.tabicas[0]!, e.tabicas[1] ?? 0];
-  if (c.arranca !== null) tramo(0, n1);
-  if (c.rellano) cadena.push([c.rellano[0], c.rellano[1], metros(c.rellano[1] - c.rellano[0])]);
-  if (c.llega && n2) tramo(c.llega[0] - (n2 - 1) * e.huella, n2);
+  const cadena: [number, number, string][] = [
+    ...c.tramos.map(({ x: xo, n }): [number, number, string] => [xo, xo + (n - 1) * e.huella, `${n - 1} × ${cm(e.huella)} = ${metros((n - 1) * e.huella)}`]),
+    ...c.rellanos.map((y): [number, number, string] => [y.x0, y.x1, metros(y.x1 - y.x0)]),
+  ];
+  cadena.sort((a, b) => a[0] - b[0]);
   const pieZ = Math.min(...c.hormigon.map((p) => p[1]));
   for (const [a, b, t] of cadena) l.cota(q([a, pieZ]), q([b, pieZ]), [u0, base], t);
   const der = Math.max(u0 + hueco + l.mm(x1 - x0), ...cajas.map((k) => k[2])) + 6;
-  const zs: [number, number, number][] = [];
-  if (c.arranca !== null) zs.push([c.arranca, c.arranca + n1 * tabica, n1]);
-  if (c.llega && n2) zs.push([c.llega[1] - n2 * tabica, c.llega[1], n2]);
+  const zs = c.tramos.map(({ z, n }): [number, number, number] => [z, z + n * tabica, n]);
   const xd = Math.max(...c.hormigon.map((p) => p[0]));
   for (const [a, b, n] of zs) l.cota(q([xd, a]), q([xd, b]), [der, v0], `${n} × ${cm(tabica)} = ${metros(b - a)}`);
   // El canto de la losa, en perpendicular, a un cuarto del primer tramo que se vea
   const m = tabica / e.huella;
   const g = Math.hypot(1, m);
-  const xo = c.arranca !== null ? 0 : c.llega![0] - (n2 - 1) * e.huella;
-  const zo = c.arranca !== null ? 0 : c.llega![1] - n2 * tabica;
-  const xc = xo + 0.82 * ((c.arranca !== null ? n1 : n2) - 1) * e.huella;
+  const { x: xo, z: zo, n: n0 } = c.tramos[0]!;
+  const xc = xo + 0.82 * (n0 - 1) * e.huella;
   const [A, B]: [Vec2, Vec2] = [[xc, zo + m * (xc - xo)], [xc + (e.canto * m) / g, zo + m * (xc - xo) - e.canto / g]];
   const [pa, pb] = [q(A), q(B)];
   l.cota(pa, pb, pa, cm(e.canto), 1.8, true);

@@ -44,6 +44,7 @@ const medida = (t: string) => {
 const CASOS: [string, Escalera, ArmadoEscalera][] = [
   ["de ida y vuelta, con murete", U, ARMADO],
   ["en L", { ...U, forma: "L", ojo: undefined, rellano: { en: "arranque", apoyo: "murete", espesor: 0.12, material: "LP" } } as Escalera, ARMADO],
+  ["en C", { ...U, forma: "C", ojo: undefined, tabicas: [6, 6, 6] } as Escalera, ARMADO],
   ["con el rellano de lado a lado", { ...U, rellano: { en: "lados", apoyo: "muro", muros: ["M1"] } } as Escalera, { ...ARMADO, rellano: b(12, 150) }],
   ["recta de un tramo", { ...RECTA, tabicas: [18] } as Escalera, ARMADO],
   ["recta con el rellano en una viga", { ...RECTA, rellano: VIGA } as Escalera, { ...ARMADO, viga: { inferior: { n: 3, diametro: 12 }, superior: { n: 2, diametro: 12 }, cercos: { diametro: 6, separacion: 200, ramas: 2 } } }],

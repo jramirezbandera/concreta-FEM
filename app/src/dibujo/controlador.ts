@@ -174,6 +174,8 @@ interface Estirado {
 export class ControladorDibujo {
   private modelo: ModeloFisico | null = null;
   private plantillas: Plantillas = { pilar: {}, viga: {} };
+  /** Lo que acaba de poner una herramienta y queda elegido: elegirlo no borra su aviso. */
+  private recien: string | null = null;
   /** Aplica lo terminado; devuelve el error si no se pudo. */
   aplicar: (h: Hecho) => string | null = () => "No hay ningún proyecto que editar.";
   /** Vuelve a Elegir (Esc sin nada en curso). */
@@ -1301,7 +1303,8 @@ export class ControladorDibujo {
     if (this.asaActiva) this.soltarAsa();
     // V2c-3: lo elegido para Mover, Copiar, Girar o Simetría (con Ctrl se suma, y lo confirma Intro)
     if (esEditar(this.herramienta) && (this.estado.elegidos || (ids.length && !this.ctrlEleccion))) this.evento({ tipo: "elegidos", ids });
-    else if (!esEditar(this.herramienta)) this.cambiar({ aviso: null });
+    else if (!esEditar(this.herramienta) && ids.join() !== this.recien) this.cambiar({ aviso: null });
+    this.recien = null;
     this.cambiar({ pilar: this.textoPilar() });
     this.repintar();
   }
@@ -1472,8 +1475,9 @@ export class ControladorDibujo {
     let creado = this.foto.creado;
     let aviso: string | null = esEditar(this.herramienta) ? this.foto.aviso : null;
     if (r.hecho) {
+      this.recien = r.hecho.elegir?.join() ?? null;
       error = this.aplicar(r.hecho);
-      if (!error) [hecho, aviso, creado] = [r.hecho.etiqueta, r.hecho.avisos?.join(" ") ?? null, r.hecho.creado ?? null];
+      if (!error) [hecho, aviso, creado] = [r.hecho.etiqueta, r.hecho.avisos?.join("\n") || null, r.hecho.creado ?? null];
     }
     if (ev.tipo === "elegidos") this.ctrlEleccion = false;
     this.cambiar({ error, hecho, aviso, creado, listo: false });

@@ -38,7 +38,7 @@ export interface FranjaConsulta {
 export interface EscaleraConsulta {
   escalera: string;
   casos: { peso: string; muertas: string; uso: string };
-  pisos: { de: string; a: string; tabica: number; zRellano: number | null; total: Record<string, number>; franjas: FranjaConsulta[] }[];
+  pisos: { de: string; a: string; tabica: number; /** La cota del rellano; en C, la del primero, y la del segundo en `zRellano2`. */ zRellano: number | null; zRellano2?: number; total: Record<string, number>; franjas: FranjaConsulta[] }[];
   /** Lo que baja por el murete del rellano hasta su pie, con su peso, kN/m. */
   murete?: { linea: readonly [Vec2, Vec2]; pie: string; alTerreno: boolean; altura: number; casos: Record<string, number>; max: { v: number; comb: string } }[];
   /** Lo que llega al terreno en el arranque, kN/m: la zapata de la escalera (el programa no la comprueba). */
@@ -109,7 +109,7 @@ function una(q: Consultas, conjunto: ConjuntoCombinaciones, x: EscaleraCalculada
   return {
     escalera: x.escalera.id,
     casos: { peso: x.casos[0], muertas: x.casos[1], uso: x.casos[2] },
-    pisos: x.pisos.map((p) => ({ de: p.abajo, a: p.arriba, tabica: p.tabica, zRellano: p.zRellano, total: porCaso(p.total), franjas: p.franjas.map(franja) })),
+    pisos: x.pisos.map((p) => ({ de: p.abajo, a: p.arriba, tabica: p.tabica, zRellano: p.zRellanos[0] ?? null, ...(p.zRellanos.length > 1 ? { zRellano2: p.zRellanos[1]! } : {}), total: porCaso(p.total), franjas: p.franjas.map(franja) })),
     ...(x.murete.length ? { murete: x.murete.map((m) => ({ linea: m.linea, pie: m.pie, alTerreno: m.terreno, altura: m.altura, casos: porCaso(m.porMetro), max: mayor(m.porMetro) })) } : {}),
     ...(x.arranque ? { arranque: { linea: x.arranque.linea, casos: porCaso(x.arranque.porMetro), max: mayor(x.arranque.porMetro) } } : {}),
   };

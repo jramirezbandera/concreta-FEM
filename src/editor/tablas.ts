@@ -22,6 +22,7 @@ import { losaCimentacionMuro, losaCimentacionPilar } from "../compilador/cimenta
 import { resolverOpciones } from "../compilador/fisico.ts";
 import { PIEZAS_FABRICA } from "../normas/cteFabrica.ts";
 import { PUNTOS_FIJOS } from "../compilador/puntoFijo.ts";
+import { tabicasEnForma, TRAMOS } from "../compilador/plantaEscalera.ts";
 import { seccionVigueta } from "../compilador/vigueta.ts";
 import { CHAPAS, espesoresChapa, perfilChapa } from "../secciones/chapas.ts";
 import { leerChapa, textoChapa } from "./chapas.ts";
@@ -1651,7 +1652,7 @@ const escaleras: DefTabla = {
     nombre,
     { clave: "desde", titulo: "desde", ayuda: "la planta de la que arranca", opciones: opcionesPlantas, referencia: "plantas" },
     { clave: "hasta", titulo: "hasta", ayuda: "la planta a la que llega, pasando por las de en medio", opciones: opcionesPlantas, referencia: "plantas" },
-    { clave: "forma", titulo: "forma", opciones: () => [{ valor: "recta" }, { valor: "L", texto: "en L" }, { valor: "U", texto: "de ida y vuelta" }] },
+    { clave: "forma", titulo: "forma", opciones: () => [{ valor: "recta" }, { valor: "L", texto: "en L" }, { valor: "U", texto: "de ida y vuelta" }, { valor: "C", texto: "en C, de tres tramos" }] },
     { clave: "giro", titulo: "giro", nombre: "Gira a la", ayuda: "hacia dónde gira subiendo", opciones: fijas(["izquierda", "derecha"]) },
     { clave: "x", titulo: "x", unidad: "m", ayuda: "el medio de su primera tabica" },
     { clave: "y", titulo: "y", unidad: "m", ayuda: "el medio de su primera tabica" },
@@ -1659,13 +1660,13 @@ const escaleras: DefTabla = {
     { clave: "ancho", titulo: "ancho", unidad: "m", ayuda: "el de cada tramo" },
     { clave: "ojo", titulo: "ojo", unidad: "m", ayuda: "la separación entre los dos tramos", defecto: () => "0" },
     { clave: "meseta", titulo: "rellano", nombre: "Largo del rellano", unidad: "m", ayuda: "en el sentido del primer tramo", defecto: () => "el ancho" },
-    { clave: "tabicas", titulo: "tabicas", nombre: "Tabicas por tramo", ayuda: "las de cada tramo, de abajo arriba: «9 + 9», o «16» en una recta sin rellano. Su alto sale de la altura de la planta" },
+    { clave: "tabicas", titulo: "tabicas", nombre: "Tabicas por tramo", ayuda: "las de cada tramo, de abajo arriba: «9 + 9», «6 + 6 + 6» en C, o «16» en una recta sin rellano. Su alto sale de la altura de la planta" },
     { clave: "pisos", titulo: "otras plantas", nombre: "Tabicas de otras plantas", ayuda: "las de la subida a una planta de otra altura: «N2: 12 + 12; N3: 10 + 10». Las demás, las de arriba", defecto: () => "las mismas" },
     { clave: "huella", titulo: "huella", unidad: "m" },
     { clave: "canto", titulo: "canto", nombre: "Canto de la losa", unidad: "m", ayuda: "el grueso de la losa, en perpendicular a ella, sin los peldaños" },
     { clave: "material", titulo: "material", nombre: "Hormigón", opciones: materiales_(), referencia: "materiales" },
     { clave: "apoyo", titulo: "apoyo", nombre: "El rellano apoya en", ayuda: "un murete que es de la escalera, muros del modelo o una viga entre dos pilares. Una recta puede ir sin él, de forjado a forjado", opciones: fijas(["murete", "muro", "viga"], "nada") },
-    { clave: "en", titulo: "dónde", nombre: "Por dónde", ayuda: "por el fondo (en una L, sus dos lados de fuera), por la arista en que acaba el primer tramo o por sus dos lados", opciones: () => [{ valor: "", texto: "(el fondo)" }, { valor: "fondo", texto: "el fondo" }, { valor: "arranque", texto: "la arista de los tramos" }, { valor: "lados", texto: "los dos lados" }], defecto: () => "el fondo" },
+    { clave: "en", titulo: "dónde", nombre: "Por dónde", ayuda: "por el fondo (en L y en C, los dos lados de fuera de cada rellano), por la arista en que acaba el primer tramo o por sus dos lados", opciones: () => [{ valor: "", texto: "(el fondo)" }, { valor: "fondo", texto: "el fondo" }, { valor: "arranque", texto: "la arista de los tramos" }, { valor: "lados", texto: "los dos lados" }], defecto: () => "el fondo" },
     { clave: "espesor", titulo: "e. murete", nombre: "Espesor del murete", unidad: "m" },
     { clave: "materialMurete", titulo: "mat. murete", nombre: "Material del murete", opciones: materiales_(), referencia: "materiales" },
     { clave: "pie", titulo: "pie", nombre: "El murete nace en", ayuda: "la planta de su pie. Por encima de la cimentación, su carga va al forjado", opciones: (ctx) => [{ valor: "", texto: "(la de arranque)" }, ...opcionesPlantas(ctx)], referencia: "plantas" },
@@ -1696,13 +1697,13 @@ const escaleras: DefTabla = {
   objeto(f) {
     const L = new Lector(f);
     const largo = (c: string, max: number, obligatorio = true) => L.longitud(c, { obligatorio, max });
-    const forma = L.opcion("forma", ["recta", "L", "U"] as const, { obligatorio: true });
+    const forma = L.opcion("forma", ["recta", "L", "U", "C"] as const, { obligatorio: true });
     const tabicas = (L.texto("tabicas", { obligatorio: true }) ?? "").split(/[+\s]+/).filter(Boolean).map(Number);
-    if (tabicas.length > 2 || tabicas.some((x) => !Number.isInteger(x) || x < 2)) L.errores.push({ columna: "tabicas", mensaje: "son una o dos cantidades: «16», o «9 + 9» con rellano" });
+    if (tabicas.some((x) => !Number.isInteger(x) || x < 2) || (forma === "C" ? tabicas.length !== 3 : tabicas.length > 2)) L.errores.push({ columna: "tabicas", mensaje: forma === "C" ? "son tres cantidades, una por tramo: «6 + 6 + 6»" : "son una o dos cantidades: «16», o «9 + 9» con rellano" });
     const pisos = (L.texto("pisos") ?? "").split(";").map((x) => x.trim()).filter(Boolean).map((x) => {
       const y = /^(.+?)\s*:\s*([\d+\s]+)$/.exec(x);
       const suyas = (y?.[2] ?? "").split(/[+\s]+/).filter(Boolean).map(Number);
-      if (!y || suyas.length !== tabicas.length || suyas.some((n) => n < 2)) L.errores.push({ columna: "pisos", mensaje: `«${x}» no se entiende: es la planta a la que sube y sus tabicas, «N2: ${tabicas.length === 1 ? "20" : "12 + 12"}»` });
+      if (!y || suyas.length !== tabicas.length || suyas.some((n) => n < 2)) L.errores.push({ columna: "pisos", mensaje: `«${x}» no se entiende: es la planta a la que sube y sus tabicas, «N2: ${tabicas.length === 1 ? "20" : tabicas.length === 3 ? "8 + 8 + 8" : "12 + 12"}»` });
       return { planta: y?.[1] ?? "", tabicas: suyas };
     });
     const apoyo = L.opcion("apoyo", ["murete", "muro", "viga"] as const);
@@ -1714,7 +1715,7 @@ const escaleras: DefTabla = {
     const [muertas, uso] = [L.texto("muertas"), L.texto("casoUso")];
     return resultado(L, {
       id: L.texto("id") ?? "", nombre: L.texto("nombre"), desde: L.texto("desde", { obligatorio: true }), hasta: L.texto("hasta", { obligatorio: true }), forma,
-      inicio: [L.numero("x", { obligatorio: true }), L.numero("y", { obligatorio: true })], direccion: L.numero("direccion", { obligatorio: true }), giro: L.opcion("giro", ["izquierda", "derecha"] as const, { obligatorio: forma === "L" || forma === "U" }),
+      inicio: [L.numero("x", { obligatorio: true }), L.numero("y", { obligatorio: true })], direccion: L.numero("direccion", { obligatorio: true }), giro: L.opcion("giro", ["izquierda", "derecha"] as const, { obligatorio: forma !== undefined && forma !== "recta" }),
       ancho: largo("ancho", 10), huella: largo("huella", 1), tabicas, pisos: pisos.length ? pisos : undefined, meseta: largo("meseta", 10, false), ojo: L.numero("ojo", { min: 0, max: 10 }), canto: largo("canto", 1), material: L.texto("material", { obligatorio: true }),
       rellano, solado: L.numero("solado", { obligatorio: true, min: 0 }), uso: L.numero("uso", { obligatorio: true, min: 0 }),
       bordes: izquierdo || derecho ? limpio({ izquierdo, derecho }) : undefined, casos: muertas || uso ? limpio({ muertas, uso }) : undefined, deslizante: L.booleano("deslizante"), restringida: L.booleano("restringida"),
@@ -1725,9 +1726,9 @@ const escaleras: DefTabla = {
     const [forma, apoyo] = [(f.forma ?? "").trim(), (f.apoyo ?? "").trim()];
     if (clave === "giro") return forma !== "recta";
     if (clave === "ojo") return forma === "U";
-    if (clave === "meseta") return forma !== "L" && dosTramos(f);
+    if (clave === "meseta") return forma !== "L" && forma !== "C" && dosTramos(f);
     if (clave === "apoyo") return dosTramos(f);
-    if (clave === "en") return dosTramos(f) && !!apoyo && forma !== "L";
+    if (clave === "en") return dosTramos(f) && !!apoyo && forma !== "L" && forma !== "C";
     if (["espesor", "materialMurete", "pie", "sobre", "b", "h"].includes(clave)) return dosTramos(f) && (APOYO_RELLANO[apoyo] ?? []).includes(clave);
     return true;
   },
@@ -1736,7 +1737,12 @@ const escaleras: DefTabla = {
     // Lo que deja de aplicar no se arrastra
     if (clave === "forma" || clave === "apoyo" || clave === "tabicas") {
       if (clave === "apoyo") r.sobre = "";
-      if (clave === "forma" && valor === "L") r.en = "";
+      if (clave === "forma" && (valor === "L" || valor === "C")) r.en = "";
+      if (clave === "forma" && valor in TRAMOS) {
+        const en = (t: string) => tabicasEnForma(t.split(/[+\s]+/).filter(Boolean).map(Number), valor as Escalera["forma"]).join(" + ");
+        if (/^[\d+\s]+$/.test(f.tabicas ?? "")) r.tabicas = en(f.tabicas!);
+        r.pisos = (f.pisos ?? "").replace(/:\s*([\d+\s]+?)\s*(?=;|$)/g, (_, t: string) => `: ${en(t)}`);
+      }
       for (const c of ["giro", "ojo", "meseta", "apoyo", "en", "espesor", "materialMurete", "pie", "sobre", "b", "h"]) if (!escaleras.aplica!(c, r)) r[c] = "";
       if (clave === "forma" && valor !== "recta" && !r.giro) r.giro = "izquierda";
       if (clave === "apoyo" && valor === "murete" && !r.espesor) r.espesor = "0,12";

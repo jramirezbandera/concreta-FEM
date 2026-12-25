@@ -15,12 +15,12 @@
  *    hasta la cara de abajo del forjado, donde doblan. Es también un rincón: por arriba no lo siguen.
  *  - **En el borde libre del rellano,** patilla de cara a cara.
  *  - **El reparto** va por dentro, en las dos caras, y dobla en los cantos de la losa. En el rellano de una de ida y
- *    vuelta va de lado a lado; en el de una en L no lo hay, porque los dos tramos se cruzan en él.
+ *    vuelta va de lado a lado; en los de una en L o en C no lo hay, porque los dos tramos se cruzan en él.
  *
  * Anclajes: lb (CE A19 §8.4.3); solapes: 1,5·lb. Al alza a 5 cm.
  */
 import type { Escalera, Losa, ModeloFisico, PanoUnidireccional, Vec2 } from "../compilador/fisico.ts";
-import { plantaEscalera } from "../compilador/plantaEscalera.ts";
+import { enEsquina, largoRellano, plantaEscalera } from "../compilador/plantaEscalera.ts";
 import { distanciaASegmento, puntoEnRegion } from "../compilador/poligonos.ts";
 import { cantoDePano } from "../compilador/vigueta.ts";
 import { DATOS_ARMADO, type ArmadoEscalera, type BarrasCada, type DatosArmado } from "./armado.ts";
@@ -90,7 +90,16 @@ export interface BarraCorte {
   marca?: number;
 }
 
-/** Una sección a lo largo de un tramo con su rellano (en una recta, de la escalera entera). */
+/** Un rellano en un corte; `fondo`, en qué punta tiene su borde de fuera (en una recta, el opuesto al primer tramo). */
+export interface RellanoCorte {
+  x0: number;
+  x1: number;
+  /** La cota de su cara de arriba, m. */
+  z: number;
+  fondo: "x0" | "x1";
+}
+
+/** Una sección a lo largo de un tramo con sus rellanos (en una recta, de la escalera entera). */
 export interface CorteEscalera {
   nombre: string;
   /** El hormigón de la escalera, antihorario, y los forjados en que arranca y llega. */
@@ -99,8 +108,9 @@ export interface CorteEscalera {
   /** El canto del forjado de cuyo borde sale, si tiene el hueco delante. */
   borde: number | null;
   llega: Vec2 | null;
-  /** El rellano en el corte: [x0, x1, z de arriba]. */
-  rellano: [number, number, number] | null;
+  rellanos: RellanoCorte[];
+  /** Dónde nace cada tramo del corte y sus tabicas. */
+  tramos: { x: number; z: number; n: number }[];
   barras: BarraCorte[];
   /** El reparto, de punta. */
   puntos: { p: Vec2; diametro: number }[];
@@ -147,6 +157,12 @@ function formaDe(ps: readonly Vec2[]): FormaBarra {
 /** Cuántas caben a una separación como mucho entre dos bordes a `largo`, con su recubrimiento. */
 const cuantas = (largo: number, c: number, b: BarrasCada) => Math.max(2, Math.ceil((largo - 2 * c - b.diametro / 1000) / (b.separacion / 1000) - 1e-9) + 1);
 
+/** Dónde apoya cada rellano de un corte en un murete o una viga de `ancho` m: el medio de él; null, si no se ve en ese corte. */
+export function apoyoEnCorte(r: RellanoCorte, en: "fondo" | "arranque" | "lados", ancho: number): number | null {
+  if (en === "fondo") return r.fondo === "x0" ? r.x0 + ancho / 2 : r.x1 - ancho / 2;
+  return en === "arranque" && r.fondo === "x1" ? r.x0 : null;
+}
+
 /** La cota de la cara de abajo de la losa en una vertical de la sección. */
 export function bajoLosa(c: Pick<CorteEscalera, "hormigon">, x: number): number {
   const zs = c.hormigon.flatMap((a, i) => {
@@ -188,7 +204,7 @@ const PAPEL = { inferior: "longitudinal", superior: "superior", espera: "espera"
 
 function cortesPiso(e: Escalera, alto: number, apoyo: ApoyoArranque | null, a: ArmadoEscalera, D: DatosDespieceEscalera, avisos: string[]): { cortes: CorteEscalera[]; tabica: number } {
   const [n1, n2] = [e.tabicas[0]!, e.tabicas[1] ?? 0];
-  const tabica = alto / (n1 + n2);
+  const tabica = alto / e.tabicas.reduce((x, y) => x + y, 0);
   const H = e.huella;
   const m = tabica / H;
   const hip = Math.hypot(1, m);
@@ -197,7 +213,7 @@ function cortesPiso(e: Escalera, alto: number, apoyo: ApoyoArranque | null, a: A
   const c = D.recubrimiento / 1000;
   const [oi, os] = [a.inferior.diametro, a.superior.diametro];
   const [ci, cs] = [c + oi / 2000, c + os / 2000];
-  const meseta = n2 ? (e.forma === "L" ? e.ancho : (e.meseta ?? e.ancho)) : 0;
+  const meseta = largoRellano(e);
   const zr = n1 * tabica;
   const nI = cuantas(e.ancho, c, a.inferior);
   const nS = cuantas(e.ancho, c, a.superior);
@@ -211,7 +227,7 @@ function cortesPiso(e: Escalera, alto: number, apoyo: ApoyoArranque | null, a: A
   };
 
   const cortes: CorteEscalera[] = [];
-  const nuevo = (nombre: string): CorteEscalera => ({ nombre, hormigon: [], arranca: null, borde: null, llega: null, rellano: null, barras: [], puntos: [] });
+  const nuevo = (nombre: string): CorteEscalera => ({ nombre, hormigon: [], arranca: null, borde: null, llega: null, rellanos: [], tramos: [], barras: [], puntos: [] });
   const sube = (xo: number, zo: number, n: number): Vec2[] => Array.from({ length: n }, (_, i): Vec2[] => [[xo + i * H, zo + i * tabica], [xo + i * H, zo + (i + 1) * tabica]]).flat();
 
   /** Las esperas del arranque en (xo, zo), y el pie de las barras del tramo. */
@@ -262,29 +278,29 @@ function cortesPiso(e: Escalera, alto: number, apoyo: ApoyoArranque | null, a: A
     return { inferior: [Ki, [Ki[0] + pata(oi, "inferior", largo([xe, li.z(xe)], Ki)), Ki[1]]], superior };
   };
 
-  /** El rellano que empieza donde acaba el tramo de (0, 0): x del borde, y las barras que lo cruzan. */
   const x1 = (n1 - 1) * H;
-  const dentroRellano = [zr - t + ci, zr - cs] as const;
+  /** Las cotas de las barras de abajo y de arriba en un rellano. */
+  const dentroRellano = (zr: number) => [zr - t + ci, zr - cs] as const;
   const fondo = (t - ci - cs) / sen;
-  /** El rincón de abajo: la inferior del tramo sube recta a la cara de arriba del rellano; la del rellano entra en el tramo. */
-  const rinconAbajo = (tope: number) => {
-    const li = linea(0, 0, t - ci);
+  /** El rincón de abajo, del tramo de (xo, zo) al rellano de cota zr: la inferior del tramo sube recta a la cara de arriba del rellano; la del rellano entra en el tramo. */
+  const rinconAbajo = (xo: number, zo: number, zr: number, tope: number) => {
+    const li = linea(xo, zo, t - ci);
     const Q: Vec2 = [li.x(zr - ci), zr - ci];
     const cola = pata(oi, "inferior", fondo);
     if (Q[0] + cola > tope + 1e-9) avisos.push(`El rellano es corto para anclar en él las inferiores del tramo (Ø${oi}): dóblelas en su borde.`);
     const deTramo: Vec2[] = [Q, [Math.min(tope, Q[0] + cola), Q[1]]];
-    const ls = linea(0, 0, ci);
-    const E: Vec2 = [ls.x(dentroRellano[0]), dentroRellano[0]];
+    const ls = linea(xo, zo, ci);
+    const E: Vec2 = [ls.x(dentroRellano(zr)[0]), dentroRellano(zr)[0]];
     const deRellano: Vec2[] = [[E[0] - cola * cos, E[1] - cola * sen], E];
     return { deTramo, deRellano };
   };
   /** El rincón de arriba, donde nace el tramo de (xo, zr): la superior del tramo baja recta a la cara de abajo; la del rellano entra en el tramo. */
-  const rinconArriba = (xo: number, tope: number) => {
+  const rinconArriba = (xo: number, zr: number, tope: number) => {
     const [li, ls] = [linea(xo, zr, t - cs), linea(xo, zr, cs)];
     const Q: Vec2 = [ls.x(zr - t + cs), zr - t + cs];
     const cola = pata(os, "superior", fondo);
     if (Q[0] - cola < tope - 1e-9) avisos.push(`El rellano es corto para anclar en él las superiores del tramo (Ø${os}): dóblelas en su borde.`);
-    const E: Vec2 = [li.x(dentroRellano[1]), dentroRellano[1]];
+    const E: Vec2 = [li.x(dentroRellano(zr)[1]), dentroRellano(zr)[1]];
     return { deTramo: [[Math.max(tope, Q[0] - cola), Q[1]], Q] as Vec2[], deRellano: [E, [E[0] + cola * cos, E[1] + cola * sen]] as Vec2[] };
   };
   const gancho = t - 2 * c - oi / 1000;
@@ -296,6 +312,7 @@ function cortesPiso(e: Escalera, alto: number, apoyo: ApoyoArranque | null, a: A
     const k = nuevo("Sección");
     const pie = arranque(k, 0, 0);
     const fin = llegada(k, 0, 0, n1);
+    k.tramos.push({ x: 0, z: 0, n: n1 });
     k.barras.unshift(barra("inferior", "longitudinal de abajo", [pie.inferior, ...fin.inferior]), barra("superior", "longitudinal de arriba", [pie.superior, fin.superior]));
     k.hormigon = [pieLosa, [x1, m * x1 - t / cos], ...[...sube(0, 0, n1)].reverse()];
     cortes.push(k);
@@ -305,19 +322,22 @@ function cortesPiso(e: Escalera, alto: number, apoyo: ApoyoArranque | null, a: A
     // El primer tramo con su rellano y, en una recta, también el segundo
     const A = nuevo(forma === "entera" ? "Sección" : "Primer tramo y rellano");
     const pie = arranque(A, 0, 0);
-    const ab = rinconAbajo(xf - c);
-    A.rellano = [x1, xf, zr];
+    const ab = rinconAbajo(0, 0, zr, xf - c);
+    A.rellanos.push({ x0: x1, x1: xf, z: zr, fondo: "x1" });
+    A.tramos.push({ x: 0, z: 0, n: n1 });
     const doblez: Vec2 = [linea(0, 0, cs).x(zr - cs), zr - cs];
     const inicioRellano: Vec2 = [(zr - t + g) / m, zr - t];
     A.barras.unshift(barra("inferior", "de abajo, primer tramo", [pie.inferior, ...ab.deTramo]));
-    const segundo = (k: CorteEscalera, xo: number, bordeIzq: number) => {
-      const fin = llegada(k, xo, zr, n2);
-      const ar = rinconArriba(xo, bordeIzq);
-      const quiebro: Vec2 = [linea(xo, zr, t - ci).x(dentroRellano[0]), dentroRellano[0]];
-      return { fin, ar, quiebro };
+    const quiebroEn = (xo: number, zr: number): Vec2 => [linea(xo, zr, t - ci).x(dentroRellano(zr)[0]), dentroRellano(zr)[0]];
+    /** El último tramo, de n tabicas, que nace en (xo, zr) de un rellano. */
+    const ultimo = (k: CorteEscalera, xo: number, zr: number, n: number, bordeIzq: number) => {
+      const fin = llegada(k, xo, zr, n);
+      const ar = rinconArriba(xo, zr, bordeIzq);
+      return { fin, ar, quiebro: quiebroEn(xo, zr) };
     };
     if (forma === "entera") {
-      const s = segundo(A, xf, x1 + c);
+      const s = ultimo(A, xf, zr, n2, x1 + c);
+      A.tramos.push({ x: xf, z: zr, n: n2 });
       A.barras.splice(1, 0,
         barra("inferior", "de abajo, rellano y segundo tramo", [...ab.deRellano, s.quiebro, ...s.fin.inferior]),
         barra("superior", "de arriba, primer tramo y rellano", [pie.superior, doblez, ...s.ar.deRellano]),
@@ -328,21 +348,44 @@ function cortesPiso(e: Escalera, alto: number, apoyo: ApoyoArranque | null, a: A
       cortes.push(A);
     } else {
       A.barras.splice(1, 0,
-        barra("inferior", "de abajo, rellano, hacia el primer tramo", [...ab.deRellano, [xf - ci, dentroRellano[0]], [xf - ci, dentroRellano[0] + gancho]]),
+        barra("inferior", "de abajo, rellano, hacia el primer tramo", [...ab.deRellano, [xf - ci, dentroRellano(zr)[0]], [xf - ci, dentroRellano(zr)[0] + gancho]]),
         barra("superior", "de arriba, primer tramo y rellano", [pie.superior, doblez, [xf - cs, zr - cs], [xf - cs, zr - cs - gancho]]),
       );
       A.hormigon = [pieLosa, inicioRellano, [xf, zr - t], [xf, zr], ...[...sube(0, 0, n1)].reverse()];
       cortes.push(A);
-      const B = nuevo("Rellano y segundo tramo");
-      B.rellano = [-meseta, 0, zr];
-      const s = segundo(B, 0, -meseta + c);
+      const enC = e.forma === "C";
+      if (enC) {
+        // El de en medio, de un rellano al otro
+        const z2 = zr + n2 * tabica;
+        const x2 = (n2 - 1) * H;
+        const xg = x2 + meseta;
+        const K = nuevo("Tramo de en medio y sus rellanos");
+        K.rellanos.push({ x0: -meseta, x1: 0, z: zr, fondo: "x0" }, { x0: x2, x1: xg, z: z2, fondo: "x1" });
+        K.tramos.push({ x: 0, z: zr, n: n2 });
+        const [ar, ab2] = [rinconArriba(0, zr, -meseta + c), rinconAbajo(0, zr, z2, xg - c)];
+        K.barras.push(
+          barra("inferior", "de abajo, primer rellano y segundo tramo", [[-meseta + ci, dentroRellano(zr)[0] + gancho], [-meseta + ci, dentroRellano(zr)[0]], quiebroEn(0, zr), ...ab2.deTramo]),
+          barra("inferior", "de abajo, segundo rellano, hacia el segundo tramo", [...ab2.deRellano, [xg - ci, dentroRellano(z2)[0]], [xg - ci, dentroRellano(z2)[0] + gancho]]),
+          barra("superior", "de arriba, segundo tramo y segundo rellano", [...ar.deTramo, [linea(0, zr, cs).x(z2 - cs), z2 - cs], [xg - cs, z2 - cs], [xg - cs, z2 - cs - gancho]]),
+          barra("superior", "de arriba, primer rellano, hacia el segundo tramo", [[-meseta + cs, zr - cs - gancho], [-meseta + cs, zr - cs], ...ar.deRellano]),
+        );
+        K.hormigon = [[-meseta, zr - t], [(g - t) / m, zr - t], [(z2 - zr - t + g) / m, z2 - t], [xg, z2 - t], [xg, z2], ...[...sube(0, zr, n2)].reverse(), [-meseta, zr]];
+        cortes.push(K);
+      }
+      const n = e.tabicas[e.tabicas.length - 1]!;
+      const zu = enC ? zr + n2 * tabica : zr;
+      const [rellano, tramo] = enC ? ["segundo rellano", "tercer tramo"] : ["rellano", "segundo tramo"];
+      const B = nuevo(enC ? "Rellano y tercer tramo" : "Rellano y segundo tramo");
+      B.rellanos.push({ x0: -meseta, x1: 0, z: zu, fondo: "x0" });
+      B.tramos.push({ x: 0, z: zu, n });
+      const s = ultimo(B, 0, zu, n, -meseta + c);
       B.barras.unshift(
-        barra("inferior", "de abajo, rellano y segundo tramo", [[-meseta + ci, dentroRellano[0] + gancho], [-meseta + ci, dentroRellano[0]], s.quiebro, ...s.fin.inferior]),
-        barra("superior", "de arriba, segundo tramo", [...s.ar.deTramo, s.fin.superior]),
-        barra("superior", "de arriba, rellano, hacia el segundo tramo", [[-meseta + cs, zr - cs - gancho], [-meseta + cs, zr - cs], ...s.ar.deRellano]),
+        barra("inferior", `de abajo, ${rellano} y ${tramo}`, [[-meseta + ci, dentroRellano(zu)[0] + gancho], [-meseta + ci, dentroRellano(zu)[0]], s.quiebro, ...s.fin.inferior]),
+        barra("superior", `de arriba, ${tramo}`, [...s.ar.deTramo, s.fin.superior]),
+        barra("superior", `de arriba, ${rellano}, hacia el ${tramo}`, [[-meseta + cs, zu - cs - gancho], [-meseta + cs, zu - cs], ...s.ar.deRellano]),
       );
-      const xe = (n2 - 1) * H;
-      B.hormigon = [[-meseta, zr - t], [(g - t) / m, zr - t], [xe, zr + m * xe - g], ...[...sube(0, zr, n2)].reverse(), [-meseta, zr]];
+      const xe = (n - 1) * H;
+      B.hormigon = [[-meseta, zu - t], [(g - t) / m, zu - t], [xe, zu + m * xe - g], ...[...sube(0, zu, n)].reverse(), [-meseta, zu]];
       cortes.push(B);
     }
   }
@@ -355,20 +398,18 @@ function cortesPiso(e: Escalera, alto: number, apoyo: ApoyoArranque | null, a: A
     const x9 = xo + (n - 1) * H;
     const [li, ls] = [linea(xo, zo, pi), linea(xo, zo, ps)];
     for (let x = xo + 0.12; x < x9 - 0.03; x += s) {
-      if (li.z(x) > zo + c || zo > 0 || k.borde) if (zo > 0 ? li.z(x) > zr - t + c : true) k.puntos.push({ p: [x, li.z(x)], diametro: a.reparto.diametro });
-      if (ls.z(x) > zo + c || k.borde || (zo > 0 && ls.z(x) > zr - t + c)) k.puntos.push({ p: [x, ls.z(x)], diametro: a.reparto.diametro });
+      if (li.z(x) > zo + c || zo > 0 || k.borde) if (zo > 0 ? li.z(x) > zo - t + c : true) k.puntos.push({ p: [x, li.z(x)], diametro: a.reparto.diametro });
+      if (ls.z(x) > zo + c || k.borde || (zo > 0 && ls.z(x) > zo - t + c)) k.puntos.push({ p: [x, ls.z(x)], diametro: a.reparto.diametro });
     }
   };
   const rellanoPuntos = (k: CorteEscalera) => {
-    if (!k.rellano || e.forma === "L") return;
-    const [x0, x9] = k.rellano;
-    for (const [b, p] of [[a.rellano ?? a.reparto, pi], [a.reparto, ps]] as const) {
+    if (enEsquina(e.forma)) return;
+    for (const { x0, x1: x9 } of k.rellanos) for (const [b, p] of [[a.rellano ?? a.reparto, pi], [a.reparto, ps]] as const) {
       const n = cuantas(x9 - x0, c + 0.03, b);
       for (let i = 0; i < n; i++) k.puntos.push({ p: [x0 + c + 0.03 + ((x9 - x0 - 2 * c - 0.06) * i) / (n - 1), zr - p], diametro: b.diametro });
     }
   };
-  tramoPuntos(cortes[0]!, 0, 0, n1);
-  if (n2) tramoPuntos(cortes[cortes.length - 1]!, forma === "entera" ? x1 + meseta : 0, zr, n2);
+  for (const k of cortes) for (const y of k.tramos) tramoPuntos(k, y.x, y.z, y.n);
   for (const k of cortes) rellanoPuntos(k);
   return { cortes, tabica };
 }
@@ -383,7 +424,7 @@ function repartoPiso(e: Escalera, a: ArmadoEscalera, D: DatosDespieceEscalera, t
   };
   const n = e.tabicas.reduce((s, x) => s + 2 * cuantas((x - 1) * e.huella * hip, c, a.reparto), 0);
   const r: Omit<PosicionDespiece, "marca" | "largo">[] = [{ papel: "transversal", que: "reparto de los tramos, en las dos caras", n, diametro: a.reparto.diametro, forma: enU(e.ancho), origen: "reparto" }];
-  if (e.tabicas.length > 1 && e.forma !== "L") {
+  if (e.tabicas.length > 1 && !enEsquina(e.forma)) {
     const W = e.forma === "U" ? 2 * e.ancho + (e.ojo ?? 0) : e.ancho;
     const mes = e.meseta ?? e.ancho;
     r.push({ papel: "transversal", que: "rellano, de lado a lado, cara de abajo", n: cuantas(mes, c, a.rellano ?? a.reparto), diametro: (a.rellano ?? a.reparto).diametro, forma: enU(W), origen: a.rellano ? "rellano" : "reparto" });

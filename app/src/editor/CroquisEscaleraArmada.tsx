@@ -4,7 +4,7 @@
  */
 import { useMemo } from "react";
 import type { ArmadoEscalera, BarrasCada } from "../../../src/comprobaciones/armado.ts";
-import { bajoLosa, datosDespieceEscalera, despieceEscalera, type CorteEscalera } from "../../../src/comprobaciones/despieceEscaleras.ts";
+import { apoyoEnCorte, bajoLosa, datosDespieceEscalera, despieceEscalera, type CorteEscalera } from "../../../src/comprobaciones/despieceEscaleras.ts";
 import type { GeometriaParte } from "../../../src/visor/comprobaciones.ts";
 import { fmt } from "../fmt.ts";
 import { ru } from "./CroquisArmado.tsx";
@@ -56,15 +56,18 @@ function Corte({ c, completo, activo, g, titulo }: { c: CorteEscalera; completo:
   const Y = (z: number) => arriba + (z1 - z) * k;
   const linea = (q: readonly (readonly [number, number])[]) => `M${q.map((p) => `${X(p[0]).toFixed(1)} ${Y(p[1]).toFixed(1)}`).join("L")}`;
   const r = g.escalera.rellano;
-  const murete = c.rellano && r?.apoyo === "murete" && r.en !== "lados" ? r : null;
-  // El murete, en el borde de fuera del rellano o en su quiebro con el primer tramo
-  const xm = c.rellano ? (murete?.en === "arranque" ? c.rellano[0] : c.nombre.startsWith("Rellano") ? c.rellano[0] + murete!.espesor! / 2 : c.rellano[1] - (murete?.espesor ?? 0) / 2) : 0;
-  const [ma, mb] = [xm - (murete?.espesor ?? 0) / 2, xm + (murete?.espesor ?? 0) / 2];
-  const pie = murete ? Math.min(Y(z0), Math.max(Y(bajoLosa(c, ma)), Y(bajoLosa(c, mb))) + 34) : 0;
+  // El murete, en el borde de fuera de cada rellano o en su quiebro con el primer tramo
+  const muretes = r?.apoyo !== "murete" ? [] : c.rellanos.flatMap((y) => {
+    const xm = apoyoEnCorte(y, r.en, r.espesor);
+    if (xm === null) return [];
+    const [ma, mb] = [xm - r.espesor / 2, xm + r.espesor / 2];
+    const pie = Math.min(Y(z0), Math.max(Y(bajoLosa(c, ma)), Y(bajoLosa(c, mb))) + 34);
+    return [`M${X(ma)} ${Y(bajoLosa(c, ma))}V${pie}M${X(mb)} ${Y(bajoLosa(c, mb))}V${pie}`];
+  });
   return (
     <svg ref={ref} style={letra} viewBox={`0 0 ${W} ${H.toFixed(0)}`} role="img" aria-label={`${c.nombre}, con sus barras`}>
       {titulo && <text x={4} y={12} className="ca-titulo">{c.nombre}</text>}
-      {murete && !(murete.en === "arranque" && c.nombre.startsWith("Rellano")) && <path className="cq-borde" d={`M${X(ma)} ${Y(bajoLosa(c, ma))}V${pie}M${X(mb)} ${Y(bajoLosa(c, mb))}V${pie}`} />}
+      {muretes.map((d, i) => <path key={i} className="cq-borde" d={d} />)}
       <path className="cq-hormigon" d={`${linea(c.hormigon)}Z`} />
       {c.borde !== null && <path className="cq-borde" d={`M${X(x0)} ${Y(0)}H${X(0)}V${Y(-c.borde)}H${X(x0)}`} />}
       {c.arranca !== null && c.borde === null && <path className="cq-corte" d={`M${X(x0)} ${Y(c.arranca)}H${X(Math.min(x1, 0.7))}`} />}

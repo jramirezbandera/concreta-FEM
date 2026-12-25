@@ -1,0 +1,102 @@
+Escaleras en C que suben 3,00 m, con losa de 16 cm. G + Q. kN y kN·m por metro de ancho.
+Viga: lo que da el programa. Malla: láminas con h = 0,15; el momento, el mayor de cada tramo, medio en su ancho.
+
+6 + 6 + 6
+  arranque, kN                 viga    9.6   malla    8.8      9.3 %
+  llegada, kN                  viga    9.6   malla    8.8      9.4 %
+  rellano 1, kN                viga   23.1   malla   23.9     -3.4 %
+    en el fondo                viga   10.1   malla   10.8     -5.9 %
+    en el costado              viga   13.0   malla   13.2     -1.4 %
+  rellano 2, kN                viga   23.1   malla   23.9     -3.4 %
+    en el costado              viga   13.0   malla   13.2     -1.5 %
+    en el fondo                viga   10.1   malla   10.7     -5.8 %
+  momento del tramo 1          viga    9.2   malla    4.7     96.2 %
+  momento del tramo 2          viga    6.4   malla    2.5    158.5 %
+  momento del tramo 3          viga    9.2   malla    4.7     96.5 %
+  momento en el rellano 1      viga    9.2   malla    2.7    246.0 %
+  momento en el rellano 2      viga    9.2   malla    2.7    244.6 %
+  de arriba, tramo 1           viga    2.5   malla    1.6     54.1 %
+  de arriba, tramo 2           viga    2.5   malla    0.7   
+  de arriba, tramo 3           viga    2.5   malla    1.6     54.8 %
+
+6 + 6 + 6, sujeta en los dos forjados
+  tiro horizontal, kN          viga   41.7   malla    9.4    345.8 %
+  momento, el mayor            viga    9.2   malla    2.9    213.2 %
+  de arriba, tramo 1           viga    2.5   malla    0.7   
+  de arriba, tramo 2           viga    2.5   malla    1.0   
+  de arriba, tramo 3           viga    2.5   malla    0.7   
+
+7 + 4 + 7, ojo corto
+  arranque, kN                 viga    9.8   malla    9.4      4.0 %
+  llegada, kN                  viga    9.8   malla    9.4      4.1 %
+  rellano 1, kN                viga   22.9   malla   23.3     -1.7 %
+    en el fondo                viga    8.4   malla    8.4     -0.8 %
+    en el costado              viga   14.5   malla   14.8     -2.2 %
+  rellano 2, kN                viga   22.9   malla   23.3     -1.6 %
+    en el costado              viga   14.5   malla   14.9     -2.3 %
+    en el fondo                viga    8.4   malla    8.4     -0.5 %
+  momento del tramo 1          viga   10.2   malla    5.0    106.8 %
+  momento del tramo 2          viga    3.3   malla    2.4     34.0 %
+  momento del tramo 3          viga   10.2   malla    4.9    107.1 %
+  momento en el rellano 1      viga   10.2   malla    2.7    275.7 %
+  momento en el rellano 2      viga   10.2   malla    2.7    273.7 %
+  de arriba, tramo 1           viga    3.6   malla    1.7    112.2 %
+  de arriba, tramo 2           viga    1.5   malla    0.2   
+  de arriba, tramo 3           viga    3.6   malla    1.7    112.3 %
+
+7 + 4 + 7, ojo corto, sujeta en los dos forjados
+  tiro horizontal, kN          viga   39.1   malla   11.3    246.1 %
+  momento, el mayor            viga   10.2   malla    3.3    213.6 %
+  de arriba, tramo 1           viga    3.6   malla    1.8    103.6 %
+  de arriba, tramo 2           viga    1.5   malla    0.3   
+  de arriba, tramo 3           viga    3.6   malla    1.8    102.2 %
+
+4 + 10 + 4, ojo largo
+  arranque, kN                 viga   10.1   malla    8.9     14.0 %
+  llegada, kN                  viga   10.1   malla    8.9     14.2 %
+  rellano 1, kN                viga   22.6   malla   23.8     -5.2 %
+    en el fondo                viga   13.9   malla   15.0     -7.4 %
+    en el costado              viga    8.7   malla    8.9     -1.6 %
+  rellano 2, kN                viga   22.6   malla   23.8     -5.3 %
+    en el costado              viga    8.7   malla    8.8     -1.4 %
+    en el fondo                viga   13.9   malla   15.0     -7.5 %
+  momento del tramo 1          viga    7.5   malla    4.7     61.6 %
+  momento del tramo 2          viga   15.2   malla    4.2    263.7 %
+  momento del tramo 3          viga    7.5   malla    4.6     62.3 %
+  momento en el rellano 1      viga   15.2   malla    2.9    434.1 %
+  momento en el rellano 2      viga   15.2   malla    2.9    432.3 %
+  de arriba, tramo 1           viga    1.5   malla    2.1    -27.5 %
+  de arriba, tramo 2           viga    8.1   malla    4.5     78.8 %
+  de arriba, tramo 3           viga    1.5   malla    2.1    -26.9 %
+
+4 + 10 + 4, ojo largo, sujeta en los dos forjados
+  tiro horizontal, kN          viga   47.0   malla    6.9    580.9 %
+  momento, el mayor            viga   15.2   malla    3.9    289.6 %
+  de arriba, tramo 1           viga    1.5   malla    1.1     46.6 %
+  de arriba, tramo 2           viga    8.1   malla    4.7     74.3 %
+  de arriba, tramo 3           viga    1.5   malla    1.1     46.9 %
+
+6 + 6 + 6, de 1,50
+  arranque, kN                 viga   15.2   malla   13.7     10.7 %
+  llegada, kN                  viga   15.2   malla   13.7     10.6 %
+  rellano 1, kN                viga   33.9   malla   35.4     -4.2 %
+    en el fondo                viga   15.4   malla   16.5     -6.8 %
+    en el costado              viga   18.5   malla   18.9     -1.9 %
+  rellano 2, kN                viga   33.9   malla   35.4     -4.1 %
+    en el costado              viga   18.5   malla   18.9     -2.2 %
+    en el fondo                viga   15.4   malla   16.4     -6.3 %
+  momento del tramo 1          viga   11.9   malla    6.2     91.7 %
+  momento del tramo 2          viga    7.9   malla    2.9    168.6 %
+  momento del tramo 3          viga   11.9   malla    6.2     91.5 %
+  momento en el rellano 1      viga   11.9   malla    3.7    221.7 %
+  momento en el rellano 2      viga   11.9   malla    3.7    223.3 %
+  de arriba, tramo 1           viga    2.9   malla    2.4     19.4 %
+  de arriba, tramo 2           viga    2.9   malla    0.6   
+  de arriba, tramo 3           viga    2.9   malla    2.4     19.6 %
+
+6 + 6 + 6, de 1,50, sujeta en los dos forjados
+  tiro horizontal, kN          viga   64.5   malla   18.5    247.9 %
+  momento, el mayor            viga   11.9   malla    2.7    348.5 %
+  de arriba, tramo 1           viga    2.9   malla    0.7   
+  de arriba, tramo 2           viga    2.9   malla    1.0    176.1 %
+  de arriba, tramo 3           viga    2.9   malla    0.7   

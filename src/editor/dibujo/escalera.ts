@@ -41,7 +41,7 @@ export function lineasEscalera(e: Escalera): { anillos: Vec2[][]; lineas: Vec2[]
       lineas.push([-1, 1].map((k): Vec2 => [x.origen[0] + s * x.d[0] + (k * e.ancho * n[0]) / 2, x.origen[1] + s * x.d[1] + (k * e.ancho * n[1]) / 2]));
     }
   }
-  return { anillos: [...p.tramos, ...(p.rellano ? [p.rellano] : [])], lineas };
+  return { anillos: [...p.tramos, ...p.rellanos], lineas };
 }
 
 export function borradorEscalera(e: EstadoHerramienta, cursor: Vec2 | null, ctx: ContextoHerramienta, r: Borrador, crudo: Vec2 | null): void {

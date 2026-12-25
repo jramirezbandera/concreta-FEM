@@ -22,7 +22,7 @@ import type { BordeEscalera, CargaFisica, Escalera, ModeloFisico, Muro, Vec2 } f
 import { distanciaABorde, distanciaASegmento, puntoEnRegion } from "./poligonos.ts";
 import { materialElastico } from "./secciones.ts";
 import { inclinacionFisico } from "./inclinacion.ts";
-import { pisosEscalera, plantaEscalera } from "./plantaEscalera.ts";
+import { enEsquina, lineasPorRellano, pisosEscalera, plantaEscalera, TRAMOS } from "./plantaEscalera.ts";
 import { vigaQuebrada, type TrozoViga, type VigaQuebrada } from "./vigaQuebrada.ts";
 
 /** Los casos en que se reparten sus cargas, en este orden. */
@@ -46,25 +46,27 @@ export interface ApoyoFranja {
   tipo: "abajo" | "arriba" | "rellano" | "lado" | "otra";
   /** Dónde está en planta: el segmento que ocupa. */
   linea: [Vec2, Vec2];
+  /** De qué rellano es, de abajo arriba (0 o, en C, 1). */
+  rellano?: number;
 }
 
 /** Una franja de 1 m de una planta de la escalera. */
 export interface FranjaEscalera {
-  /** "1" y "2", los tramos (en una recta sin apoyo en medio, "1" es la losa entera); "rellano", la que salva el ancho entre sus lados. */
-  id: "1" | "2" | "rellano";
+  /** "1", "2" y "3", los tramos (en una recta sin apoyo en medio, "1" es la losa entera); "rellano", la que salva el ancho entre sus lados. */
+  id: "1" | "2" | "3" | "rellano";
   /** Lo que mide de ancho lo que representa, m. */
   ancho: number;
   viga: VigaQuebrada;
   apoyos: ApoyoFranja[];
   /**
    * Lo que pasa a cada apoyo, kN por metro de ancho: [caso][apoyo]. Son las reacciones de su viga, menos en los
-   * tramos de una L y en los de un rellano que va de lado a lado: ahí la viga llega hasta el apoyo o hasta el
+   * tramos de una C (`repartoC`), en los de una L y en los de un rellano que va de lado a lado: ahí la viga llega hasta el apoyo o hasta el
    * centro del rellano (el momento mayor, del lado seguro), pero el rellano, sujeto junto al tramo, se lleva más
    * que ella. Se reparte como si el tramo acabase en el rellano (medido con la malla: `validacion/es/formas.ts`).
    */
   reacciones: number[][];
-  /** Sólo en la que va de lado a lado del rellano: lo mismo si los tramos llegasen a él empotrados, que es lo más que le dejan (5/8 de su carga). */
-  empotrados?: number[][];
+  /** Lo más que puede llegar a cada apoyo, donde `reacciones` es un reparto: en la que va de lado a lado del rellano, si los tramos llegasen a él empotrados (5/8 de su carga); en una C, `MAYOR_EN_C` veces más en sus rellanos. */
+  mayores?: number[][];
 }
 
 /** Lo que sube de un forjado al siguiente. */
@@ -73,10 +75,10 @@ export interface PisoEscalera {
   arriba: string;
   /** La escalera con los peldaños y el rellano de esta subida (`escaleraDelPiso`). */
   escalera: Escalera;
-  /** Cotas de los dos forjados, donde arranca y donde llega, y del rellano, m. */
+  /** Cotas de los dos forjados, donde arranca y donde llega, y de sus rellanos, de abajo arriba, m. */
   z0: number;
   z1: number;
-  zRellano: number | null;
+  zRellanos: number[];
   altura: number;
   /** Alto de cada tabica, m. */
   tabica: number;
@@ -95,7 +97,7 @@ export interface MureteEscalera {
   porMetro: number[];
   /** Sin el peso del murete: lo que cada rellano, de abajo arriba, le deja, kN/m por caso. */
   porRellano: number[][];
-  /** Lo más que cada rellano puede dejarle (`FranjaEscalera.empotrados`), para comprobarlo. */
+  /** Lo más que cada rellano puede dejarle (`FranjaEscalera.mayores`), para comprobarlo. */
   mayorPorRellano: number[][];
   /** Las cotas de cada rellano (su cara de arriba) y la del pie, m. */
   cotas: number[];
@@ -129,15 +131,15 @@ function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
   const r: string[] = [];
   // Resuelta desaparece del modelo, y el validador no vería el id repetido
   if (typeof e.id !== "string" || Object.values(m).filter(Array.isArray).flat().filter((x: { id?: unknown } | null) => x?.id === e.id).length > 1) r.push("su id está repetido");
-  if (e.forma !== "recta" && e.forma !== "L" && e.forma !== "U") r.push("la forma tiene que ser recta, L o U");
+  if (!(e.forma in TRAMOS)) r.push("la forma tiene que ser recta, L, U o C");
   if (!esPunto(e.inicio)) r.push("el arranque (inicio) tiene que ser un punto [x, y]");
   if (!num(e.direccion)) r.push("la dirección tiene que ser un número (grados)");
   for (const [k, que] of [["ancho", "el ancho"], ["huella", "la huella"], ["canto", "el canto de la losa"]] as const) if (!pos(e[k])) r.push(`${que} tiene que ser un número > 0 (m)`);
   for (const [k, que] of [["solado", "el solado"], ["uso", "la sobrecarga de uso"]] as const) if (!(num(e[k]) && e[k] >= 0)) r.push(`${que} tiene que ser un número ≥ 0 (kN/m²)`);
   if (e.meseta !== undefined && !pos(e.meseta)) r.push("la meseta tiene que ser un número > 0 (m)");
   if (e.ojo !== undefined && !(num(e.ojo) && e.ojo >= 0)) r.push("el ojo tiene que ser un número ≥ 0 (m)");
-  const max = e.forma === "recta" ? [1, 2] : [2];
-  if (!Array.isArray(e.tabicas) || !max.includes(e.tabicas.length)) r.push(e.forma === "recta" ? "una escalera recta lleva uno o dos tramos: tabicas, con una o dos cantidades" : `una escalera en ${e.forma} lleva dos tramos: tabicas, con dos cantidades`);
+  const max = TRAMOS[e.forma] ?? [2];
+  if (!Array.isArray(e.tabicas) || !max.includes(e.tabicas.length)) r.push(e.forma === "recta" ? "una escalera recta lleva uno o dos tramos: tabicas, con una o dos cantidades" : `una escalera en ${e.forma} lleva ${e.forma === "C" ? "tres" : "dos"} tramos: tabicas, con ${e.forma === "C" ? "tres" : "dos"} cantidades`);
   else if (!e.tabicas.every((n) => Number.isInteger(n) && n >= 2 && n <= 60)) r.push("las tabicas de cada tramo tienen que ser un entero entre 2 y 60");
   if (e.pisos !== undefined) {
     const ids = Array.isArray(e.pisos) ? e.pisos.map((x) => x?.planta) : [];
@@ -148,7 +150,7 @@ function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
       for (const x of e.pisos) {
         const k = m.plantas.findIndex((p) => p.id === x?.planta);
         if (k < 0 || k >= i || k < j) r.push(`da las tabicas de la subida a «${String(x?.planta)}», y no pasa por ella`);
-        else if (!Array.isArray(x.tabicas) || x.tabicas.length !== e.tabicas?.length || !x.tabicas.every((n: number) => Number.isInteger(n) && n >= 2 && n <= 60)) r.push(`las tabicas de la subida a ${x.planta} tienen que ser ${e.tabicas?.length === 1 ? "una cantidad" : "dos cantidades"}, entre 2 y 60, como en las demás plantas`);
+        else if (!Array.isArray(x.tabicas) || x.tabicas.length !== e.tabicas?.length || !x.tabicas.every((n: number) => Number.isInteger(n) && n >= 2 && n <= 60)) r.push(`las tabicas de la subida a ${x.planta} tienen que ser ${e.tabicas?.length === 1 ? "una cantidad" : e.tabicas?.length === 3 ? "tres cantidades" : "dos cantidades"}, entre 2 y 60, como en las demás plantas`);
       }
   }
   if (e.forma !== "recta" && e.giro !== "izquierda" && e.giro !== "derecha") r.push(`en una escalera en ${e.forma} hay que decir hacia dónde gira subiendo: izquierda o derecha`);
@@ -163,13 +165,14 @@ function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
     else if (b.tipo === "cerramiento" && b.altura !== undefined && !pos(b.altura)) r.push(`la altura del cerramiento ${lado} tiene que ser un número > 0 (m)`);
   }
   const a = e.rellano;
-  const dos = Array.isArray(e.tabicas) && e.tabicas.length === 2;
+  const dos = Array.isArray(e.tabicas) && e.tabicas.length >= 2;
   if (a === undefined) {
-    if (e.forma === "L" || e.forma === "U") r.push(`el rellano de una escalera en ${e.forma} tiene que apoyar en algo (rellano): un murete, un muro o una viga. Una escalera con el rellano al aire no la calcula el programa`);
+    if (e.forma === "C") r.push("los rellanos de una escalera en C tienen que apoyar en algo (rellano): en muretes o en muros");
+    else if (e.forma === "L" || e.forma === "U") r.push(`el rellano de una escalera en ${e.forma} tiene que apoyar en algo (rellano): un murete, un muro o una viga. Una escalera con el rellano al aire no la calcula el programa`);
   } else if (!dos) r.push("una escalera de un solo tramo no tiene rellano");
   else {
     if (a.en !== "fondo" && a.en !== "arranque" && a.en !== "lados") r.push("el rellano apoya en el fondo, en el arranque o en los lados");
-    else if (e.forma === "L" && a.en !== "fondo") r.push("el rellano de una escalera en L apoya en el fondo (sus dos bordes de fuera)");
+    else if (enEsquina(e.forma) && a.en !== "fondo") r.push(`el rellano de una escalera en ${e.forma} apoya en el fondo (sus dos bordes de fuera)`);
     if (a.apoyo === "murete") {
       if (!pos(a.espesor)) r.push("el espesor del murete tiene que ser un número > 0 (m)");
       const mm = m.materiales.find((x) => x.id === a.material);
@@ -182,7 +185,7 @@ function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
       if (!pos(a.b) || !pos(a.h)) r.push("la viga del rellano necesita su ancho y su canto (m)");
       if (!Array.isArray(a.pilares) || a.pilares.length !== 2 || a.pilares[0] === a.pilares[1]) r.push("la viga del rellano va entre dos pilares distintos");
       else for (const id of a.pilares) if (!(m.pilares ?? []).some((p) => p.id === id)) r.push(`el pilar «${String(id)}», de la viga del rellano, no existe`);
-      if (e.forma === "L" || a.en === "lados") r.push("la viga del rellano va en su fondo o en su arranque, y no en una escalera en L");
+      if (enEsquina(e.forma) || a.en === "lados") r.push(`la viga del rellano va en su fondo o en su arranque, y no en una escalera en ${e.forma === "C" ? "C" : "L"}`);
     } else r.push("el rellano apoya en un murete, en un muro o en una viga");
   }
   return r;
@@ -301,6 +304,39 @@ export function alEjeDe(w: Muro, [a, b]: readonly [Vec2, Vec2]): [Vec2, Vec2] | 
   return null;
 }
 
+interface RepartoC {
+  arranque: number;
+  llegada: number;
+  /** En el fondo y en el costado de cada rellano. */
+  fondo: [number, number];
+  costado: [number, number];
+}
+
+/** Lo que puede pasar de lo que da `repartoC` en un borde de un rellano, medido con la malla (hasta 1,27). */
+export const MAYOR_EN_C = 1.3;
+
+/**
+ * Lo que una escalera en C deja en cada apoyo, kN por metro de ancho, con `q` en los tramos y `qr` en los rellanos
+ * (kN/m²): trabaja como una lámina plegada, y ninguna viga lo da. Ajustado a la malla en 176 casos, de 0,8 a 2 m de
+ * ancho y de 3 a 12 tabicas por tramo (`validacion/es/formaC.ts`), y siempre en equilibrio:
+ *  - en cada forjado, 3/8 de su tramo y, por la palanca hasta el fondo, el rellano con medio tramo de en medio. Si el
+ *    otro tramo es más largo, por lo menos la media de los dos. Con los dos iguales, del −1 al +18 %;
+ *  - lo demás, a los bordes de los rellanos: al fondo, sobre todo el tramo de en medio, que va junto a él; al costado,
+ *    los otros dos. Con los dos iguales, a menos del 22 %; si no, a menos del 30 %.
+ */
+export function repartoC(q: number, qr: number, b: number, [R1, R2, R3]: readonly [number, number, number]): RepartoC {
+  const L = qr * b;
+  const [T1, T2, T3] = [q * R1, q * R2, q * R3];
+  const F = (R: number) => (3 / 8) * q * R + ((L + T2 / 2) * b) / 2 / (R + b);
+  const media = (F(R1) + F(R3)) / 2;
+  const [arranque, llegada] = [Math.max(F(R1), media), Math.max(F(R3), media)];
+  const fondo = (T: number) => 0.35 * T + 0.3 * L + 0.45 * T2;
+  const costado = (T: number, otro: number) => 0.7 * T + 0.55 * otro;
+  const s = fondo(T1) + fondo(T3) + costado(T1, T3) + costado(T3, T1);
+  const k = s > 0 ? (T1 + T2 + T3 + 2 * L - arranque - llegada) / s : 0;
+  return { arranque, llegada, fondo: [k * fondo(T1), k * fondo(T3)], costado: [k * costado(T1, T3), k * costado(T3, T1)] };
+}
+
 /** La escalera entera: su geometría, sus franjas en cada planta y las cargas que pasa al edificio; o por qué no se puede. */
 export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valor: EscaleraCalculada } | { ok: false; problemas: ProblemaEscalera[] } {
   const mal = (codigo: string, mensaje: string, ids: string[] = []): ProblemaEscalera => ({ codigo, mensaje: `Escalera ${e.id}: ${mensaje}.`, ids: [e.id, ...ids] });
@@ -339,23 +375,25 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
     porMetro.forEach((x, i) => q.set(casos[i]!, (q.get(casos[i]!) ?? 0) + x));
     for (const [caso, x] of q) if (Math.abs(x) > 1e-12) cargas.push({ tipo: "lineal", id: `${e.id}:${id}:${caso}`, caso, planta, puntos, q: [0, 0, -x] });
   };
-  const enMurete = new Map<string, { linea: [Vec2, Vec2]; porRellano: number[][]; mayor: number[][] }>();
+  const enMurete = new Map<string, { linea: [Vec2, Vec2]; rellano: number; porRellano: number[][]; mayor: number[][] }>();
   let pieTerreno: EscaleraCalculada["arranque"] = null;
 
   for (const s of subidas) {
     const [abajo, arriba] = [{ id: s.abajo, z: s.z0 }, { id: s.arriba, z: s.z1 }];
-    const { G, arranque, llegada, meseta: mes, ojo, R: [R1, R2] } = plantaEscalera(s.e);
-    const [n1, n2] = [s.e.tabicas[0]!, s.e.tabicas[1] ?? 0];
+    const px = plantaEscalera(s.e);
+    const { G, arranque, llegada, meseta: mes, ojo } = px;
+    const [R1, R2] = [px.R[0]!, px.R[1] ?? 0];
+    const n2 = s.e.tabicas[1] ?? 0;
     const [vFuera, vU] = [-v1, v1 + b + ojo];
     const altura = arriba.z - abajo.z;
-    const tabica = altura / (n1 + n2);
+    const tabica = altura / s.e.tabicas.reduce((x, y) => x + y, 0);
     const kt = Math.hypot(1, tabica / e.huella);
     const altoLibre = Math.max(0, altura - e.canto * kt);
     /** Lo que pesa un borde, kN por metro en planta. */
     const borde = (x: BordeEscalera | undefined) => (x === undefined ? 0 : x.tipo === "barandilla" ? x.peso : x.peso * (x.altura ?? altoLibre));
     const [wi, wd] = [borde(e.bordes?.izquierdo), borde(e.bordes?.derecho)];
     const qTramo = [gamma * (e.canto * kt + tabica / 2), e.solado + (wi + wd) / b, e.uso];
-    // En el rellano, sus bordes repartidos en él: el de fuera del giro lo rodea y el de dentro, sólo el ojo
+    // En el rellano (en C, en cada uno), sus bordes repartidos en él: el de fuera del giro lo rodea y el de dentro, sólo el ojo
     const [wFuera, wDentro] = sg > 0 ? [wd, wi] : [wi, wd];
     const areaRellano = !n2 ? 0 : e.forma === "U" ? mes * (2 * b + ojo) : mes * b;
     const bordesRellano = !n2 ? 0 : e.forma === "recta" ? mes * (wi + wd) : e.forma === "U" ? (2 * mes + 2 * b + ojo) * wFuera + ojo * wDentro : 2 * b * wFuera;
@@ -390,11 +428,27 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
       const alRellano = (r: number[]) => r.map((x) => (5 / 4) * x);
       const masCargado = e.forma === "U" ? [trozo(0, b, mas(alRellano(r1)), 1), ...(ojo > 0 ? [trozo(b, b + ojo, qRellano, 1)] : []), trozo(b + ojo, largo, mas(alRellano(r2)), 1)] : [trozo(0, b, mas(alRellano(r1), alRellano(r2)), 1)];
       const cruza = franja("rellano", mes, largo, trozos, [{ x: 0, tipo: "lado", linea: lado(vFuera) }, { x: largo, tipo: "lado", linea: lado(vFuera + largo) }]);
-      cruza.empotrados = vigaQuebrada(largo, [0, largo], masCargado).reacciones;
+      cruza.mayores = vigaQuebrada(largo, [0, largo], masCargado).reacciones;
     } else if (e.forma === "recta") {
       const L = R1 + mes + R2;
       const x = en === "arranque" ? R1 : R1 + mes;
       franja("1", b, L, [trozo(0, R1, qTramo, kt), trozo(R1, R1 + mes, qRellano, 1), trozo(R1 + mes, L, qTramo, kt)], [A, ...(en ? [{ x, tipo: "rellano" as const, linea: [G(x, vFuera), G(x, v1)] as [Vec2, Vec2] }] : []), LL(L)]);
+    } else if (e.forma === "C") {
+      // El primer tramo y el último, hasta el fondo de su rellano, con todo él y la mitad del de en medio encima; el
+      // de en medio, de centro a centro de los rellanos. Lo que pasa a cada apoyo, como en la malla (`repartoC`)
+      const [l1, l2] = lineasPorRellano(s.e, px) as [[Vec2, Vec2][], [Vec2, Vec2][]];
+      const R3 = px.R[2]!;
+      const cargado = qRellano.map((x, i) => x + (qTramo[i]! * R2) / (2 * mes));
+      const rs = qTramo.map((q, i) => repartoC(q, qRellano[i]!, b, [R1, R2, R3]));
+      const deC = (f: FranjaEscalera, a: (r: RepartoC) => [number, number], enRellano: [boolean, boolean]) => {
+        f.reacciones = rs.map(a);
+        f.mayores = f.reacciones.map((r) => r.map((x, i) => (enRellano[i] ? MAYOR_EN_C * x : x)));
+      };
+      const en = (x: number, rellano: number, linea: [Vec2, Vec2]): ApoyoFranja => ({ x, tipo: "rellano", linea, rellano });
+      const c = mes / 2;
+      deC(franja("1", b, R1 + mes, [trozo(0, R1, qTramo, kt), trozo(R1, R1 + mes, cargado, 1)], [A, en(R1 + mes, 0, l1[0]!)]), (r) => [r.arranque, r.fondo[0]], [false, true]);
+      deC(franja("2", b, R2 + mes, [trozo(0, c, [0, 0, 0], 1), trozo(c, c + R2, qTramo, kt), trozo(c + R2, R2 + mes, [0, 0, 0], 1)], [en(0, 0, l1[1]!), en(R2 + mes, 1, l2[1]!)]), (r) => r.costado, [true, true]);
+      deC(franja("3", b, R3 + mes, [trozo(0, R3, qTramo, kt), trozo(R3, R3 + mes, cargado, 1)], [LL(0), en(R3 + mes, 1, l2[0]!)]), (r) => [r.llegada, r.fondo[1]], [false, true]);
     } else {
       // Cada tramo con su parte del rellano: la mitad del ancho con el ojo en una U; la mitad de la carga en una L
       const parte = e.forma === "U" ? (b + ojo / 2) / b : 0.5;
@@ -405,10 +459,11 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
       franja("1", b, R1 + mes, [trozo(0, R1, qTramo, kt), trozo(R1, R1 + mes, por(qRellano, parte), 1)], [A, { x: x(R1), tipo: "rellano", linea: linea1 }], enL(R1));
       franja("2", b, R2 + mes, [trozo(0, R2, qTramo, kt), trozo(R2, R2 + mes, por(qRellano, parte), 1)], [LL(0), { x: x(R2), tipo: "rellano", linea: linea2 }], enL(R2));
     }
-    const areaTramos = b * (R1 + R2);
-    const zRellano = n2 ? abajo.z + n1 * tabica : null;
-    const total = qTramo.map((q, i) => q * areaTramos + qRellano[i]! * areaRellano);
-    pisos.push({ abajo: abajo.id, arriba: arriba.id, escalera: s.e, z0: abajo.z, z1: arriba.z, zRellano, altura, tabica, franjas, porM2: { tramo: qTramo, rellano: qRellano }, total });
+    const areaTramos = b * px.R.reduce((x, y) => x + y, 0);
+    const zRellanos: number[] = [];
+    for (let j = 0, n = 0; j < px.rellanos.length; j++) zRellanos.push(abajo.z + (n += s.e.tabicas[j]!) * tabica);
+    const total = qTramo.map((q, i) => q * areaTramos + qRellano[i]! * areaRellano * Math.max(1, px.rellanos.length));
+    pisos.push({ abajo: abajo.id, arriba: arriba.id, escalera: s.e, z0: abajo.z, z1: arriba.z, zRellanos, altura, tabica, franjas, porM2: { tramo: qTramo, rellano: qRellano }, total });
 
     // ── Lo que pasa a cada apoyo ──
     const aViga: { linea: [Vec2, Vec2]; F: number[] }[] = [];
@@ -434,14 +489,14 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
         const rel = e.rellano!;
         if (rel.apoyo === "murete") {
           const clave = `${f.id}${i}`;
-          const x = enMurete.get(clave) ?? { linea: ap.linea, porRellano: [], mayor: [] };
+          const x = enMurete.get(clave) ?? { linea: ap.linea, rellano: ap.rellano ?? 0, porRellano: [], mayor: [] };
           if (x.linea.some((p, j) => Math.hypot(p[0] - ap.linea[j]![0], p[1] - ap.linea[j]![1]) > 1e-3)) {
             if (!problemas.some((y) => y.codigo === "escalera/murete-desalineado"))
-              problemas.push(mal("escalera/murete-desalineado", `con los peldaños de la subida a ${arriba.id}, el rellano no cae sobre el murete de las de abajo. Ponga en su primer tramo tantos como en las demás${e.forma === "L" ? "" : ", o apoye el rellano en el fondo"}`, [arriba.id]));
+              problemas.push(mal("escalera/murete-desalineado", `con los peldaños de la subida a ${arriba.id}, el rellano no cae sobre el murete de las de abajo. Ponga en ${e.forma === "C" ? "sus dos primeros tramos" : "su primer tramo"} tantos como en las demás${enEsquina(e.forma) ? "" : ", o apoye el rellano en el fondo"}`, [arriba.id]));
             return;
           }
           x.porRellano.push(q);
-          x.mayor.push((f.empotrados ?? f.reacciones).map((r) => (r[i]! * f.ancho) / l));
+          x.mayor.push((f.mayores ?? f.reacciones).map((r) => (r[i]! * f.ancho) / l));
           enMurete.set(clave, x);
         } else if (rel.apoyo === "muro") {
           for (const idm of rel.muros) {
@@ -453,7 +508,7 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
               return;
             }
             const le = Math.hypot(eje[1][0] - eje[0][0], eje[1][1] - eje[0][1]);
-            return lineal(`${id}:rellano`, arriba.id, eje, por(q, l / le));
+            return lineal(`${id}:rellano${ap.rellano ? ap.rellano + 1 : ""}`, arriba.id, eje, por(q, l / le));
           }
           problemas.push(mal("escalera/sin-apoyo", `el rellano entre ${abajo.id} y ${arriba.id} no da con ${rel.muros.length > 1 ? "ninguno de los muros" : "el muro"} ${rel.muros.join(", ")}: su borde tiene que ir junto a él y paralelo`, [...rel.muros]));
         } else aViga.push({ linea: ap.linea, F: por(q, l) });
@@ -491,7 +546,7 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
         pisos[pisos.length - 1]!.vigaRellano = { pilares: [ps[0]!.id, ps[1]!.id], b: rel.b, h: rel.h, viga: vigaQuebrada(luz, [0, luz], trozosViga) };
         ps.forEach((p, i) => {
           // Una carga puntual en el pilar, a la altura del rellano: repartida en 10 cm
-          const s = zRellano! - e.canto / 2 - niveles0(m, p.desde);
+          const s = zRellanos[0]! - e.canto / 2 - niveles0(m, p.desde);
           const q = new Map<string, number>();
           R[i]!.forEach((x, j) => q.set(casos[j]!, (q.get(casos[j]!) ?? 0) + x));
           for (const [caso, x] of q) if (Math.abs(x) > 1e-12) cargas.push({ tipo: "pilar", id: `${e.id}:${arriba.id}:${p.id}:${caso}`, caso, pilar: p.id, ejes: "global", q: [0, 0, -x / 0.1], desde: s - 0.05, hasta: s + 0.05 });
@@ -512,10 +567,11 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
       const zp = cotasPlantas(m.plantas)[ip];
       if (zp === null || zp === undefined) problemas.push(mal("escalera/plantas", `falta la altura de alguna planta entre ${pie} y ${e.desde}`));
       else {
-        const alto = pisos[pisos.length - 1]!.zRellano! - e.canto - zp;
-        const w = rel.espesor * alto * materialElastico(m.materiales.find((x) => x.id === rel.material)!).peso;
+        const gammaM = materialElastico(m.materiales.find((x) => x.id === rel.material)!).peso;
         const ultima = ip === m.plantas.length - 1;
         for (const [clave, x] of enMurete) {
+          const alto = pisos[pisos.length - 1]!.zRellanos[x.rellano]! - e.canto - zp;
+          const w = rel.espesor * alto * gammaM;
           const porMetro = casos.map((_, i) => x.porRellano.reduce((s, q) => s + q[i]!, 0) + (i === 0 ? w : 0));
           const apoya = apoyaEnPlanta(m, pie, x.linea);
           if (!apoya && !ultima) {
@@ -528,7 +584,7 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
             if (!apoya.cimentacion && !avisos.some((y) => y.codigo === "escalera/murete-apeado"))
               avisos.push(mal("escalera/murete-apeado", `el murete del rellano nace sobre el forjado de ${pie}, con ${cifra(porMetro.reduce((s, y) => s + y, 0), 1)} kN/m entre peso, cargas muertas y uso. Lo normal es llevarlo a la cimentación o ponerle una viga debajo`, [pie]));
           }
-          murete.push({ linea: x.linea, porMetro, porRellano: x.porRellano, mayorPorRellano: x.mayor, cotas: pisos.map((p) => p.zRellano!), zPie: zp, largo: Math.hypot(x.linea[1][0] - x.linea[0][0], x.linea[1][1] - x.linea[0][1]), altura: alto, pie, terreno: !apoya });
+          murete.push({ linea: x.linea, porMetro, porRellano: x.porRellano, mayorPorRellano: x.mayor, cotas: pisos.map((p) => p.zRellanos[x.rellano]!), zPie: zp, largo: Math.hypot(x.linea[1][0] - x.linea[0][0], x.linea[1][1] - x.linea[0][1]), altura: alto, pie, terreno: !apoya });
         }
       }
     }
@@ -546,15 +602,15 @@ const niveles0 = (m: ModeloFisico, planta: string): number => cotasPlantas(m.pla
 /**
  * Lo que tiraría un tramo de su llegada, kN por caso y en horizontal, si los dos forjados sujetasen la
  * escalera (ES-c): los dos tramos trabajan entonces como una celosía que cuelga el rellano y medio tramo a cada
- * lado, el de arriba tirando y el de abajo apretando. Se supone que el apoyo del rellano no ayuda: es una cota,
+ * lado, el de arriba tirando y el de abajo apretando (en C, el primero y el último, con todo el de en medio). Se supone que el apoyo del rellano no ayuda: es una cota,
  * por encima de la malla en todas las formas (`validacion/es/formas.ts`). 0 sin rellano o si éste apoya en
  * el quiebro, que ya sujeta los tramos.
  */
 export function tiroSujeta(p: PisoEscalera): number[] {
   const e = p.escalera;
-  if (p.zRellano === null || !e.rellano || (e.rellano.en === "arranque" && e.forma === "U")) return p.total.map(() => 0);
+  if (!p.zRellanos.length || !e.rellano || (e.rellano.en === "arranque" && e.forma === "U")) return p.total.map(() => 0);
   const tramo = p.franjas[0]!.viga.trozos[0]!.q;
-  const medios = (e.ancho * e.huella * (e.tabicas[0]! - 1 + e.tabicas[1]! - 1)) / 2;
+  const medios = (e.ancho * e.huella * (e.tabicas[0]! - 1 + e.tabicas[e.tabicas.length - 1]! - 1)) / 2;
   return p.total.map((x, k) => (x - tramo[k]! * medios) / 2 / (p.tabica / e.huella));
 }
 
@@ -584,7 +640,7 @@ function avisosSUA(e: Escalera, pisos: readonly Pick<PisoEscalera, "abajo" | "ar
   } else {
     if (e.huella < L.huella - T) que.add(`la huella, de ${cm(e.huella)}, no llega a ${cm(L.huella)}`);
     if (pisos.some((p) => p.escalera.tabicas.some((n) => n < L.tabicasMin))) que.add(`un tramo tiene menos de ${L.tabicasMin} peldaños`);
-    const meseta = e.tabicas.length < 2 ? 0 : e.forma === "L" ? e.ancho : Math.min(...pisos.map((p) => p.escalera.meseta ?? e.ancho));
+    const meseta = e.tabicas.length < 2 ? 0 : enEsquina(e.forma) ? e.ancho : Math.min(...pisos.map((p) => p.escalera.meseta ?? e.ancho));
     if (meseta && meseta < Math.max(L.meseta, e.forma === "recta" ? 0 : e.ancho) - T) que.add(`el rellano, de ${cm(meseta)}, es más corto que ${e.forma === "recta" || e.ancho < L.meseta ? "1 m" : "el ancho de la escalera"}`);
     for (const p of pisos) {
       const donde = p.abajo ? ` entre ${p.abajo} y ${p.arriba}` : "";

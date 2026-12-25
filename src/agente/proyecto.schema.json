@@ -412,7 +412,7 @@
           "additionalProperties": false
         }
       ],
-      "description": "En qué apoya el rellano de una escalera. `en`: \"fondo\" (el borde opuesto al primer tramo; en L, los dos de\nfuera), \"arranque\" (la arista en que acaba el primer tramo) o \"lados\" (los dos bordes laterales, y el\nrellano salva el ancho entre ellos). En L, sólo \"fondo\"."
+      "description": "En qué apoya el rellano de una escalera. `en`: \"fondo\" (el borde opuesto al primer tramo; en L y en C, los dos de\nfuera de cada rellano), \"arranque\" (la arista en que acaba el primer tramo) o \"lados\" (los dos bordes laterales, y el\nrellano salva el ancho entre ellos). En L y en C, sólo \"fondo\"."
     },
     "ArmadoChapa": {
       "type": "object",
@@ -2696,11 +2696,12 @@
         },
         "forma": {
           "enum": [
+            "C",
             "L",
             "U",
             "recta"
           ],
-          "description": "\"recta\" (uno o dos tramos seguidos), \"L\" o \"U\" (dos tramos, con el rellano en el giro)."
+          "description": "\"recta\" (uno o dos tramos seguidos), \"L\" o \"U\" (dos tramos, con el rellano en el giro) o \"C\" (tres tramos\nalrededor de un ojo, con un rellano en cada esquina; el de en medio da el largo del ojo)."
         },
         "inicio": {
           "$ref": "#/$defs/Vec2",
@@ -2715,7 +2716,7 @@
             "derecha",
             "izquierda"
           ],
-          "description": "Hacia dónde gira subiendo, en L o en U."
+          "description": "Hacia dónde gira subiendo, en L, en U o en C."
         },
         "ancho": {
           "type": "number",
@@ -2753,11 +2754,11 @@
             ],
             "additionalProperties": false
           },
-          "description": "Las de la subida a una planta, si no son ésas (plantas de distinta altura). El fondo del rellano no se mueve: con\nmenos peldaños antes de él, el rellano es más largo. En L, o si apoya en el quiebro o en los lados, el que no se\nmueve es el arranque, y cambia dónde llega."
+          "description": "Las de la subida a una planta, si no son ésas (plantas de distinta altura). El fondo del rellano no se mueve: con\nmenos peldaños antes de él, el rellano es más largo. En L, en C, o si apoya en el quiebro o en los lados, el que no\nse mueve es el arranque, y cambia dónde llega."
         },
         "meseta": {
           "type": "number",
-          "description": "Largo del rellano en el sentido del primer tramo, m. Por defecto, el ancho; en L es siempre el ancho."
+          "description": "Largo del rellano en el sentido del primer tramo, m. Por defecto, el ancho; en L y en C es siempre el ancho."
         },
         "ojo": {
           "type": "number",
@@ -2773,7 +2774,7 @@
         },
         "rellano": {
           "$ref": "#/$defs/ApoyoRellano",
-          "description": "En qué apoya el rellano. Obligatorio en L y en U; en una recta de dos tramos, sin él la losa va de forjado a forjado."
+          "description": "En qué apoya el rellano (en C, los dos). Obligatorio en L, en U y en C; en una recta de dos tramos, sin él la losa va de forjado a forjado."
         },
         "solado": {
           "type": "number",

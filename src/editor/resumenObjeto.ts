@@ -71,7 +71,7 @@ export function resumenObjeto(m: ModeloFisico, tabla: NombreTabla, o: { id: stri
       const pisos = [...new Set(pisosEscalera(m, e).map((x) => { const n = x.e.tabicas.reduce((a, b) => a + b, 0); return `${n}|${num((100 * (x.z1 - x.z0)) / n, 1)}`; }))].map((x) => x.split("|"));
       const iguales = new Set(pisos.map((x) => x[0])).size < 2;
       const tabicas = iguales ? `${pisos[0]?.[0] ?? nt} tabicas${pisos.length ? ` de ${pisos.map((x) => x[1]).join(" y ")}` : ""}` : pisos.map((x, i) => `${x[0]}${i ? "" : " tabicas"} de ${x[1]}`).join(" y ");
-      const forma = { recta: "Recta", L: "En L", U: "De ida y vuelta" }[e.forma];
+      const forma = { recta: "Recta", L: "En L", U: "De ida y vuelta", C: "En C" }[e.forma];
       return `${forma} · ${tabicas} y huella de ${num(e.huella * 100, 1)} cm · ${num(e.ancho)} m de ancho · ${entre(e.desde, e.hasta)}`;
     }
     case "faldones": {

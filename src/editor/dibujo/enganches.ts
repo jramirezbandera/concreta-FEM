@@ -365,12 +365,12 @@ export function indiceEnganches(m: ModeloFisico, planta: string): IndiceEnganche
       siluetasLosas.push({ id: l.id, tipo, cerrados: anillos as Vec2[][], abiertos: [], distancia: (q) => (puntoEnPoligono(q, l.contorno) && !huecos.some((h) => puntoEnPoligono(q, h)) ? 0 : Infinity) });
     }
 
-  // Escaleras: las esquinas de sus tramos y de su rellano, y sus bordes (el arranque y la llegada, entre ellos)
+  // Escaleras: las esquinas de sus tramos y de sus rellanos, y sus bordes (el arranque y la llegada, entre ellos)
   for (const e of escalerasEnPlanta(m, planta)) {
     const p = plantaEscalera(escaleraEnPlanta(m, e, planta));
     const puestos = new Set<string>();
     const clave = (q: Vec2) => `${q[0].toFixed(6)} ${q[1].toFixed(6)}`;
-    for (const anillo of [p.huella, ...p.tramos, ...(p.rellano ? [p.rellano] : [])]) {
+    for (const anillo of [p.huella, ...p.tramos, ...p.rellanos]) {
       for (const q of anillo) if (!puestos.has(clave(q))) puestos.add(clave(q)) && punto(q, "vertice", e.id);
       for (const [a, b] of segmentos(anillo, true)) {
         const k = [clave(a), clave(b)].sort().join();

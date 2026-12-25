@@ -1,7 +1,7 @@
 /**
  * El dibujo de una escalera con sus medidas (ES3), en la plantilla de la herramienta y en Propiedades: su planta, con
  * los peldaños, por dónde sube y en qué apoya el rellano, y su sección. En una de ida y vuelta la sección va como se
- * ve, con el segundo tramo volviendo; en una en L va desarrollada, y lo dice.
+ * ve, con el segundo tramo volviendo; en una en L o en C va desarrollada, y lo dice.
  */
 import type { CSSProperties, RefObject } from "react";
 import type { Escalera, ModeloFisico, Vec2 } from "../../../src/compilador/fisico.ts";
@@ -56,22 +56,31 @@ function Planta({ e, medir, letra }: { e: Escalera | SinSitio; medir: RefObject<
   const fin = camino[camino.length - 1]!;
   const dir = p.subidas[p.subidas.length - 1]!.d;
   const ala = (s: number) => `${X(fin[0]) - 6 * dir[0] + 4 * s * dir[1]} ${Y(fin[1]) + 6 * dir[1] + 4 * s * dir[0]}`;
-  const nombre = x.forma === "U" ? "de ida y vuelta" : x.forma === "L" ? "en L" : p.rellano ? "recta con rellano" : "recta";
+  const nombre = x.forma === "U" ? "de ida y vuelta" : x.forma === "L" ? "en L" : x.forma === "C" ? "en C" : p.rellanos.length ? "recta con rellano" : "recta";
   // El ancho del primer tramo se mide abajo; el rellano, al lado
   const anchoY = Y(y0) + 6;
   const xc = X(x1) + 7;
-  const zr = p.rellano?.map((q) => q[1]) ?? [];
+  // (en una C, el ojo se mide a su lado: es el largo del tramo de en medio)
+  const zr = p.rellanos[0]?.map((q) => q[1]) ?? [];
+  const xs2 = p.rellanos.flat().map((q) => q[0]);
+  const ojo = x.forma === "C" ? [Math.min(...xs2) + x.ancho, Math.max(...xs2) - x.ancho] : null;
   const [r0, r1] = [Math.min(...zr), Math.max(...zr)];
   return (
     <svg ref={medir} style={letra} viewBox={`0 0 ${W} ${H.toFixed(0)}`} role="img" aria-label={`Planta de la escalera, ${nombre}`}>
-      {[...p.tramos, ...(p.rellano ? [p.rellano] : [])].map((q, i) => <path key={i} className="cq-hormigon" d={`${d(q)}Z`} />)}
+      {[...p.tramos, ...p.rellanos].map((q, i) => <path key={i} className="cq-hormigon" d={`${d(q)}Z`} />)}
       {peldanos.map((q, i) => <path key={i} className="cq-corte" d={d(q)} />)}
       {lineasRellano(x, p).map((q, i) => <path key={i} className="cq-apoyo-escalera" d={d(q)} />)}
       <circle className="cq-subida-pie" cx={X(camino[0]![0])} cy={Y(camino[0]![1])} r={2.5} />
       <path className="cq-subida" d={`${d(camino)}M${ala(1)}L${X(fin[0])} ${Y(fin[1])}L${ala(-1)}`} />
       <path className="cq-cota" d={`M${X(-x.ancho / 2)} ${anchoY}H${X(x.ancho / 2)}M${X(-x.ancho / 2)} ${anchoY - 3}v6M${X(x.ancho / 2)} ${anchoY - 3}v6`} />
       <text x={X(0)} y={anchoY + 13} textAnchor="middle">{fmt(x.ancho, 2)}</text>
-      {p.rellano && (
+      {ojo && (
+        <>
+          <path className="cq-cota" d={`M${X(ojo[0]!)} ${Y(r0) + 9}H${X(ojo[1]!)}M${X(ojo[0]!)} ${Y(r0) + 6}v6M${X(ojo[1]!)} ${Y(r0) + 6}v6`} />
+          <text x={(X(ojo[0]!) + X(ojo[1]!)) / 2} y={Y(r0) + 22} textAnchor="middle">{fmt(ojo[1]! - ojo[0]!, 2)}</text>
+        </>
+      )}
+      {p.rellanos.length > 0 && (
         <>
           <path className="cq-cota" d={`M${xc} ${Y(r0)}V${Y(r1)}M${xc - 3} ${Y(r0)}h6M${xc - 3} ${Y(r1)}h6`} />
           <text x={xc + 5} y={(Y(r0) + Y(r1)) / 2} dy="0.35em">{fmt(r1 - r0, 2)}</text>
@@ -83,19 +92,19 @@ function Planta({ e, medir, letra }: { e: Escalera | SinSitio; medir: RefObject<
 
 function Seccion({ e, alto, letra }: { e: Escalera | SinSitio; alto: number; letra: CSSProperties }) {
   const s = seccionEscalera(e, alto);
-  const vuelve = e.forma === "U" && !!s.rellano;
+  const vuelve = e.forma === "U" && s.rellanos.length > 0;
   const [n1, n2] = [e.tabicas[0]!, e.tabicas[1] ?? 0];
-  const [x1, x2] = s.rellano ? [s.rellano[0]![0], s.rellano[1]![0]] : [s.largo, s.largo];
+  const [x1, x2] = s.rellanos.length ? [s.rellanos[0]![0][0], s.rellanos[0]![1][0]] : [s.largo, s.largo];
   /** El segundo tramo, donde se ve: en una de ida y vuelta, volviendo desde el rellano. */
   const pon = (q: readonly [number, number]): [number, number] => (vuelve ? [x1 - (q[0] - x2), q[1]] : [q[0], q[1]]);
-  const zr = s.rellano?.[0]![1] ?? 0;
+  const zr = s.rellanos[0]?.[0][1] ?? 0;
   // Los peldaños van al final del contorno, de arriba abajo: los n1 primeros son del primer tramo
   const arriba = [...s.hormigon].reverse();
   const deUno = arriba.slice(0, 2 * n1);
-  const primero = vuelve ? [s.pie, s.quiebros![0], [x2, zr - s.canto], [x2, zr], ...[...deUno].reverse()] : s.hormigon;
-  const segundo = vuelve ? [[x2, zr - s.canto], s.quiebros![1], s.fin, ...arriba.slice(2 * n1, 2 * n1 + 2 * n2).reverse()].map((q) => pon(q as [number, number])) : null;
+  const primero = vuelve ? [s.pie, s.quiebros[0]![0], [x2, zr - s.canto], [x2, zr], ...[...deUno].reverse()] : s.hormigon;
+  const segundo = vuelve ? [[x2, zr - s.canto], s.quiebros[0]![1], s.fin, ...arriba.slice(2 * n1, 2 * n1 + 2 * n2).reverse()].map((q) => pon(q as [number, number])) : null;
   const fin = pon([s.largo, alto]);
-  const [a, b] = [Math.min(0, fin[0]) - 0.45, Math.max(x2, fin[0]) + (vuelve ? 0.1 : 0.45)];
+  const [a, b] = [Math.min(0, fin[0]) - 0.45, Math.max(vuelve ? x2 : s.largo, fin[0]) + (vuelve ? 0.1 : 0.45)];
   const k = Math.min((W - MARGEN.izq - MARGEN.der) / (b - a), 150 / (alto + 0.35));
   const H = (alto + 0.35) * k + MARGEN.arriba + MARGEN.abajo;
   const ox = MARGEN.izq + (W - MARGEN.izq - MARGEN.der - (b - a) * k) / 2;
@@ -103,13 +112,14 @@ function Seccion({ e, alto, letra }: { e: Escalera | SinSitio; alto: number; let
   const Y = (z: number) => MARGEN.arriba + (alto - z) * k;
   const d = (ps: readonly (readonly number[])[]) => `M${ps.map((p) => `${X(p[0]!).toFixed(1)} ${Y(p[1]!).toFixed(1)}`).join("L")}`;
   const r = e.rellano;
-  // El murete o la viga, bajo el borde del rellano en que apoya
-  const xm = s.rellano ? (r?.en === "arranque" ? x1 : x2) : 0;
+  // El murete o la viga, bajo el borde del rellano en que apoya (en C, uno en cada rellano)
+  const bajo = s.rellanos.map(([p, q]) => [r?.en === "arranque" ? p[0] : q[0], p[1]] as const);
+  const xm = bajo[0]?.[0] ?? 0;
   const xc = X(a) - 6;
   return (
     <svg style={letra} viewBox={`0 0 ${W} ${H.toFixed(0)}`} role="img" aria-label={`Sección de la escalera: ${e.tabicas.join(" + ")} peldaños de ${cm(s.tabica)} × ${cm(e.huella)} cm, losa de ${cm(s.canto)} cm`}>
       {segundo && <path className="cq-hormigon" opacity={0.55} d={`${d(segundo)}Z`} />}
-      {r?.apoyo === "murete" && r.en !== "lados" && <path className="cq-borde" d={`M${X(xm - r.espesor / 2)} ${Y(zr - s.canto)}V${Y(0)}M${X(xm + r.espesor / 2)} ${Y(zr - s.canto)}V${Y(0)}`} />}
+      {r?.apoyo === "murete" && r.en !== "lados" && <path className="cq-borde" d={bajo.map(([u, z]) => `M${X(u - r.espesor / 2)} ${Y(z - s.canto)}V${Y(0)}M${X(u + r.espesor / 2)} ${Y(z - s.canto)}V${Y(0)}`).join("")} />}
       {r?.apoyo === "viga" && <rect className="cq-hormigon" x={X(xm - r.b / 2)} y={Y(zr)} width={r.b * k} height={r.h * k} />}
       <path className="cq-hormigon" d={`${d(primero)}Z`} />
       <path className="cq-corte" d={`M${X(a)} ${Y(0)}H${X(s.pie[0] + 0.25)}M${X(fin[0])} ${Y(alto)}H${X(vuelve ? a : b)}`} />
@@ -121,7 +131,7 @@ function Seccion({ e, alto, letra }: { e: Escalera | SinSitio; alto: number; let
         {e.tabicas.join(" + ")} tabicas de {cm(s.tabica)} × {cm(e.huella)}
       </text>
       <text x={W / 2} y={H - 5} textAnchor="middle">
-        losa {cm(s.canto)} cm{e.forma === "L" ? " · desarrollada" : ""}
+        losa {cm(s.canto)} cm{e.forma === "L" || e.forma === "C" ? " · desarrollada" : ""}
       </text>
     </svg>
   );

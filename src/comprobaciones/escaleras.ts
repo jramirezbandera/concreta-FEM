@@ -6,8 +6,8 @@
  * fisuración, cortante sin cercos y que quepan sus capas. Los tramos son su dirección X y, si el rellano apoya en
  * sus lados, el rellano a través es la Y. Además:
  *  - arriba, un cuarto del momento del vano donde apoya en los forjados, que se hormigonan con ella (CE Anejo 19
- *    §9.3.1.2(2)), y, donde el rellano la sujeta sin que la viga lo vea (en la L y entre lados), el momento de un
- *    tramo empotrado en él, q·R²/8, que cubre lo medido con la malla (`validacion/es/formas.ts`);
+ *    §9.3.1.2(2)), y, donde el rellano la sujeta sin que la viga lo vea (en la L, en la C y entre lados), el momento de un
+ *    tramo empotrado en él, q·R²/8 (en C, el de en medio, en sus dos rellanos), que cubre lo medido con la malla (`validacion/es/formas.ts`);
  *  - el reparto, al menos la quinta parte de la principal (§9.3.1.1(2));
  *  - la flecha, con la sección fisurada, como la de las vigas;
  *  - lo que tiraría si los forjados la sujetasen (ES-c): la escalera desliza en el cálculo, y en la obra puede no
@@ -26,6 +26,7 @@ import type { Consultas, Respuesta } from "../compilador/consultas.ts";
 import { tiroSujeta, type EscaleraCalculada, type MureteEscalera } from "../compilador/escaleras.ts";
 import type { Material, Seccion, Vec2 } from "../compilador/fisico.ts";
 import { materialElastico } from "../compilador/secciones.ts";
+import { enEsquina } from "../compilador/plantaEscalera.ts";
 import { estacionesViga, cortante, flechasUnidad, momento, type VigaQuebrada } from "../compilador/vigaQuebrada.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { fkFabrica } from "../normas/cteFabrica.ts";
@@ -179,7 +180,7 @@ export function demandasEscalera(q: Consultas, e: EscaleraCalculada): Respuesta<
   const [cpl, carl] = [cp.valido ? cp.valor : [], car.valido ? car.valor : []];
   const estaciones: [EstacionLosa[], EstacionLosa[]] = [[], []];
   const flechas: DemandasEscalera["flechas"] = [];
-  const sujetoSinVer = E.forma === "L" || E.rellano?.en === "lados";
+  const sujetoSinVer = enEsquina(E.forma) || E.rellano?.en === "lados";
   let sujeta: DemandasEscalera["sujeta"] = null;
 
   for (const p of e.pisos) {
@@ -192,14 +193,18 @@ export function demandasEscalera(q: Consultas, e: EscaleraCalculada): Respuesta<
       const Ms = xs.map((x) => enCasos((k) => momento(v, k, x)));
       const maximo = Ms.reduce((m, M) => { const y = mayorDe(elu.valor, M); return y.v > m.v ? y : m; }, { v: 0, comb: "" });
       // Donde el tramo llega al rellano, sujeto por él
-      const quiebro = f.id !== "rellano" && sujetoSinVer ? v.trozos[0]!.x1 : null;
-      const empotrado = quiebro === null ? null : mayorDe(elu.valor, v.trozos[0]!.q.map((y) => (y * quiebro ** 2) / 8));
+      const enMedio = E.forma === "C" && f.id === "2";
+      const tramo = v.trozos[enMedio ? 1 : 0]!;
+      const quiebros = f.id === "rellano" || !sujetoSinVer ? [] : enMedio ? [tramo.x0, tramo.x1] : [tramo.x1];
+      // (en una C ancha y corta, con el ancho: medido)
+      const R = Math.max(tramo.x1 - tramo.x0, E.forma === "C" ? E.ancho : 0);
+      const empotrado = mayorDe(elu.valor, tramo.q.map((y) => (y * R ** 2) / 8));
       const enForjado = f.apoyos.filter((a) => a.tipo === "abajo" || a.tipo === "arriba" || a.tipo === "lado").map((a) => a.x);
       xs.forEach((x, i) => {
         const [inf, sup] = [mayorDe(elu.valor, Ms[i]!), mayorDe(elu.valor, Ms[i]!, -1)];
         const minimos = [
           ...(enForjado.some((a) => Math.abs(a - x) < 1e-6) ? [{ v: MOMENTO_APOYO_EXTREMO * maximo.v, comb: maximo.comb }] : []),
-          ...(empotrado && Math.abs(x - quiebro!) < 1e-6 ? [empotrado] : []),
+          ...(quiebros.some((y) => Math.abs(x - y) < 1e-6) ? [empotrado] : []),
         ];
         const arriba = minimos.reduce((a, b) => (b.v > a.v ? b : a), sup);
         const V = (["izquierda", "derecha"] as const).map((l) => enCasos((k) => cortante(v, k, x, l))).flatMap((y) => [mayorDe(elu.valor, y), mayorDe(elu.valor, y, -1)]).reduce((a, b) => (b.v > a.v ? b : a));

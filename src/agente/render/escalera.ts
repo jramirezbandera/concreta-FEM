@@ -27,10 +27,10 @@ export function textoPeldanos(f: Pick<ModeloFisico, "plantas">, e: Escalera, pla
   return !p ? `${n} tabicas` : `${n} × ${cm((p.z1 - p.z0) / n)} / ${cm(e.huella)}`;
 }
 
-/** El medio del rellano o, sin él, el del tramo. */
+/** El medio del rellano o, sin él, el del tramo; en una en C, el del tramo de en medio. */
 export function centroEscalera(e: Escalera): Vec2 {
   const p = plantaEscalera(e);
-  const q = p.rellano ?? p.tramos[0]!;
+  const q = p.rellanos.length > 1 ? p.tramos[1]! : (p.rellanos[0] ?? p.tramos[0]!);
   return [q.reduce((s, x) => s + x[0], 0) / q.length, q.reduce((s, x) => s + x[1], 0) / q.length];
 }
 
@@ -44,10 +44,10 @@ export function primitivasEscalera(f: ModeloFisico, entera: Escalera, planta: st
   const P: Primitiva[] = [];
   const objeto = e.id;
   const p = plantaEscalera(e);
-  for (const a of [...p.tramos, ...(p.rellano ? [p.rellano] : [])]) P.push({ tipo: "poligono", anillos: [a], estilo: o.estilo("escalera"), objeto });
+  for (const a of [...p.tramos, ...p.rellanos]) P.push({ tipo: "poligono", anillos: [a], estilo: o.estilo("escalera"), objeto });
   const punto = (x: (typeof p.subidas)[number], s: number, v: number): Vec2 => [x.origen[0] + s * x.d[0] - v * x.d[1], x.origen[1] + s * x.d[1] + v * x.d[0]];
   for (const x of p.subidas) for (let i = 1; i < x.tabicas - 1; i++) P.push({ tipo: "linea", puntos: [punto(x, i * e.huella, -e.ancho / 2), punto(x, i * e.huella, e.ancho / 2)], estilo: o.estilo("escalera-peldano"), objeto });
-  // En qué apoya el rellano
+  // En qué apoyan los rellanos
   const r = e.rellano;
   if (r?.apoyo === "murete" && r.espesor > 0) {
     const fabrica = f.materiales?.find((m) => m.id === r.material)?.tipo === "fabrica";

@@ -970,13 +970,16 @@ export interface Escalera {
   nombre?: string;
   desde: string;
   hasta: string;
-  /** "recta" (uno o dos tramos seguidos), "L" o "U" (dos tramos, con el rellano en el giro). */
-  forma: "recta" | "L" | "U";
+  /**
+   * "recta" (uno o dos tramos seguidos), "L" o "U" (dos tramos, con el rellano en el giro) o "C" (tres tramos
+   * alrededor de un ojo, con un rellano en cada esquina; el de en medio da el largo del ojo).
+   */
+  forma: "recta" | "L" | "U" | "C";
   /** Arranque del primer tramo en planta, m: el medio de su borde, en la primera tabica. */
   inicio: Vec2;
   /** Hacia dónde sube el primer tramo, en grados desde +X. */
   direccion: number;
-  /** Hacia dónde gira subiendo, en L o en U. */
+  /** Hacia dónde gira subiendo, en L, en U o en C. */
   giro?: "izquierda" | "derecha";
   /** Ancho de cada tramo, m. */
   ancho: number;
@@ -986,11 +989,11 @@ export interface Escalera {
   tabicas: readonly number[];
   /**
    * Las de la subida a una planta, si no son ésas (plantas de distinta altura). El fondo del rellano no se mueve: con
-   * menos peldaños antes de él, el rellano es más largo. En L, o si apoya en el quiebro o en los lados, el que no se
-   * mueve es el arranque, y cambia dónde llega.
+   * menos peldaños antes de él, el rellano es más largo. En L, en C, o si apoya en el quiebro o en los lados, el que no
+   * se mueve es el arranque, y cambia dónde llega.
    */
   pisos?: readonly { planta: string; tabicas: readonly number[] }[];
-  /** Largo del rellano en el sentido del primer tramo, m. Por defecto, el ancho; en L es siempre el ancho. */
+  /** Largo del rellano en el sentido del primer tramo, m. Por defecto, el ancho; en L y en C es siempre el ancho. */
   meseta?: number;
   /** Separación entre los dos tramos de una U, m. Por defecto, 0. */
   ojo?: number;
@@ -998,7 +1001,7 @@ export interface Escalera {
   canto: number;
   /** Material: hormigón. */
   material: string;
-  /** En qué apoya el rellano. Obligatorio en L y en U; en una recta de dos tramos, sin él la losa va de forjado a forjado. */
+  /** En qué apoya el rellano (en C, los dos). Obligatorio en L, en U y en C; en una recta de dos tramos, sin él la losa va de forjado a forjado. */
   rellano?: ApoyoRellano;
   /** Solado y revestimientos, kN/m² en planta. Los peldaños los pesa el programa. */
   solado: number;
@@ -1018,9 +1021,9 @@ export interface Escalera {
 export type BordeEscalera = { tipo: "barandilla"; peso: number } | { tipo: "cerramiento"; peso: number; altura?: number };
 
 /**
- * En qué apoya el rellano de una escalera. `en`: "fondo" (el borde opuesto al primer tramo; en L, los dos de
- * fuera), "arranque" (la arista en que acaba el primer tramo) o "lados" (los dos bordes laterales, y el
- * rellano salva el ancho entre ellos). En L, sólo "fondo".
+ * En qué apoya el rellano de una escalera. `en`: "fondo" (el borde opuesto al primer tramo; en L y en C, los dos de
+ * fuera de cada rellano), "arranque" (la arista en que acaba el primer tramo) o "lados" (los dos bordes laterales, y el
+ * rellano salva el ancho entre ellos). En L y en C, sólo "fondo".
  */
 export type ApoyoRellano = { en: "fondo" | "arranque" | "lados" } & (
   | {

@@ -6,17 +6,18 @@
  * Puro.
  */
 import type { Escalera, Vec2 } from "./fisico.ts";
+import { largoRellano } from "./plantaEscalera.ts";
 
 export interface SeccionEscalera {
   /** El hormigón: por arriba los peldaños y por abajo la losa; antihorario. */
   hormigon: Vec2[];
-  /** La línea de los rincones de los peldaños: el arranque, los dos bordes del rellano y la llegada. */
+  /** La línea de los rincones de los peldaños: el arranque, los dos bordes de cada rellano y la llegada. */
   arranque: Vec2;
-  rellano: [Vec2, Vec2] | null;
+  rellanos: [Vec2, Vec2][];
   llegada: Vec2;
-  /** Los quiebros de la cara de abajo de la losa: el pie, los dos del rellano y el final. */
+  /** Los quiebros de la cara de abajo de la losa: el pie, los dos de cada rellano y el final. */
   pie: Vec2;
-  quiebros: [Vec2, Vec2] | null;
+  quiebros: [Vec2, Vec2][];
   fin: Vec2;
   /** Tabica, m, y pendiente (tabica / huella). */
   tabica: number;
@@ -30,31 +31,36 @@ export interface SeccionEscalera {
 }
 
 export function seccionEscalera(e: Pick<Escalera, "tabicas" | "huella" | "canto" | "forma" | "ancho" | "meseta">, alto: number): SeccionEscalera {
-  const [n1, n2] = [e.tabicas[0]!, e.tabicas[1] ?? 0];
-  const tabica = alto / (n1 + n2);
+  const tabica = alto / e.tabicas.reduce((a, b) => a + b, 0);
   const m = tabica / e.huella;
   const t = e.canto;
   const g = t * Math.hypot(1, m);
-  const meseta = n2 ? (e.forma === "L" ? e.ancho : (e.meseta ?? e.ancho)) : 0;
-  const x1 = (n1 - 1) * e.huella;
-  const x2 = x1 + meseta;
-  const z1 = n1 * tabica;
-  const largo = n2 ? x2 + (n2 - 1) * e.huella : x1;
+  const meseta = largoRellano(e);
   const arriba: Vec2[] = [];
   const sube = (x: number, z: number, n: number) => {
     arriba.push([x, z]);
     for (let i = 1; i <= n; i++) arriba.push([x + (i - 1) * e.huella, z + i * tabica], ...(i < n ? [[x + i * e.huella, z + i * tabica] as Vec2] : []));
   };
-  sube(0, 0, n1);
-  if (n2) sube(x2, z1, n2);
   const pie: Vec2 = [g / m, 0];
-  // Donde la cara de abajo de cada tramo llega a la del rellano
-  const quiebros: [Vec2, Vec2] | null = n2 ? [[(z1 - t + g) / m, z1 - t], [x2 + (g - t) / m, z1 - t]] : null;
-  const fin: Vec2 = [largo, (n2 ? z1 + (largo - x2) * m : largo * m) - g];
+  const rellanos: [Vec2, Vec2][] = [];
+  const quiebros: [Vec2, Vec2][] = [];
+  let [xo, zo, largo] = [0, 0, 0];
+  let fin: Vec2 = pie;
+  e.tabicas.forEach((n, i) => {
+    sube(xo, zo, n);
+    largo = xo + (n - 1) * e.huella;
+    fin = [largo, zo + (largo - xo) * m - g];
+    if (i === e.tabicas.length - 1) return;
+    // Donde la cara de abajo de cada tramo llega a la del rellano
+    const [x1, x2, z1] = [largo, largo + meseta, zo + n * tabica];
+    rellanos.push([[x1, z1], [x2, z1]]);
+    quiebros.push([[xo + (z1 - zo - t + g) / m, z1 - t], [x2 + (g - t) / m, z1 - t]]);
+    [xo, zo] = [x2, z1];
+  });
   return {
-    hormigon: [pie, ...(quiebros ?? []), fin, ...[...arriba].reverse()],
+    hormigon: [pie, ...quiebros.flat(), fin, ...[...arriba].reverse()],
     arranque: [0, 0],
-    rellano: n2 ? [[x1, z1], [x2, z1]] : null,
+    rellanos,
     llegada: [largo, alto],
     pie, quiebros, fin, tabica, pendiente: m, canto: t, vertical: g, meseta, largo, alto,
   };

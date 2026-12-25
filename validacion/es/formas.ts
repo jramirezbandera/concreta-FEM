@@ -56,7 +56,7 @@ export function compararFormas(sujeta = false, deArriba: Comparacion[] = []): Co
     const todos = p.franjas.flatMap((g) => g.apoyos.map((a, i) => ({ ...a, franja: g.id, R: suma(g.reacciones.map((y) => y[i]!)) * g.ancho }))).filter((a) => a.tipo !== "otra");
     const [abajo, arriba] = [todos.find((a) => a.tipo === "abajo")!, todos.find((a) => a.tipo === "arriba")!];
     // Los tramos llegan al rellano por su lado más cercano
-    const centro = medio(px.rellano![0]!, px.rellano![2]!);
+    const centro = medio(px.rellanos[0]![0]!, px.rellanos[0]![2]!);
     const pie = (t: Vec2[], a: Vec2): Vec2 => {
       const ms = t.map((q, i) => medio(q, t[(i + 1) % 4]!)).filter((q) => Math.hypot(q[0] - a[0], q[1] - a[1]) > 1.5);
       return ms.sort((u, v) => Math.hypot(u[0] - centro[0], u[1] - centro[1]) - Math.hypot(v[0] - centro[0], v[1] - centro[1]))[0]!;
@@ -66,13 +66,13 @@ export function compararFormas(sujeta = false, deArriba: Comparacion[] = []): Co
     const pt = (q: Vec2, planta?: string) => ({ x: q[0], y: q[1], ...(planta ? { planta } : {}) });
     const losas: Losa[] = [
       { id: "T1", planta: "R", material: "H", espesor: T, contorno: px.tramos[0]!, plano: [pt(ra), pt(ma, "B")] },
-      { id: "M", planta: "R", material: "H", espesor: T, contorno: px.rellano! },
+      { id: "M", planta: "R", material: "H", espesor: T, contorno: px.rellanos[0]! },
       { id: "T2", planta: "A", material: "H", espesor: T, contorno: px.tramos[1]!, eje1: e.forma === "L" ? 90 : 0, plano: [pt(mb), pt(rb, "R")] },
     ];
     const kMalla = Math.hypot(1, 1.5 / 2.24);
     const area = (q: Vec2[]) => Math.abs(q.reduce((s, a, i) => s + a[0] * q[(i + 1) % 4]![1] - q[(i + 1) % 4]![0] * a[1], 0)) / 2;
     const qt = suma(p.franjas[0]!.viga.trozos[0]!.q);
-    const qm = (suma(p.total) - qt * (area(px.tramos[0]!) + area(px.tramos[1]!))) / area(px.rellano!);
+    const qm = (suma(p.total) - qt * (area(px.tramos[0]!) + area(px.tramos[1]!))) / area(px.rellanos[0]!);
     const sup = (losa: string, planta: string, q: number, plano: boolean): CargaFisica => ({ tipo: "superficie", id: `c${losa}`, caso: "G", planta, losa, q: [0, 0, -q], ...(plano ? { medida: "proyeccion" as const } : {}) });
     const uz = [false, false, true, false, false, false] as unknown as ApoyoLineal["coartados"];
     const fijo = [true, true, true, false, false, false] as unknown as ApoyoLineal["coartados"];
