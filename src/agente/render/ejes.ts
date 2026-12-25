@@ -38,6 +38,9 @@ export function rotuloCota(d: number): string {
   return d.toFixed(Math.abs(cm - Math.round(cm)) > 0.05 ? 3 : 2).replace(".", ",");
 }
 
+/** Una cota de altura, con su signo: «+6,20». */
+export const conSigno = (z: number): string => `${z > 5e-4 ? "+" : z < -5e-4 ? "−" : "±"}${rotuloCota(Math.abs(z))}`;
+
 /** Un pilar cuenta en el alargamiento de un eje si su punto está a menos de esto de la recta, m. */
 export const BANDA_PILAR = 0.5;
 

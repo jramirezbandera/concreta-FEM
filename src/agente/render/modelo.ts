@@ -11,7 +11,7 @@
  * Puro: sin IO.
  */
 import { murosDeFabrica } from "../../compilador/fabrica.ts";
-import { planoDeLosa } from "../../compilador/inclinacion.ts";
+import { inclinacionFisico, planoDeLosa } from "../../compilador/inclinacion.ts";
 import { sinSembrar } from "../../compilador/vientoForjados.ts";
 import { seccionDePano } from "../../compilador/vigueta.ts";
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
@@ -37,7 +37,7 @@ import { areaSeccion, gammaMaterial, ppDePano, ppLosa } from "../sensatez.ts";
 
 export { espesorLosaEn };
 import { cargasCoincidentes, sumaCargas } from "./coincidentes.ts";
-import { capaEjes } from "./ejes.ts";
+import { capaEjes, conSigno } from "./ejes.ts";
 import { bandaPolilinea, cajaDe, dentro, longitud, momento2D, puntoEnPolilinea, puntoInterior, puntosDe, rayado, rotulo, type EntradaLeyenda, type Escena, type Estilo, type Primitiva } from "./escena.ts";
 
 export const VISTAS_MODELO = ["modelo", "cargas", "diagnosticos"] as const;
@@ -273,7 +273,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   const P: Primitiva[] = [];
   const usados = new Set<Estilo>();
   const est = (e: Estilo): Estilo => {
-    const r = o.atenuado ? (["pano-viguetas", "vigueta", "barra", "apoyo-lineal", "banda", "hueco-aspa", "abaco-borde"].includes(e) ? "atenuado-linea" : "atenuado") : e;
+    const r = o.atenuado ? (["pano-viguetas", "vigueta", "barra", "apoyo-lineal", "banda", "hueco-aspa", "abaco-borde", "forjado-pendiente"].includes(e) ? "atenuado-linea" : "atenuado") : e;
     usados.add(r);
     return r;
   };
@@ -284,6 +284,24 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
 
   // Losas y paños; su rótulo, lejos de las vigas de la planta (D-26)
   const ejesVigas = pl.enPlanta(f.vigas).map((v) => v.puntos as Vec2[]);
+  // LI: hacia dónde sube cada forjado inclinado y las cotas de arriba y de abajo de su cara superior
+  const inc = [...pl.enPlanta(f.losas), ...pl.enPlanta(f.panos)].some((x) => x.plano) ? inclinacionFisico(f) : null;
+  const marcadas: { p: Vec2; z: number }[] = [];
+  /** Dibuja la flecha y las cotas de un forjado inclinado con el rótulo en g; devuelve la flecha (vacía si es horizontal). */
+  const pendiente = (x: Losa | PanoUnidireccional, anillos: Vec2[][], g: Vec2): Vec2[][] => {
+    const plano = inc?.plano(x.id);
+    if (!plano) return [];
+    const flecha = flechaPendiente([plano.gx / plano.pendiente, plano.gy / plano.pendiente], anillos, ejesVigas, g);
+    for (const t of flecha) P.push({ tipo: "linea", puntos: t, estilo: est("forjado-pendiente"), objeto: x.id });
+    for (const c of cotasInclinado(anillos, ejesVigas, (q) => inc!.cotaLosa(x.id, q[0], q[1])!)) {
+      // La de una cumbrera vale para sus dos faldones
+      if (marcadas.some((m) => Math.abs(m.z - c.z) < IGUAL_COTA && Math.hypot(m.p[0] - c.borde[0], m.p[1] - c.borde[1]) < 1e-3)) continue;
+      marcadas.push({ p: c.borde, z: c.z });
+      const { p, ...resto } = c.sitios[0]!;
+      texto(p, conSigno(c.z), 55, { ...resto, clase: "cota", ancla: "medio", fondo: true, giro: c.giro, alternativas: c.sitios.slice(1), objeto: x.id });
+    }
+    return flecha;
+  };
   for (const l of pl.enPlanta(f.losas)) {
     const anillos = [l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])];
     P.push({ tipo: "poligono", anillos, estilo: est(l.reticular ? "losa-reticular" : "losa"), objeto: l.id });
@@ -318,13 +336,14 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     // El rótulo y el símbolo de su dirección (el eje 1; en un reticular, sus dos familias de nervios),
     // en el sitio más despejado: lejos de los bordes, las vigas, los ábacos y el rótulo
     const g = rotuloForjado(anillos, ejesVigas);
+    const flecha = pendiente(l, anillos, g);
     if (!o.atenuado) {
       const r = 1.2; // medio rótulo, m, aproximado: sólo para no ponerse debajo
-      const obstaculos = [...anillos.map((a) => [...a, a[0]!]), ...ejesVigas, ...((l.reticular?.abacos ?? []) as Vec2[][]).map((a) => [...a, a[0]!]), [[g[0] - r, g[1]], [g[0] + r, g[1]]] as Vec2[]];
+      const obstaculos = [...anillos.map((a) => [...a, a[0]!]), ...ejesVigas, ...((l.reticular?.abacos ?? []) as Vec2[][]).map((a) => [...a, a[0]!]), [[g[0] - r, g[1]], [g[0] + r, g[1]]] as Vec2[], ...flecha];
       const sitio = sitioDespejado(anillos, obstaculos);
       if (sitio) for (const t of simboloDireccion(sitio.p, l.eje1 ?? 0, l.contorno, sitio.d)) P.push({ tipo: "linea", puntos: t, estilo: est("forjado-direccion"), objeto: l.id });
     }
-    texto(g, etiquetaLosa(l), 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
+    texto(g, etiquetaLosa(l, inc?.plano(l.id)?.pendiente), 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
   }
   for (const p of pl.enPlanta(f.panos)) {
     const anillos = [p.contorno as Vec2[], ...((p.huecos ?? []) as Vec2[][])];
@@ -334,11 +353,13 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     const [x0, y0, x1, y1] = cajaDe(p.contorno);
     const paso = Math.max(p.intereje, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 12 / p.intereje) * p.intereje);
     for (const [a, b] of rayado(anillos, d, paso)) P.push({ tipo: "linea", puntos: [a, b], estilo: est("pano-viguetas"), objeto: p.id });
-    texto(rotuloForjado(anillos, ejesVigas), etiquetaPano(p, seccionDePano(f, p)), 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
+    const g = rotuloForjado(anillos, ejesVigas);
+    pendiente(p, anillos, g);
+    texto(g, etiquetaPano(p, seccionDePano(f, p), inc?.plano(p.id)?.pendiente), 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
   }
 
   // VC: los faldones de una cubierta de barras, sin relleno (debajo puede haber un forjado), con una flecha
-  // hacia donde baja
+  // hacia donde sube
   for (const x of pl.enPlanta(f.faldones)) {
     const anillos = [x.contorno as Vec2[], ...((x.huecos ?? []) as Vec2[][])];
     P.push({ tipo: "poligono", anillos, estilo: est("faldon"), objeto: x.id });
@@ -350,7 +371,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
       const l = Math.hypot(a, b);
       const largo = Math.sqrt(g.valor.area) / 8;
       if (l > 1e-6) {
-        const d: Vec2 = [-a / l, -b / l];
+        const d: Vec2 = [a / l, b / l];
         const q: Vec2 = [p[0] + 1.5 * largo * d[0], p[1] + 1.5 * largo * d[1]];
         const fin: Vec2 = [q[0] + largo * d[0], q[1] + largo * d[1]];
         P.push({ tipo: "linea", puntos: [q, fin], estilo: est("faldon"), objeto: x.id }, { tipo: "flecha", p: fin, d, estilo: est("faldon"), objeto: x.id });
@@ -488,11 +509,12 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   entrada("losa", "Losa maciza (su nombre o el id y el canto, cm)");
   entrada("losa-reticular", "Forjado reticular, zona aligerada (su nombre o el id y canto+capa/intereje, cm)");
   entrada("forjado-direccion", "Direcciones de armado de la losa, en cruz: el eje 1 (X) y su perpendicular (Y); en un reticular, las de los nervios");
+  entrada("forjado-pendiente", "Hacia dónde sube un forjado inclinado; en sus bordes, la cota de su cara superior (m)");
   entrada("nervio", "Ejes de los nervios del reticular, por su punto de paso");
   entrada("abaco", "Ábaco macizo");
   entrada("hueco-aspa", "Hueco de losa (con aspa)");
   entrada("pano", "Paño unidireccional; las rayas, en la dirección de sus viguetas");
-  entrada("faldon", "Faldón de una cubierta de barras y su pendiente; la flecha, hacia donde baja");
+  entrada("faldon", "Faldón de una cubierta de barras y su pendiente; la flecha, hacia donde sube");
   entrada("fachada", "Fachada que recoge el viento, con las marcas hacia fuera");
   entrada("viga", "Viga, con su ancho y su sección (cm)");
   entrada("vigueta", "Viga sin ancho conocido");
@@ -623,28 +645,31 @@ export function rotuloForjado(anillos: readonly (readonly Vec2[])[], vigas: read
  * sin la capa + capa / intereje, en cm), «L2 · maciza 25», «F1 · 25+5/70» (unidireccional con vigueta
  * en T; con otra sección, «F1 · viguetas/70»). La dirección se ve en su símbolo, y el pp, en Propiedades.
  */
-export function etiquetaLosa(l: Losa): string {
+export function etiquetaLosa(l: Losa, pendiente?: number): string {
   const cm = (x: number) => rotulo(x * 100);
   const base = l.nombre ? l.nombre : l.reticular ? `${l.id} · ${cm(l.espesor - l.reticular.capa)}+${cm(l.reticular.capa)}/${cm(l.reticular.intereje)}` : `${l.id} · maciza ${cm(l.espesor)}`;
-  return base + textoDesnivel(l.desnivel) + textoPendiente(l);
+  return base + textoDesnivel(l.desnivel) + (pendiente === undefined ? textoPendiente(l) : porCiento(pendiente));
 }
 
 /**
  * Fase LI: la pendiente de una losa inclinada en su rótulo (« · 30 %»). Con un punto de su plano en
- * otra planta (una rampa), « · inclinada»: la pendiente depende de las cotas de las plantas.
+ * otra planta (una rampa), « · inclinada»: la pendiente depende de las cotas de las plantas (la planta
+ * las sabe y la da).
  */
 export function textoPendiente(l: Losa): string {
   if (!l.plano) return "";
   if (l.plano.some((q) => q.planta !== undefined && q.planta !== l.planta)) return " · inclinada";
   const pl = planoDeLosa(l, () => 0);
   if (!pl || "error" in pl) return "";
-  return ` · ${rotulo(100 * pl.pendiente, 3).replace(".", ",")} %`;
+  return porCiento(pl.pendiente);
 }
 
-export function etiquetaPano(p: PanoUnidireccional, s: Seccion | undefined): string {
+const porCiento = (p: number): string => ` · ${rotulo(100 * p, 3).replace(".", ",")} %`;
+
+export function etiquetaPano(p: PanoUnidireccional, s: Seccion | undefined, pendiente?: number): string {
   const cm = (x: number) => rotulo(x * 100);
   const base = p.nombre ? p.nombre : p.chapa ? `${p.id} · ${p.chapa.perfil}/${cm(p.chapa.canto)}` : s?.forma === "T" ? `${p.id} · ${cm(s.h - s.hf)}+${cm(s.hf)}/${cm(p.intereje)}` : s && p.capa ? `${p.id} · ${s.id}+${cm(p.capa)}/${cm(p.intereje)}` : `${p.id} · viguetas/${cm(p.intereje)}`;
-  return base + textoDesnivel(p.desnivel);
+  return base + textoDesnivel(p.desnivel) + (pendiente === undefined ? "" : porCiento(pendiente));
 }
 
 /** Fase DN: el desnivel en el rótulo de un forjado, en m con su signo (« · −0,10»); nada sin él. */
@@ -704,6 +729,111 @@ function simboloDireccion(c: Vec2, grados: number, contorno: readonly Vec2[], ho
     return [[a, b], punta(b, 1), punta(a, -1)];
   };
   return [...flecha(grados), ...flecha(grados + 90)];
+}
+
+/**
+ * LI: la flecha de un forjado inclinado, según `sube` (la línea de máxima pendiente, hacia arriba; de
+ * largo 1): el trazo y su punta. Entera dentro del forjado y, de una rejilla de 21 × 21 en su caja, en
+ * el sitio más cercano al rótulo (en g) que deja 1,2 m libres con los bordes, las vigas y el rótulo; si
+ * ninguno los deja, el más despejado. Mide casi la mitad de lo que mide el forjado en esa dirección (6 m, como mucho) y,
+ * si no cabe, menos.
+ */
+function flechaPendiente(sube: Vec2, anillos: readonly (readonly Vec2[])[], vigas: readonly (readonly Vec2[])[], g: Vec2): Vec2[][] {
+  const [x0, y0, x1, y1] = cajaDe(anillos[0]!);
+  const ts = anillos[0]!.map((q) => q[0] * sube[0] + q[1] * sube[1]);
+  const largo = Math.max(...ts) - Math.min(...ts);
+  const libre = 1.2;
+  const r = 1.6; // medio rótulo, m, aproximado
+  const S: [Vec2, Vec2][] = [[[g[0] - r, g[1]], [g[0] + r, g[1]]]];
+  for (const a of anillos) a.forEach((q, i) => S.push([a[(i || a.length) - 1]!, q]));
+  for (const v of vigas) {
+    for (let i = 1; i < v.length; i++) {
+      const c = cajaDe([v[i - 1]!, v[i]!]);
+      if (c[0] <= x1 && c[2] >= x0 && c[1] <= y1 && c[3] >= y0) S.push([v[i - 1]!, v[i]!]);
+    }
+  }
+  const N = 21;
+  const M = 6;
+  let mejor: { q: Vec2; l: number; libre: number; d: number } | null = null;
+  for (const parte of [0.45, 0.3, 0.18]) {
+    const l = Math.min(6, parte * largo) / 2;
+    mejor = null;
+    for (let i = 1; i < N; i++)
+      for (let j = 1; j < N; j++) {
+        const q: Vec2 = [x0 + ((x1 - x0) * i) / N, y0 + ((y1 - y0) * j) / N];
+        let hueco = libre;
+        for (let k = 0; k <= M && hueco > 0; k++) {
+          const s = l * ((2 * k) / M - 1);
+          const x: Vec2 = [q[0] + s * sube[0], q[1] + s * sube[1]];
+          if (!dentro(x, anillos[0]!) || anillos.slice(1).some((h) => dentro(x, h))) hueco = 0;
+          else for (const [a, b] of S) hueco = Math.min(hueco, aSegmento(x, a, b));
+        }
+        if (hueco <= 0) continue;
+        const d = Math.hypot(q[0] - g[0], q[1] - g[1]);
+        // Los empates, el primero de la rejilla: no depende del orden de las listas
+        if (!mejor || hueco > mejor.libre + 1e-9 || (hueco > mejor.libre - 1e-9 && d < mejor.d - 1e-9)) mejor = { q, l, libre: hueco, d };
+      }
+    // Entre dos de los puntos mirados no puede cruzar nada si a cada uno le queda libre medio paso
+    if (mejor && mejor.libre >= Math.max(0.3, l / M)) break;
+  }
+  if (!mejor) return [];
+  const { q, l } = mejor;
+  const en = (s: number, t: number): Vec2 => [q[0] + s * sube[0] - t * sube[1], q[1] + s * sube[1] + t * sube[0]];
+  const p = Math.min(0.45, 0.4 * l);
+  return [
+    [en(-l, 0), en(l, 0)],
+    [en(l - p, 0.5 * p), en(l, 0), en(l - p, -0.5 * p)],
+  ];
+}
+
+/** Distancia de q al segmento ab. */
+function aSegmento(q: Vec2, a: Vec2, b: Vec2): number {
+  const [dx, dy] = [b[0] - a[0], b[1] - a[1]];
+  const l2 = dx * dx + dy * dy;
+  const t = l2 > 0 ? Math.max(0, Math.min(1, ((q[0] - a[0]) * dx + (q[1] - a[1]) * dy) / l2)) : 0;
+  return Math.hypot(q[0] - a[0] - t * dx, q[1] - a[1] - t * dy);
+}
+
+/** Dos cotas de un forjado inclinado son la misma, m (se rotulan al mm). */
+const IGUAL_COTA = 5e-4;
+
+/**
+ * LI: las cotas de arriba y de abajo de un forjado inclinado: cada una, a lo largo del lado más largo
+ * que está a nivel en ella y por dentro (a más de media viga del borde), en su medio o, si ahí llega
+ * una viga (y casi siempre su pilar) o se solapa, en otros puntos suyos; sin un lado a nivel, junto al vértice. `borde` es el punto del
+ * contorno que acota (el medio del lado o el vértice).
+ */
+function cotasInclinado(anillos: readonly (readonly Vec2[])[], vigas: readonly (readonly Vec2[])[], cota: (q: Vec2) => number): { z: number; borde: Vec2; giro: number; sitios: { p: Vec2; dx: number; dy: number }[] }[] {
+  const c = anillos[0]!;
+  const zs = c.map(cota);
+  const DENTRO = 0.35;
+  return [Math.max(...zs), Math.min(...zs)].map((z) => {
+    const en = (i: number) => Math.abs(zs[i]! - z) < IGUAL_COTA;
+    let lado: { a: Vec2; b: Vec2; l: number } | null = null;
+    c.forEach((a, i) => {
+      const b = c[(i + 1) % c.length]!;
+      const l = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (en(i) && en((i + 1) % c.length) && l > (lado?.l ?? 0) + 1e-9) lado = { a, b, l };
+    });
+    if (!lado) {
+      const v = c[zs.findIndex((_, i) => en(i))]!;
+      const g = puntoInterior(anillos);
+      const d = Math.hypot(g[0] - v[0], g[1] - v[1]) || 1;
+      return { z, borde: v, giro: 0, sitios: [0.8, 1.3, 1.8].map((s) => ({ p: [v[0] + (s * (g[0] - v[0])) / d, v[1] + (s * (g[1] - v[1])) / d] as Vec2, dx: 0, dy: 4 })) };
+    }
+    const { a, b, l } = lado as { a: Vec2; b: Vec2; l: number };
+    const t: Vec2 = [(b[0] - a[0]) / l, (b[1] - a[1]) / l];
+    const m = (s: number, d: number): Vec2 => [a[0] + s * l * t[0] - d * t[1], a[1] + s * l * t[1] + d * t[0]];
+    const signo = dentro(m(0.5, 1e-3), c) ? 1 : -1;
+    const giro = giroTexto(t);
+    // ¿El interior queda por encima del texto? (en sus ejes, la y va hacia abajo)
+    const arriba = signo * (Math.cos((giro * Math.PI) / 180) * t[0] + Math.sin((giro * Math.PI) / 180) * t[1]) > 0;
+    // Una viga que llega al lado (no la que va por él) a menos de medio rótulo del punto
+    const conViga = (q: Vec2) =>
+      vigas.some((v) => v.some((y, i) => i > 0 && Math.abs((y[0] - v[i - 1]![0]) * t[1] - (y[1] - v[i - 1]![1]) * t[0]) > 0.1 * Math.hypot(y[0] - v[i - 1]![0], y[1] - v[i - 1]![1]) && aSegmento(q, v[i - 1]!, y) < 0.7));
+    const ps = [0.5, 0.35, 0.65, 0.2, 0.8].map((s) => m(s, signo * DENTRO));
+    return { z, borde: m(0.5, 0), giro, sitios: [...ps.filter((q) => !conViga(q)), ...ps.filter(conViga)].map((p) => ({ p, dx: 0, dy: arriba ? -4 : 13 })) };
+  });
 }
 
 /** Tramos del eje de un muro (en planta) que ocupan sus huecos en el piso de debajo de la planta, con el índice de cada hueco. */

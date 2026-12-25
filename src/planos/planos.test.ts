@@ -194,7 +194,7 @@ describe("PL1 · las hojas", () => {
 
 describe("los forjados inclinados", () => {
   const inclinado = { n: ["viviendas", "madera"], pendiente: "35 % (19,3°)" };
-  it.each(inclinado.n)("%s: cada uno con su flecha hacia abajo, su pendiente y las cotas de arriba y de abajo", (n) => {
+  it.each(inclinado.n)("%s: cada uno con su flecha hacia arriba, su pendiente y las cotas de arriba y de abajo", (n) => {
     const p = leer(n);
     const inc = inclinacionFisico(p.modelo);
     const l = juegoPlanos(p).laminas.find((x) => x.ventanas.length && x.planta === p.modelo.plantas[0]!.id)!;
@@ -204,10 +204,10 @@ describe("los forjados inclinados", () => {
     const flechas = ps.flatMap((x) => (x.tipo === "linea" && x.capa === "pendiente" && x.puntos.length === 2 ? [x.puntos] : []));
     expect(flechas).toHaveLength(2);
     for (const f of forjados) {
-      // La suya, dentro de su contorno, y la punta más baja que el arranque lo que toca por su largo
+      // La suya, dentro de su contorno, y la punta más alta que el arranque lo que toca por su largo
       const [a, b] = flechas.find((q) => q.every((v) => puntoEnRegion(v, { contorno: f.contorno as Vec2[], huecos: [] })))!;
-      const baja = inc.cotaLosa(f.id, a![0], a![1])! - inc.cotaLosa(f.id, b![0], b![1])!;
-      expect(baja / Math.hypot(b![0] - a![0], b![1] - a![1])).toBeCloseTo(0.35, 6);
+      const sube = inc.cotaLosa(f.id, b![0], b![1])! - inc.cotaLosa(f.id, a![0], a![1])!;
+      expect(sube / Math.hypot(b![0] - a![0], b![1] - a![1])).toBeCloseTo(0.35, 6);
     }
     const ts = ps.flatMap((x) => (x.tipo === "texto" ? [x] : []));
     expect(ts.filter((t) => t.texto === inclinado.pendiente)).toHaveLength(2);

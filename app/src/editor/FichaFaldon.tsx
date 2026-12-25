@@ -52,7 +52,7 @@ export function FaldonPanel({ id, fila, ctx, escribir }: Props) {
   }
   return (
     <>
-      <Planta d={d} baja={g ? [-g.plano[0], -g.plano[1]] : null} alternar={alternar} />
+      <Planta d={d} sube={g ? [g.plano[0], g.plano[1]] : null} alternar={alternar} />
       {d.problema && <p className="msj fail">{d.problema.charAt(0).toUpperCase() + d.problema.slice(1)}</p>}
       {d.avisos.map((a) => (
         <p key={a} className="msj warn">
@@ -87,7 +87,7 @@ export function FaldonPanel({ id, fila, ctx, escribir }: Props) {
   );
 }
 
-function Planta({ d, baja, alternar }: { d: ReturnType<typeof fichaFaldon>; baja: Vec2 | null; alternar: (p: PiezaFicha) => void }) {
+function Planta({ d, sube, alternar }: { d: ReturnType<typeof fichaFaldon>; sube: Vec2 | null; alternar: (p: PiezaFicha) => void }) {
   const [svg, letra] = useLetra(W);
   const ps = d.contorno;
   if (ps.length < 3) return null;
@@ -99,10 +99,10 @@ function Planta({ d, baja, alternar }: { d: ReturnType<typeof fichaFaldon>; baja
   const t = (q: Vec2) => P(q).map((v) => v.toFixed(1)).join(" ");
   const anillo = (p: readonly Vec2[]) => `M${p.map(t).join("L")}Z`;
   const n = d.piezas.filter((p) => p.apoya).length;
-  // La flecha hacia donde baja, en el centro
-  const l = baja ? Math.hypot(baja[0], baja[1]) : 0;
+  // La flecha hacia donde sube, en el centro
+  const l = sube ? Math.hypot(sube[0], sube[1]) : 0;
   const flecha = () => {
-    const [ux, uy] = [baja![0] / l, -baja![1] / l];
+    const [ux, uy] = [sube![0] / l, -sube![1] / l];
     const [cx, cy] = [W / 2 - 16 * ux, H / 2 - 16 * uy];
     const [fx, fy] = [cx + 32 * ux, cy + 32 * uy];
     const ala = (s: number) => `M${fx.toFixed(1)} ${fy.toFixed(1)}l${(-7 * (ux * 0.92 - s * uy * 0.39)).toFixed(1)} ${(-7 * (uy * 0.92 + s * ux * 0.39)).toFixed(1)}`;
@@ -128,7 +128,7 @@ function Planta({ d, baja, alternar }: { d: ReturnType<typeof fichaFaldon>; baja
             </g>
           );
         })}
-        {baja && l > 1e-9 && flecha()}
+        {sube && l > 1e-9 && flecha()}
       </svg>
       <figcaption>En azul, las piezas que reciben el tablero. Un clic en una la pone o la quita.</figcaption>
     </figure>

@@ -27,6 +27,7 @@ const OSCURO: Partial<Record<Estilo, Pintura>> = {
   "zona-viento-presion": { fill: "#3b261d", stroke: "#d98a66", sw: 1 },
   "zona-viento-succion": { fill: "#1b2a3b", stroke: "#7aa6d6", sw: 1 },
   "forjado-direccion": { stroke: "#9cc3a0", sw: 1.6 },
+  "forjado-pendiente": { stroke: "#f0a35e", sw: 2.4 },
   nervio: { stroke: "#4c6a45", sw: 0.7 },
   viga: { fill: "#3a4350", stroke: "#a3adba", sw: 0.8 },
   "hueco-aspa": { stroke: "#6b7686", sw: 0.8 },

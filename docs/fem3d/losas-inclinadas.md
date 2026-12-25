@@ -778,3 +778,15 @@ A petición del usuario, tras §20: un forjado se parte solo a dos aguas o con u
 - Una cubierta hecha con varios forjados contiguos no se parte entera: cada uno va por su cuenta y sus planos no casarían (`losa/planos-no-casan`). Hay que dibujarla como un solo forjado.
 - Aleros a distinta altura o aguas de distinta pendiente, salvo a dos aguas; plantas con entrantes que no van a escuadra; volver a unir los faldones (sólo deshaciendo).
 - Las vigas de las limas acaban donde se encuentran, haya o no un pilar debajo: si hace falta, lo pone el ingeniero.
+
+## 22. La pendiente en la planta (2026-12-24)
+
+De la prueba de uso: en la planta del visor, un forjado inclinado sólo se notaba en el «30 %» de su rótulo, sin decir hacia dónde. Los planos ya lo dibujaban (PL3). El cálculo no cambia.
+
+- **Una flecha hacia donde sube** (estilo `forjado-pendiente`), según la línea de máxima pendiente, entera dentro del forjado y lejos de su rótulo, las vigas y los huecos. Hasta el 2026-12-25 señalaba hacia donde baja; el usuario pidió el convenio de arquitectura, y ahora es el mismo en la app, los planos, los faldones de una cubierta de barras y la herramienta «Inclinar».
+- **La cota de su cara superior** en el borde de arriba y en el de abajo («+7,80», «+6,00»): junto al lado que está a nivel o, si no hay, junto al vértice. La de una cumbrera común a dos faldones sale una vez.
+- **La pendiente en el rótulo,** también en los paños de viguetas, que no la llevaban, y en las rampas, que decían «inclinada».
+- De fondo de las cargas y de los resultados, sólo la flecha, en gris.
+- Lo hace `fondoModelo` (`src/agente/render/modelo.ts`), así que vale también para `fem render` y el informe. Sin forjados inclinados, el mismo dibujo.
+
+Prueba: `src/agente/render/pendientePlanta.test.ts`. Mirado también en la app, en el tema oscuro, y con un edificio real de tres graderíos. Los bancos de Chrome no se han pasado.

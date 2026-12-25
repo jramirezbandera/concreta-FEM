@@ -12,7 +12,7 @@
  */
 import type { ObraProyecto } from "../agente/obra.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
-import { ejesVistos, rotuloCota, DISPERSION_EJE } from "../agente/render/ejes.ts";
+import { conSigno, ejesVistos, rotuloCota, DISPERSION_EJE } from "../agente/render/ejes.ts";
 import { anchoViga, anillosPilar, ejeSeccion, etiquetaLosa, etiquetaPano, huellaMuro, huellaSeccion, huellasVigasPlanta, PlantaFisica, porId } from "../agente/render/modelo.ts";
 import { puntoEnPolilinea, puntoInterior } from "../agente/render/escena.ts";
 import { textoZapata, textoZapataCombinada } from "../comprobaciones/armado.ts";
@@ -84,8 +84,7 @@ const coma = (x: number, d = 2) => {
   return (d ? t.replace(/\.?0+$/, "") : t).replace(".", ",");
 };
 const cm = (x: number) => coma(x * 100, 1);
-/** Una cota de altura, con su signo: «+6,20». */
-export const conSigno = (z: number) => `${z > 5e-4 ? "+" : z < -5e-4 ? "−" : "±"}${rotuloCota(Math.abs(z))}`;
+export { conSigno };
 /** Una pendiente: «30 % (16,7°)». */
 export const textoPendiente = (p: number) => `${coma(100 * p, 1)} % (${coma((Math.atan(p) * 180) / Math.PI, 1)}°)`;
 
@@ -694,7 +693,7 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
       col.ocupar(caja(q));
     });
   }
-  // ─── Los forjados inclinados: hacia dónde bajan, cuánto, y las cotas de arriba y de abajo ───
+  // ─── Los forjados inclinados: hacia dónde suben, cuánto, y las cotas de arriba y de abajo ───
   const marcadas: { p: Vec2; z: number }[] = [];
   for (const l of [...losas, ...panos]) {
     const plano = inclinacion.plano(l.id);
@@ -702,16 +701,16 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
     simbolos.add("pendiente");
     const region = { contorno: l.contorno as Vec2[], huecos: (l.huecos ?? []) as Vec2[][] };
     const c = cajaDe(l.contorno);
-    // La flecha, por donde baja, con la pendiente encima
-    const baja: Vec2 = [-plano.gx / plano.pendiente, -plano.gy / plano.pendiente];
-    const giro = giroLegible(baja);
+    // La flecha, hacia donde sube, con la pendiente encima
+    const sube: Vec2 = [plano.gx / plano.pendiente, plano.gy / plano.pendiente];
+    const giro = giroLegible(sube);
     const arriba: Vec2 = [-Math.sin((giro * Math.PI) / 180), Math.cos((giro * Math.PI) / 180)];
     const texto = textoPendiente(plano.pendiente);
     const h = LETRA.pieza;
     const g = puntoInterior([region.contorno, ...region.huecos]);
     let mejor: { q: Vec2; R: number; coste: number } | null = null;
     for (const R of [13, 9]) {
-      const caja = (q: Vec2): Vec2[] => ([[-1, -1.5], [1, -1.5], [1, h + 1.8], [-1, h + 1.8]] as const).map(([x, y]) => [q[0] + (x * (R + 1) * baja[0] + y * arriba[0]) * k, q[1] + (x * (R + 1) * baja[1] + y * arriba[1]) * k]);
+      const caja = (q: Vec2): Vec2[] => ([[-1, -1.5], [1, -1.5], [1, h + 1.8], [-1, h + 1.8]] as const).map(([x, y]) => [q[0] + (x * (R + 1) * sube[0] + y * arriba[0]) * k, q[1] + (x * (R + 1) * sube[1] + y * arriba[1]) * k]);
       const N = 23;
       for (let i = 1; i < N; i++)
         for (let j = 1; j < N; j++) {
@@ -723,7 +722,7 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
         }
       if (mejor) {
         const { q } = mejor;
-        const en = (x: number, y: number): Vec2 => [q[0] + (x * baja[0] + y * arriba[0]) * k, q[1] + (x * baja[1] + y * arriba[1]) * k];
+        const en = (x: number, y: number): Vec2 => [q[0] + (x * sube[0] + y * arriba[0]) * k, q[1] + (x * sube[1] + y * arriba[1]) * k];
         textos.push(
           { tipo: "linea", capa: "pendiente", puntos: [en(-R, 0), en(R, 0)] },
           { tipo: "linea", capa: "pendiente", puntos: [en(R - 3, 1.1), en(R, 0), en(R - 3, -1.1)] },

@@ -51,6 +51,7 @@ export const ESTILOS: Record<Estilo, Pintura> = {
   "pano-viguetas": { stroke: "#b49a68", sw: 1 },
   nervio: { stroke: "#94aa72", sw: 0.8 },
   "forjado-direccion": { stroke: "#3f5a40", sw: 1.6 },
+  "forjado-pendiente": { stroke: "#b45309", sw: 2.4 },
   viga: { fill: "#c3cbd4", stroke: "#4c5560", sw: 0.8 },
   vigueta: { stroke: "#7a6a4a", sw: 1.4 },
   barra: { stroke: "#0369a1", sw: 2, dash: "8 4" },

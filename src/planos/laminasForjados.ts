@@ -109,7 +109,7 @@ export const SIMBOLO_PENDIENTE: Primitiva[] = [
   { tipo: "linea", capa: "pendiente", puntos: [[7.4, 4.5], [10, 3.6], [7.4, 2.7]] },
   { tipo: "circulo", capa: "simbolos", c: [5, 1], r: 0.7 },
 ];
-export const TEXTO_PENDIENTE = "Forjado inclinado: la flecha baja, con su pendiente; los círculos, la cota de su cara superior en ese punto, en m";
+export const TEXTO_PENDIENTE = "Forjado inclinado: la flecha sube, con su pendiente; los círculos, la cota de su cara superior en ese punto, en m";
 const simboloPendiente = (losas: readonly LosaDespiezada[]): FilaCuadro[] => (losas.some(({ l }) => l.plano) ? [{ tipo: "simbolo", dibujo: SIMBOLO_PENDIENTE, texto: TEXTO_PENDIENTE }] : []);
 
 /** Hacia dónde va X en cada losa, si no va según la horizontal del plano. */

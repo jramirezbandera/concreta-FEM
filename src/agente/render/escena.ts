@@ -44,6 +44,8 @@ export type Estilo =
   | "nervio"
   /** La dirección de una losa (eje 1) o de los nervios de un reticular: flechas dobles en su rótulo. */
   | "forjado-direccion"
+  /** LI: hacia dónde sube un forjado inclinado: una flecha según su línea de máxima pendiente. */
+  | "forjado-pendiente"
   | "viga"
   | "vigueta"
   | "barra"
