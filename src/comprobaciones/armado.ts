@@ -99,6 +99,12 @@ export interface DatosArmado {
    * Lo que el ingeniero escribe no se toca.
    */
   zapatasRigidas?: boolean;
+  /**
+   * Los cantos de las zapatas aisladas y combinadas al proponerlas (`cantosZapatas.ts`): cuántos distintos
+   * como mucho en la obra (de 1 a 6; 0, cada zapata el suyo) o una lista con los que se quieren, en metros.
+   * Sin él, como mucho 3. El canto que el ingeniero escribe en una zapata no se toca.
+   */
+  cantosZapatas?: number | number[];
 }
 
 /** CO3-k: la armadura mínima reducida es este factor por la necesaria en ELU (CE A19 §9.2.1.1(1)). */
@@ -106,7 +112,7 @@ export const FACTOR_MINIMA_REDUCIDA = 1.2;
 /** CO3-k: el suelo de la mínima reducida, por cara y dirección, sobre la sección bruta: 0,9 ‰ con B500 y 1,0 ‰ con menos (la mitad de la geométrica de las losas de la EHE-08, tabla 42.3.5). */
 export const cuantiaGeometrica = (fyk: number): number => (fyk >= 500 ? 0.0009 : 0.001);
 
-export const DATOS_ARMADO: Required<Omit<DatosArmado, "recubrimientoTierras">> = { fyk: 500, recubrimiento: 30, phiEf: 2, exposicion: "XC2", flechaActiva: 400, recubrimientoZapatas: 50, minimaReducidaCimentacion: false, zapatasRigidas: true };
+export const DATOS_ARMADO: Required<Omit<DatosArmado, "recubrimientoTierras" | "cantosZapatas">> = { fyk: 500, recubrimiento: 30, phiEf: 2, exposicion: "XC2", flechaActiva: 400, recubrimientoZapatas: 50, minimaReducidaCimentacion: false, zapatasRigidas: true };
 
 /** El armado de un tramo con los datos de la obra: lo que se le da a la comprobación. */
 export interface ArmadoPilar extends ArmadoTramoPilar {

@@ -81,6 +81,8 @@ import type { ArmadoEscalera } from "../../../src/comprobaciones/armado.ts";
 import type { ArmadoMuro } from "../../../src/comprobaciones/armadoMuros.ts";
 import type { ZapataCorrida } from "../../../src/comprobaciones/armadoCorridas.ts";
 import { FormAcero } from "../editor/FormAcero.tsx";
+import { CantosZapatas } from "../editor/CantosZapatas.tsx";
+import { sinCantosFijados, type CantosZapatas as Cantos } from "../../../src/comprobaciones/cantosZapatas.ts";
 import { CroquisViguetas } from "../editor/CroquisViguetas.tsx";
 import { CroquisChapa } from "../editor/CroquisChapa.tsx";
 import { CroquisEscaleraArmada } from "../editor/CroquisEscaleraArmada.tsx";
@@ -101,6 +103,16 @@ import type { EstadoVista } from "../vistas/estado.ts";
 import type { CajaSeccion } from "../vistas/vista3d.ts";
 import { Fuente3DModelo, FuenteEscena, mirarCaja3D, planoAlzado, repintarVistas, ZonaVistas } from "../vistas/Zona.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
+
+/** Otros cantos para las zapatas de la obra; `soltar`, también en las que los tienen fijados. */
+interface CambioCantos {
+  valor: Cantos | undefined;
+  soltar: boolean;
+}
+const conCantos = (d: DatosArmado, valor: Cantos | undefined): DatosArmado => {
+  const { cantosZapatas: _c, ...resto } = d;
+  return valor === undefined ? resto : { ...resto, cantosZapatas: valor };
+};
 
 const TIPOS: { id: TipoComprobacion; nombre: string; title: string; icono: Icono }[] = [
   {
@@ -1752,7 +1764,7 @@ export function ModoComprobacion({
   };
 
   /** Pide el armado de las tablas y lo escribe en el proyecto (un paso de deshacer). `solo`: lo propone el programa al entrar; si no cambia nada, no escribe. */
-  const proponer = async (tipos: readonly TipoComprobacion[], o: { soloSinArmado?: boolean; ids?: string[] }, etiqueta: string, solo = false) => {
+  const proponer = async (tipos: readonly TipoComprobacion[], { cambio, ...o }: { soloSinArmado?: boolean; ids?: string[]; cambio?: CambioCantos }, etiqueta: string, solo = false) => {
     if (!proyecto.cliente || !ed || ocupado) return;
     setOcupado(true);
     setPropuesta(null);
@@ -1779,8 +1791,8 @@ export function ModoComprobacion({
         {
           tipo: "armar",
           tipos,
-          ...(entero ? { armado: entero } : {}),
-          datos: datosObra,
+          ...(entero ? { armado: cambio?.soltar ? sinCantosFijados(entero) : entero } : {}),
+          datos: cambio ? conCantos(datosObra, cambio.valor) : datosObra,
           obraZapatas,
           ...o,
         },
@@ -1815,7 +1827,9 @@ export function ModoComprobacion({
         if (datos.sinPropuesta.length > MAX_SIN_PROPUESTA) reg.anotar("aviso", `… y ${datos.sinPropuesta.length - MAX_SIN_PROPUESTA} más sin propuesta.`);
       }
       if (solo && JSON.stringify(datos.armado ?? {}) === JSON.stringify(entero ?? {})) return void reg?.acabar("fin", "Lo propuesto es lo que ya había: no se ha cambiado nada.");
-      const ap = ed.editar({ op: "armado", armado: datos.armado }, etiqueta);
+      // Los cantos que se han pedido y las zapatas con ellos, en un paso de deshacer
+      const escribir = { op: "armado", armado: datos.armado } as const;
+      const ap = ed.editar(cambio ? { op: "lote", operaciones: [{ op: "obra", obra: { ...ed.proyecto.obra, armado: conCantos(datosObra, cambio.valor) } }, escribir] } : escribir, etiqueta);
       if (ap.ok) reg?.acabar("fin", "Armado propuesto y escrito en el proyecto; se deshace con Ctrl+Z.");
       else reg?.acabar("error", "El armado propuesto no se pudo escribir en el proyecto.");
       setPropuesta(
@@ -1932,6 +1946,7 @@ export function ModoComprobacion({
   const tareaArmar = tareas.find((t) => t.pedido.tipo === "armar");
   const tareaTabla = [...tareas].reverse().find((t) => t.pedido.tipo !== "armar");
   const proponerFalta = () => void proponer([tipo], { soloSinArmado: true }, tipo === "punzonamiento" ? "Armado propuesto: punzonamiento sin armadura escrita" : `Armado propuesto: ${varios} sin armado`);
+  const aplicarCantos = (valor: Cantos | undefined, soltar: boolean) => void proponer(["zapatas"], { cambio: { valor, soltar } }, "Cantos de las zapatas");
   const proponerObra = () => void proponer(tiposObra, { soloSinArmado: true }, "Armado propuesto: lo que falta en la obra");
   const rearmarObra = () => {
     // Es la propuesta de este cálculo: al acabar, el programa no propone otra vez por su cuenta lo que falte
@@ -1954,6 +1969,7 @@ export function ModoComprobacion({
     return [...d.partes].sort((a, b) => peso(b) - peso(a));
   }, [d, peores]);
 
+  const pilaresZapatas = useMemo(() => new Set(tipo === "zapatas" ? (d?.partes ?? []).map((p) => p.pieza) : []), [d, tipo]);
   /** Desde la barra: con la tabla delante, que es donde se dice lo propuesto (el cuadro de pilares lo dice en el suyo). */
   const desdeBarra = (f: () => void) => () => {
     if (!enCuadro) pan.abrirPestana("tabla");
@@ -1983,6 +1999,11 @@ export function ModoComprobacion({
             <button type="button" disabled={faltanDatos} title={faltanDatos ? "Faltan los datos del terreno, en Datos de la obra" : "Lo ya armado se queda"} onClick={desdeBarra(proponerFalta)}>
               Sólo lo que falta en {nombreTipo}
             </button>
+            {tipo === "zapatas" && (
+              <button type="button" disabled={faltanDatos} title="Cuántos cantos distintos llevan las zapatas de la obra, o cuáles: se eligen encima de la tabla" onClick={desdeBarra(() => window.setTimeout(() => document.getElementById("cantos-zapatas")?.focus(), 50))}>
+                Cantos de las zapatas…
+              </button>
+            )}
           </>
         )}
         <button type="button" title="Lo ya armado se queda" onClick={desdeBarra(proponerObra)}>
@@ -2200,6 +2221,7 @@ export function ModoComprobacion({
     >
       {/* (si todo lo de la pestaña es de acero o de madera, no hay armado que proponer) */}
       {!sinArmado && barraProponer}
+      {tipo === "zapatas" && !sinTension && d.partes.length > 0 && <CantosZapatas armado={vigente} ids={pilaresZapatas} valor={datosObra.cantosZapatas} ocupado={!ed || ocupado || !activo} onAplicar={aplicarCantos} />}
       {irACimentacion && (
         <p className="nota" data-ir-cimentacion>
           La planta a la vista no es la de la cimentación.{" "}

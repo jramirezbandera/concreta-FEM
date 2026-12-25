@@ -55,6 +55,7 @@ import { CONTROLES_FABRICA, EJECUCIONES_FABRICA, type ControlFabrica, type Ejecu
 import { CLASE_SERVICIO_DEFECTO, CLASES_SERVICIO, type ClaseServicio } from "../../../src/comprobaciones/madera/datos.ts";
 import { CampoRevestimiento } from "./Proteccion.tsx";
 import { ParteMicropilotes } from "./ParteMicropilotes.tsx";
+import { CampoCantos, estadoCantos, leerEstadoCantos } from "./CantosZapatas.tsx";
 import { borradorMicropilotes, leerMicropilotes } from "../../../src/editor/micropilotesDatos.ts";
 
 const AYUDA = {
@@ -109,6 +110,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
   const [micro, setMicro] = useState(() => borradorMicropilotes(p.obra));
   const [recTierras, setRecTierras] = useState(textoNumero(p.obra?.armado?.recubrimientoTierras));
   const [recZapatas, setRecZapatas] = useState(textoNumero(p.obra?.armado?.recubrimientoZapatas));
+  const [cantos, setCantos] = useState(() => estadoCantos(p.obra?.armado?.cantosZapatas));
   const [rigidas, setRigidas] = useState(p.obra?.armado?.zapatasRigidas ?? DATOS_ARMADO.zapatasRigidas);
   // ZT: las zapatas y las vigas de cimentación en el cálculo, con su balasto (va en `armado`)
   const [enCalculo, setEnCalculo] = useState(!!p.armado?.cimentacionEnCalculo);
@@ -199,6 +201,10 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
     // Por defecto, rígidas: sólo se escribe el «no»
     if (!rigidas) arm.zapatasRigidas = false;
     else delete arm.zapatasRigidas;
+    const cz = leerEstadoCantos(cantos);
+    if ("error" in cz) return { error: `Cantos de las zapatas: ${cz.error}` };
+    if (cz.valor !== undefined) arm.cantosZapatas = cz.valor;
+    else delete arm.cantosZapatas;
     if (Object.keys(arm).length) obra.armado = arm;
     else delete obra.armado;
     const mats = Object.fromEntries(TIPOS_OBRA.filter((t) => materiales[t]).map((t) => [t, materiales[t]!]));
@@ -258,7 +264,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
       ops.push(...r.operaciones);
     }
     return { operaciones: ops, vacio: ops.length === 0 };
-  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, micro, recTierras, recZapatas, rigidas, enCalculo, balasto, a, p, m, servicio, control, ejecucion, rObra, rPlantas, zonas, porPlanta, revest, aridos, inc, horm]);
+  }, [emp.valor, nombre, descripcion, uso, materiales, existentes, aCambiar, conViento, conSismo, terreno, micro, recTierras, recZapatas, rigidas, cantos, enCalculo, balasto, a, p, m, servicio, control, ejecucion, rObra, rPlantas, zonas, porPlanta, revest, aridos, inc, horm]);
 
   /** Aplica lo escrito; true si se pudo (o no había nada). */
   const escribir = (): boolean => {
@@ -599,6 +605,10 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             <input id="o-zap-rig" type="checkbox" checked={rigidas} onChange={(x) => setRigidas(x.target.checked)} />
             <span className="text-text-secondary">al proponerlas, vuelo ≤ 2h</span>
           </label>
+          <Etiqueta htmlFor="o-zap-cantos" ayuda="Los cantos distintos de las zapatas aisladas y combinadas de la obra, al proponerlas. Cada zapata toma el primero que le basta; un canto más entra sólo si ahorra hormigón. Las que ya están dimensionadas cambian al volver a proponerlas, en Comprobación.">
+            Cantos de las zapatas
+          </Etiqueta>
+          <CampoCantos id="o-zap-cantos" estado={cantos} onCambio={setCantos} />
           <Etiqueta htmlFor="o-zap-calc" ayuda={AYUDA.enCalculo}>
             Zapatas en el cálculo
           </Etiqueta>

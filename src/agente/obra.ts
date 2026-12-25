@@ -13,6 +13,7 @@
 import type { CategoriaUso } from "../combinaciones/psi.ts";
 import { erroresCapas, erroresMicropilotesObra, type CapaTerreno, type MicropilotesObra } from "../comprobaciones/armadoEncepados.ts";
 import { EXPOSICIONES, FLECHAS_ACTIVAS, type DatosArmado } from "../comprobaciones/armado.ts";
+import { errorCantosZapatas } from "../comprobaciones/cantosZapatas.ts";
 import { erroresIncendioObra, type IncendioObra } from "../comprobaciones/incendio/datos.ts";
 import { erroresMaderaObra, type MaderaObra } from "../comprobaciones/madera/datos.ts";
 import { erroresFabricaObra, type FabricaObra } from "../comprobaciones/fabrica/datos.ts";
@@ -135,6 +136,8 @@ export function comprobarObra(o: ObraProyecto | undefined, m: ModeloFisico): Dia
     r.push({ codigo: "obra/armado", severidad: "error", mensaje: `La clase de exposición de las armaduras de la obra tiene que ser una de ${EXPOSICIONES.join(", ")}, y es ${String(a.exposicion)}.` });
   if (a?.zapatasRigidas !== undefined && typeof a.zapatasRigidas !== "boolean")
     r.push({ codigo: "obra/armado", severidad: "error", mensaje: `Que las zapatas propuestas sean rígidas (zapatasRigidas) es true o false, y es ${String(a.zapatasRigidas)}.` });
+  const eCantos = a?.cantosZapatas === undefined ? null : errorCantosZapatas(a.cantosZapatas);
+  if (eCantos) r.push({ codigo: "obra/armado", severidad: "error", mensaje: `${eCantos[0]!.toUpperCase()}${eCantos.slice(1)} (cantosZapatas), y es ${JSON.stringify(a!.cantosZapatas)}.` });
   if (a?.minimaReducidaCimentacion !== undefined && typeof a.minimaReducidaCimentacion !== "boolean")
     r.push({ codigo: "obra/armado", severidad: "error", mensaje: `La armadura mínima reducida de las losas de cimentación (minimaReducidaCimentacion) es true o false, y es ${String(a.minimaReducidaCimentacion)}.` });
   if (a?.flechaActiva !== undefined && !(FLECHAS_ACTIVAS as readonly number[]).includes(a.flechaActiva))

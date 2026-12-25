@@ -2242,3 +2242,43 @@ De la prueba de uso: una pérgola con vigas de 12 × 30. «Proponer» decía que
 **Validación:** `unaBarra.test.ts` (el dato, la propuesta, MRd y la cuantía de una rama a mano, lo que no vale y el dibujo). Las referencias congeladas no cambian.
 
 **Por confirmar por el usuario:** los 15 cm.
+
+### 8.70 Los cantos de las zapatas de la obra (2026-12-25)
+
+De la prueba de uso: cada zapata se dimensionaba por su cuenta, de 5 en 5 cm de canto, y en el edificio de 7 plantas salían nueve cantos distintos en 80 zapatas (de 0,55 a 0,95). En obra se hacen uno, dos o tres. Y ponerlas todas con el mismo canto era ir una a una.
+
+**Al proponer** (`src/comprobaciones/cantosZapatas.ts`, `pasosZapatas`), las aisladas y las combinadas salen con pocos cantos en toda la obra:
+1. cada zapata se busca como antes, con su canto;
+2. se eligen los cantos de la obra (`elegirCantos`): el mayor va siempre, y otro más entra sólo si ahorra al menos un 5 % del hormigón de las zapatas y está a 10 cm o más de los demás. Con dos soluciones parecidas, la de cantos más separados;
+3. cada zapata toma el primero que le basta y se vuelve a buscar con él: su lado y sus parrillas salen de nuevo, y sigue siendo rígida y cumpliendo.
+
+**El dato** es `obra.armado.cantosZapatas`, fuera de la huella:
+
+| Valor | Qué hace |
+|---|---|
+| sin escribir | tres como mucho |
+| un número de 1 a 6 | ésos como mucho |
+| 0 | cada zapata, el suyo (lo de antes) |
+| una lista en metros, `[0.6, 0.9]` | ésos y ninguno más; a la que no le basta el mayor se queda sin propuesta y lo dice |
+
+**Lo que se respeta:** el canto que ha fijado el usuario en una zapata. Los cantos que ya hay en la obra se aprovechan: una zapata propuesta ella sola toma uno de los puestos, no uno nuevo. Si con lo que descarga una centradora no basta ninguno de los elegidos, se pone uno mayor.
+
+**En la app:** en Comprobación · Zapatas, encima de la tabla, los cantos que hay con cuántas zapatas tiene cada uno, lo que se quiere y «Aplicar a todas», que las vuelve a dimensionar en un paso de deshacer. Se escribe en metros o en centímetros («90»). Si alguna tiene el canto fijado a mano, una casilla la incluye. Está también en Datos de la obra y en `fem armar`.
+
+**Medido** (`validacion/zp/cantos.ts`, edificio de 7 plantas con el sismo, 80 zapatas; todas cumplen siempre):
+
+| | Cantos | Hormigón | Acero |
+|---|---|---|---|
+| Cada una, el suyo | 9 | 786 m³ | 19,3 t |
+| Tres como mucho | 0,65 × 32 · 0,85 × 42 · 0,95 × 6 | 814 m³ (+3,6 %) | 19,1 t |
+| Dos | 0,65 × 32 · 0,95 × 48 | 886 m³ (+12,7 %) | 19,8 t |
+| Todas a 0,90 | 0,90 × 80 | 938 m³ (+19,3 %) | 20,8 t |
+| Uno | 0,95 × 80 | 1 001 m³ (+27,3 %) | 22,3 t |
+
+En la app, 18 s las 80 con tres cantos y 5 s con 0,90 para todas.
+
+**No entran** las zapatas corridas de los muros ni los encepados, que siguen con su canto por pieza. Los lados tampoco se agrupan.
+
+**Validación:** `cantosZapatas.test.ts` (la elección a mano, lo que se lee, y un edificio con cada pilar más cargado que el anterior), `datosObraSolo.test.tsx`, `comprobacion.test.tsx` y, a mano en la app, el edificio de 7 plantas. La referencia congelada de CO5 va con cada zapata con su canto (`cantosZapatas: 0`) y sale idéntica. Los bancos de Chrome no se han pasado.
+
+**Por confirmar por el usuario:** los tres cantos por defecto, y el 5 % y los 10 cm que pide uno más.

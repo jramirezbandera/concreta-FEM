@@ -45,6 +45,7 @@ it.each<[string, string, object]>([
   ["o-ter-tensionAdmisible", "150", { terreno: { tensionAdmisible: 150 }, incendio: INC }],
   ["o-rec-zap", "60", { armado: { recubrimientoZapatas: 60 }, incendio: INC }],
   ["o-rec-tie", "45", { armado: { recubrimientoTierras: 45 }, incendio: INC }],
+  ["o-zap-cantos", "1", { armado: { cantosZapatas: 1 }, incendio: INC }],
   ["o-servicio", "2", { madera: { claseServicio: 2 }, incendio: INC }],
   ["o-mic-perf", "200", { micropilotes: { perforacion: 200 }, incendio: INC }],
   ["o-mic-tubo", "88.9x9", { micropilotes: { tubo: { de: 88.9, e: 9 } }, incendio: INC }],

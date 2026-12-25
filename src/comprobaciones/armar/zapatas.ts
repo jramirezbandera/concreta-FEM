@@ -35,6 +35,9 @@
  * 5 cm; parrillas de Ø12 a Ø25 cada 300 a 100 mm (múltiplos de 25), de menos a más acero por metro (a
  * igual acero, la de menor diámetro, que ancla mejor).
  *
+ * Los cantos de una obra son pocos (`cantosZapatas.ts`): quien propone varias zapatas da aquí los elegidos
+ * (`DatosZapata.cantos`) en lugar de la tabla.
+ *
  * Lo que ha puesto el usuario (`fijas.ts`: un lado, el canto, una parrilla) es una tabla de un solo
  * puesto: no se mueve, y se busca lo demás con ello.
  */
@@ -54,6 +57,8 @@ export const VUELO_MINIMO = 0.15;
 const redondo = (k: number, paso: number, desde: number) => Math.round((desde + k * paso) * 100) / 100;
 export const LADOS: readonly number[] = Array.from({ length: Math.round((8 - 0.8) / 0.05) + 1 }, (_, k) => redondo(k, 0.05, 0.8));
 export const CANTOS: readonly number[] = Array.from({ length: Math.round((2 - 0.4) / 0.05) + 1 }, (_, k) => redondo(k, 0.05, 0.4));
+/** Los cantos los ha dicho el usuario y no llegan al final de la tabla: quedarse sin propuesta es por ellos. */
+export const deObra = (d: { cantos?: readonly number[] }): boolean => !!d.cantos && d.cantos.at(-1)! < CANTOS.at(-1)! - 1e-9;
 export const DIAMETROS_ZAPATA = [12, 16, 20, 25] as const;
 export const SEPARACIONES_ZAPATA = [300, 275, 250, 225, 200, 175, 150, 125, 100] as const;
 
@@ -124,7 +129,7 @@ type Vistas = Map<string, ComprobacionZapata>;
 export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: DatosZapata, otros: readonly OtroPilar[], rect: boolean, vistas: Vistas = new Map()): PropuestaZapata {
   const todas = tablaBarrasZapata();
   const una = <T,>(ruta: string, tabla: readonly T[]) => tablaDe(previa, ruta, tabla);
-  const [ladosX, ladosY, cantos] = [una("B", LADOS), una("L", LADOS), una("h", CANTOS)];
+  const [ladosX, ladosY, cantos] = [una("B", LADOS), una("L", LADOS), una("h", d.cantos ?? CANTOS)];
   const T = { ix: una("inferior.x", todas), iy: una("inferior.y", todas), sx: una("superior.x", todas), sy: una("superior.y", todas) };
   const [fijoX, fijoY] = [ladosX.length === 1, ladosY.length === 1];
   const sin = (motivo: string) => motivoConFijas(motivo, previa);
@@ -179,7 +184,7 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       if (vuelta > 2000 || e.canto + 1 >= largo.canto) {
         // Ningún canto la deja rígida: la flexible que cumple (buscada desde el principio), con su aviso
         const f = buscarZapata(D, previa, { ...d, rigidas: false }, otros, rect, vistas);
-        const aviso = largo.canto === 1 ? `con el canto que ha puesto usted no queda rígida (vuelo ≤ 2h)` : `ningún canto de la tabla (hasta ${CANTOS.at(-1)!.toFixed(2).replace(".", ",")} m) la deja rígida (vuelo ≤ 2h): se propone flexible; con vigas centradoras o una zapata combinada vuela menos`;
+        const aviso = largo.canto === 1 ? `con el canto que ha puesto usted no queda rígida (vuelo ≤ 2h)` : `${deObra(d) ? "ninguno de los cantos de la obra" : "ningún canto de la tabla"} (hasta ${cantos.at(-1)!.toFixed(2).replace(".", ",")} m) la deja rígida (vuelo ≤ 2h): se propone flexible; con vigas centradoras o una zapata combinada vuela menos`;
         return { ...f, probados: probados + f.probados, ...(f.zapata ? { aviso } : {}) };
       }
       e.canto++;
@@ -244,7 +249,7 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
 
 function sinPropuesta(g: GrupoZapata, d: DatosZapata): string {
   if (g === "planta") return `ninguna zapata de la tabla basta para el terreno${d.tensionAdmisible !== undefined ? `, a ${String(d.tensionAdmisible).replace(".", ",")} kPa` : ""} (presión, vuelco o deslizamiento): ${d.tensionAdmisible !== undefined && d.tensionAdmisible < TENSION_BAJA ? "compruebe la tensión admisible, que es muy baja, o " : ""}hace falta una combinada, una viga centradora o una losa`;
-  if (g === "canto") return "ningún canto de la tabla basta (punzonamiento, cortante o flexión)";
+  if (g === "canto") return `${deObra(d) ? `ninguno de los cantos de la obra (hasta ${d.cantos!.at(-1)!.toFixed(2).replace(".", ",")} m) basta` : "ningún canto de la tabla basta"} (punzonamiento, cortante o flexión)`;
   return "ninguna parrilla de la tabla basta";
 }
 

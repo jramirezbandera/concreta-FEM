@@ -87,6 +87,8 @@ export interface DatosZapata {
   tierras: number;
   /** Al proponer: sólo zapatas rígidas (vuelo ≤ 2h). Sin él, sí (`DATOS_ARMADO.zapatasRigidas`). */
   rigidas?: boolean;
+  /** Al proponer: los cantos entre los que se elige, m, de menor a mayor. Sin él, los de la tabla. */
+  cantos?: readonly number[];
   /** Fase ZC: el módulo de balasto del terreno, kN/m³ (la rigidez de una combinada frente a él); sin él, 120·σadm. */
   balasto?: number;
 }

@@ -2163,6 +2163,20 @@
         "zapatasRigidas": {
           "type": "boolean",
           "description": "Zapatas rígidas (2026-12-05): al proponer una zapata, su canto es como poco la mitad de su mayor\nvuelo (vuelo ≤ 2h, CE A19 §9.8.2 y EHE-08 58.2.1.1: la regla con la que el módulo de zapatas elige\nbiela y tirante). Por defecto, sí; con false, el canto más pequeño que cumple, aunque sea flexible.\nLo que el ingeniero escribe no se toca."
+        },
+        "cantosZapatas": {
+          "anyOf": [
+            {
+              "type": "number"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "description": "Los cantos de las zapatas aisladas y combinadas al proponerlas (`cantosZapatas.ts`): cuántos distintos\ncomo mucho en la obra (de 1 a 6; 0, cada zapata el suyo) o una lista con los que se quieren, en metros.\nSin él, como mucho 3. El canto que el ingeniero escribe en una zapata no se toca."
         }
       },
       "additionalProperties": false,

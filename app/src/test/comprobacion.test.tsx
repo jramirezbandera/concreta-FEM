@@ -785,6 +785,26 @@ describe("CO5 · DOM: las zapatas en Comprobación", () => {
     reg.desmontar();
   }, 240_000);
 
+  it("los cantos de la obra (§8.70): los que se piden van a todas en un paso, y quedan escritos en la obra", async () => {
+    const reg = montar(false, "Zapatas", undefined, conTerreno());
+    await waitFor(() => expect(document.querySelector("[data-cantos-zapatas]")).toBeTruthy(), { timeout: 60_000 });
+    expect(document.querySelector("[data-cantos-zapatas]")!.textContent).toContain("sin zapatas dimensionadas");
+    const aplicar = () => screen.getByRole("button", { name: "Aplicar a todas" }) as HTMLButtonElement;
+    fireEvent.change(screen.getByLabelText("Cantos distintos de las zapatas"), { target: { value: "lista" } });
+    // Sin decir cuáles, no se aplica
+    expect(aplicar().disabled).toBe(true);
+    fireEvent.change(screen.getByLabelText("Cantos de las zapatas, en metros"), { target: { value: "90" } });
+    fireEvent.click(aplicar());
+    await waitFor(() => expect(reg.ediciones.length).toBe(1), { timeout: 120_000 });
+    expect(reg.proyecto.obra!.armado!.cantosZapatas).toEqual([0.9]);
+    expect(reg.proyecto.obra!.terreno!.tensionAdmisible).toBe(250);
+    const z = Object.values(reg.proyecto.armado!.zapatas!);
+    expect(z.length).toBe(filasTabla().length);
+    expect(z.every((x) => x.h === 0.9)).toBe(true);
+    await waitFor(() => expect(document.querySelector("[data-cantos-hay]")!.textContent).toBe(`0,90 m en ${z.length}`), { timeout: 60_000 });
+    reg.desmontar();
+  }, 240_000);
+
   it("con el terreno de la obra: «Todo» las propone, la tabla es la del worker, y el banco dibuja la zapata y la cambia", async () => {
     const reg = montar(false, "Zapatas", undefined, conTerreno());
     await waitFor(() => expect(filasTabla().length).toBeGreaterThan(0), { timeout: 60_000 });

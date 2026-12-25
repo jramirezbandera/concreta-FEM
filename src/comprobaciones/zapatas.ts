@@ -18,8 +18,9 @@ import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { avisoTension, type ObraProyecto } from "../agente/obra.ts";
 import { contornoZapata, DATOS_ARMADO, salida, textoVigaCimentacion, textoZapata, textoZapataCombinada, tipoZapata, vigaEntre, type ArmadoVanoViga, type VigaCimentacion, type Zapata, type ZapataCombinada } from "./armado.ts";
 import { combinadaCompleta, comprobarCombinada, conDescargasCombinada, contornoCombinada, demandasCombinada, ejeCombinada, gruposSolapados, ordenarAlineados, proponerCombinada, type CombinadaCompleta, type ComprobacionCombinada, type PilarCombinada } from "./combinadas.ts";
-import { conFijas } from "./fijas.ts";
-import { proponerZapata } from "./armar/zapatas.ts";
+import { conFijas, esFija } from "./fijas.ts";
+import { CANTOS_OBRA, elegirCantos } from "./cantosZapatas.ts";
+import { CANTOS, proponerZapata } from "./armar/zapatas.ts";
 import { completa, comprobarZapata, datosZapata, descargasPorCaso, limiteDe, valorDe, type CentradoraZapata, type ComprobacionZapata, type DatosZapata, type FilaZapata, type OtroPilar, type ZapataCompleta } from "./comprobar/zapatas.ts";
 import { demandasZapata, pilaresConZapata, type CargaZapata, type CargasZapata, type DemandasZapata } from "./demandas/zapatas.ts";
 import { agotar, type Paso } from "./pasos.ts";
@@ -299,6 +300,9 @@ const fila = (f: FilaZapata): FilaResumenZapata => ({
 /** Las filas de agotamiento (las demás son reglas de armado: se cumplen o no). */
 export const AGOTAMIENTO = /^(bearing|overturn-|sliding|biela-tirante-|flexion-|cortante-|punzonamiento|armado-sup-|traccion-sup-|transversal-|rigidez-|despegue-)/;
 
+/** Los cantos de la tabla mayores que los de la obra. */
+const mayoresQue = (cantos: readonly number[]) => CANTOS.filter((x) => x > (cantos.at(-1) ?? 0) + 1e-9);
+
 /** La fila que manda: la que falla, si falla alguna; si no, la de agotamiento de mayor aprovechamiento. */
 function manda(c: { filas: readonly FilaZapata[] }): FilaZapata | undefined {
   let m: FilaZapata | undefined;
@@ -321,6 +325,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   const rc = yield* pasosCorridas(q, op.corridas, obra, { ...(op.ids ? { ids: op.ids } : {}), ...(op.enEncepado ? { enEncepado: op.enEncepado } : {}), proponer: !!op.proponer && !op.soloViga, ...(op.filas ? { filas: true } : {}), ...(op.conservar ? { conservar: true } : {}), ...(op.armadoMuros ? { armadoMuros: op.armadoMuros } : {}), ...(op.verCorrida ? { ver: op.verCorrida } : {}) });
   if (!rc.valido) return rc;
   const enMuro = rc.valor.pilaresEnMuros;
+  const descargasCorridas = rc.valor.descargas;
   const deCorridas = rc.valor.corridas.length ? { corridas: rc.valor.corridas, resumenCorridas: rc.valor.resumen } : {};
   const enEncepado = new Set(op.enEncepado ?? []);
   const todos = pilaresConZapata(q).filter((id) => !enMuro.has(id) && !enEncepado.has(id));
@@ -384,9 +389,21 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
   for (const [, zc] of combinadasPedidas) for (const p of zc?.pilares ?? []) for (const e of llegan.get(p) ?? []) if (!enCombinada.has(e)) visitar(e);
   /** Lo hecho de cada pilar: sus demandas, su zapata final y su comprobación (con sus centradoras). */
   const hechos = new Map<string, { D: DemandasZapata; zapata?: Zapata; c?: ComprobacionZapata; casos?: Map<string, Float64Array> | null }>();
-  for (const id of orden) {
+  // Los cantos de la obra: los que se han pedido o, si no, los que se eligen con todas propuestas por su cuenta
+  const pedidosCantos = armado?.cantosZapatas ?? CANTOS_OBRA;
+  let cantosObra: readonly number[] | undefined = Array.isArray(pedidosCantos) ? [...pedidosCantos].sort((x, y) => x - y) : undefined;
+  const vuelve = new Set<string>();
+  /** La zapata de un pilar: la propuesta (con esos cantos) o la del proyecto, comprobada. Repetida, sustituye a la de antes. */
+  function* hacer(id: string, cantos: readonly number[] | undefined): Generator<Paso, { valido: false; diagnosticos: Diagnostico[] } | null> {
     const dz = demandasZapata(q, id);
     if (!dz.valido) return dz;
+    if (vuelve.has(id)) {
+      for (const l of [lista, contornos] as { pilar: string }[][]) {
+        const i = l.findIndex((x) => x.pilar === id);
+        if (i >= 0) l.splice(i, 1);
+      }
+      if (flexibles.includes(id)) flexibles.splice(flexibles.indexOf(id), 1);
+    }
     for (const x of dz.diagnosticos) if (!diagnosticos.some((y) => y.codigo === x.codigo && y.mensaje === x.mensaje)) diagnosticos.push(x);
     const pedido = pedidos.has(id);
     const proponer = !!op.proponer && pedido && !op.soloViga && !(op.conservar && completa(zapatas?.[id]));
@@ -406,7 +423,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       if (vs.length) info.push({ de: e, minima: Math.min(...vs), maxima: Math.max(...vs) });
     }
     // MU4: y las de las zapatas corridas de los muros
-    for (const x of rc.valor.descargas.get(id) ?? []) {
+    for (const x of descargasCorridas.get(id) ?? []) {
       descargas.push({ geo: x.geo, elu: x.elu, casos: x.casos });
       const vs = Object.values(x.geo).flat();
       if (vs.length) info.push({ de: x.de, minima: Math.min(...vs), maxima: Math.max(...vs) });
@@ -417,8 +434,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     const previa = enModelo(id) && delProyecto?.centradoras ? sinCentradoras(delProyecto) : delProyecto;
     const conSus = (z: Zapata | undefined): Zapata | undefined => (z && z !== delProyecto && delProyecto?.centradoras && enModelo(id) ? { ...z, centradoras: delProyecto.centradoras } : z);
     const h = hormigon(previa);
-    if (h.defecto && pedido) porDefecto++;
-    const d = datosZapata(h.fck, armado, terreno, previa?.tierras);
+    if (h.defecto && pedido && !vuelve.has(id)) porDefecto++;
+    const d: DatosZapata = { ...datosZapata(h.fck, armado, terreno, previa?.tierras), ...(cantos ? { cantos } : {}) };
     otros.length = 0;
     for (const c of previa?.centradoras ?? []) {
       const x = otro(c);
@@ -440,10 +457,10 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       else if (p.motivo) c = { ...c, cumple: false };
     } else if (!completa(previa)) {
       hechos.set(id, { D: dz.valor, ...(delProyecto ? { zapata: delProyecto } : {}) });
-      if (!pedido) continue;
+      if (!pedido) return null;
       lista.push({ ...base, origen: "sin-zapata", ...(delProyecto ? { zapata: delProyecto } : {}), cumple: false, aprovechamiento: null, fallan: 0, centradoras: [], pendientes: [{ motivo: previa ? "la zapata del proyecto no tiene sus dimensiones (B, L, h) o su parrilla inferior" : "el pilar no tiene zapata en el proyecto (armado.zapatas)" }] });
       yield { fase: "comprobación", hecho: lista.length, total: ids.length, pieza: id };
-      continue;
+      return null;
     } else {
       op.ver?.(id, { D, zapata: previa, datos: d, otros: [...otros] });
       c = comprobarZapata(D, previa, d, otros);
@@ -455,7 +472,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
     zapata = conSus(zapata);
     // Fase ZT: la presión de los muelles del modelo, como información
     const terrenoModelo = D.losa && completa(zapata) ? presionLosa(q, D.losa, zapata.h, d) : undefined;
-    if (!pedido) continue;
+    if (!pedido) return null;
     resumen.llamadas += c.llamadas;
     const m = manda(c);
     if (zapata && completa(zapata)) contornos.push({ pilar: id, c: contornoZapata(D, zapata) });
@@ -477,7 +494,36 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       ...extra,
       ...(terrenoModelo ? { terreno: terrenoModelo } : {}),
     });
-    yield { fase: proponer ? "propuesta de la tabla" : "comprobación", hecho: lista.length, total: ids.length, pieza: id };
+    yield { fase: !proponer ? "comprobación" : vuelve.has(id) ? "con los cantos de la obra" : "propuesta de la tabla", hecho: lista.length, total: ids.length, pieza: id };
+    return null;
+  }
+  for (const id of orden) {
+    const mal = yield* hacer(id, cantosObra);
+    if (mal) return mal;
+  }
+  if (op.proponer && !op.soloViga && !cantosObra && pedidosCantos !== 0) {
+    const propuestas = lista.filter((z) => z.origen === "propuesto" && completa(z.zapata) && !esFija(z.zapata, "h"));
+    const suyas = new Set(propuestas.map((z) => z.pilar));
+    // Los que no se tocan: los fijados, los de las zapatas que no se han pedido y los de las combinadas con medidas
+    const presentes = [
+      ...todos.filter((id) => !suyas.has(id) && !enCombinada.has(id)).flatMap((id) => (pedidos.has(id) ? (lista.find((z) => z.pilar === id && z.origen !== "sin-zapata")?.zapata?.h ?? []) : completa(zapatas?.[id]) ? zapatas![id]!.h! : [])),
+      ...Object.values(op.combinadas ?? {}).flatMap((z) => (z?.h !== undefined && (esFija(z, "h") || op.conservar) ? [z.h] : [])),
+    ];
+    const volumen = (z: Zapata | undefined) => (completa(z) ? z.B * z.L * z.h : 0);
+    const resto = todos.filter((id) => !suyas.has(id)).reduce((v, id) => v + volumen(zapatas?.[id]), 0);
+    cantosObra = elegirCantos(propuestas.map((z) => ({ h: z.zapata!.h!, area: z.zapata!.B! * z.zapata!.L! })), presentes, pedidosCantos as number, resto);
+    // Otra vez las que cambian de canto y, detrás, las que reciben la descarga de una de ellas
+    const antes = new Map(propuestas.map((z) => [z.pilar, z.zapata!.h!]));
+    for (const id of orden) {
+      const h = antes.get(id);
+      if (h === undefined) continue;
+      const cambia = !cantosObra.some((x) => Math.abs(x - h) < 1e-9);
+      if (!cambia && !(llegan.get(id) ?? []).some((e) => vuelve.has(e))) continue;
+      vuelve.add(id);
+      // Los de la tabla mayores que los elegidos, detrás: si lo que le descargan ha subido, puede hacer falta otro
+      const mal = yield* hacer(id, [...cantosObra.filter((x) => !cambia || x >= h - 1e-9), ...mayoresQue(cantosObra)]);
+      if (mal) return mal;
+    }
   }
   // En el orden de los pilares, no en el de las centradoras
   const puesto = new Map(ids.map((id, i) => [id, i]));
@@ -539,7 +585,9 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       continue;
     }
     for (const x of D.diagnosticos) if (!diagnosticos.some((y) => y.codigo === x.codigo && y.mensaje === x.mensaje)) diagnosticos.push(x);
-    const d = datosZapata(h.fck, armado, terreno, previa.tierras);
+    // Con los cantos de la obra y, si no basta ninguno y no los ha dicho el usuario, uno mayor
+    const cantosZC = cantosObra && (Array.isArray(pedidosCantos) || !cantosObra.length ? cantosObra : [...cantosObra, ...mayoresQue(cantosObra)]);
+    const d: DatosZapata = { ...datosZapata(h.fck, armado, terreno, previa.tierras), ...(cantosZC?.length ? { cantos: cantosZC } : {}) };
     const proponer = nueva || (!!op.proponer && !op.soloViga && !(op.conservar && combinadaCompleta(previa)));
     let c: ComprobacionCombinada;
     let zapata: ZapataCombinada = previa;

@@ -1866,6 +1866,10 @@
   - **De madera o metálica, ligera:** la que lleva `peso` (`esLigera`). Carga el edificio y no se comprueba. **Quien lea `q.escaleras` o `m.escaleras` para comprobar, armar o hacer planos tiene que saltárselas.**
   - **Avisos nuevos:** un forjado que atraviesa la escalera y una llegada sin suelo.
   - **ES5-a…ES5-c, confirmadas por el usuario el mismo día.** Los bancos de Chrome no se han pasado.
+- **2026-12-25: los cantos de las zapatas, agrupados** (de la prueba de uso; `docs/fem3d/comprobaciones.md` §8.70). Lo propuesto lleva como mucho tres cantos distintos en toda la obra, en las aisladas y las combinadas. Cambia lo que proponen la app y `fem armar`; el cálculo y las comprobaciones, no.
+  - **`obra.armado.cantosZapatas`:** cuántos (0, cada una el suyo) o una lista en metros. En Comprobación · Zapatas, «Aplicar a todas» las vuelve a dimensionar de una vez.
+  - **El canto fijado a mano en una zapata se respeta.** Las corridas y los encepados no entran.
+  - **Por confirmar por el usuario:** los tres por defecto. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

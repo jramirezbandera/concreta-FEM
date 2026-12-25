@@ -53,7 +53,7 @@ import { deslizamientoGiro, filasTerrenoSituacion } from "./terrenoSituacion.ts"
 import { demandasZapata, reaccionBase } from "./demandas/zapatas.ts";
 import { SITUACIONES_ELU } from "./demandas/pilares.ts";
 import { SITUACIONES_GEO } from "./demandas/zapatas.ts";
-import { CANTOS, LADOS, tablaBarrasZapata, tablaDe, VUELO_MINIMO } from "./armar/zapatas.ts";
+import { CANTOS, deObra, LADOS, tablaBarrasZapata, tablaDe, VUELO_MINIMO } from "./armar/zapatas.ts";
 
 /** ZC-b: un pilar de en medio, a menos de esto (grados) de la recta del primero al último, vista desde el primero. */
 export const ANGULO_ALINEADOS = 15;
@@ -1005,7 +1005,7 @@ interface EstadoZC {
 export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada, d: DatosZapata): PropuestaCombinada {
   // Lo que ha puesto el usuario: una tabla de un solo puesto
   const todas = tablaBarrasZapata();
-  const [largos, lados, cantos] = [tablaDe(previa, "L", LARGOS), tablaDe(previa, "B", LADOS), tablaDe(previa, "h", CANTOS)];
+  const [largos, lados, cantos] = [tablaDe(previa, "L", LARGOS), tablaDe(previa, "B", LADOS), tablaDe(previa, "h", d.cantos ?? CANTOS)];
   const [bx, by, bs] = [tablaDe(previa, "inferior.x", todas), tablaDe(previa, "inferior.y", todas), tablaDe(previa, "superior", todas)];
   const fijo: ZapataCombinada = { pilares: previa.pilares };
   for (const k of ["lindero", "material", "tierras", "centro"] as const) if (previa[k] !== undefined) (fijo as unknown as Record<string, unknown>)[k] = previa[k];
@@ -1044,7 +1044,7 @@ export function proponerCombinada(D: DemandasCombinada, previa: ZapataCombinada,
         if (vuelta > 3000 || e.ih + 1 >= largo.ih) {
           if (!recurre) return { zapata: null, comprobacion: c, probados, motivo: "no queda rígida" };
           const f = proponerCombinada(D, previa, { ...d, rigidas: false });
-          return { ...f, probados: probados + f.probados, ...(f.zapata ? { aviso: `ningún canto de la tabla la deja rígida (vuelo ≤ 2h): se propone flexible` } : {}) };
+          return { ...f, probados: probados + f.probados, ...(f.zapata ? { aviso: `${deObra(d) ? "ninguno de los cantos de la obra" : "ningún canto de la tabla"} la deja rígida (vuelo ≤ 2h): se propone flexible` } : {}) };
         }
         e.ih++;
         c = probar(e);

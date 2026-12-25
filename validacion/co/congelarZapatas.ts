@@ -37,7 +37,8 @@ const BORDE: Record<string, Zapata> = {
   P8: { linderos: ["+x"], centradoras: ["P5"] },
   P9: { linderos: ["+x", "+y"], centradoras: ["P6", "P8"] },
 };
-const OBRA = { terreno: { tensionAdmisible: 200, pesoEspecifico: 18, rozamiento: 0.5, tierras: 0.5 }, armado: { recubrimientoZapatas: 50 }, materiales: { zapatas: "H" } };
+// Cada zapata con su canto (`cantosZapatas: 0`): lo que se congeló. Los cantos de la obra (§8.70), en `cantosZapatas.test.ts`
+const OBRA = { terreno: { tensionAdmisible: 200, pesoEspecifico: 18, rozamiento: 0.5, tierras: 0.5 }, armado: { recubrimientoZapatas: 50, cantosZapatas: 0 }, materiales: { zapatas: "H" } };
 
 export const MODELOS_CONGELADOS_CO5: Record<string, { zapatas?: Record<string, Zapata>; combinadas?: Record<string, ZapataCombinada> }> = {
   centradas: {},

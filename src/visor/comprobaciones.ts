@@ -152,8 +152,12 @@ const HIPOTESIS_FABRICA = [
 const obraDePiezas = (o: ObraZapatas): ObraProyecto => ({ ...(o.madera ? { madera: o.madera } : {}), ...(o.fabrica ? { fabrica: o.fabrica } : {}), ...(o.incendio ? { incendio: o.incendio } : {}) });
 
 /** Los datos de la obra de los que depende lo comprobado de un tipo, en texto (la clave de la caché). */
-const obraClaveDe = (datos: DatosArmado | undefined, o: ObraZapatas, tipo: TipoComprobacion) =>
-  tipo === "escaleras" ? JSON.stringify([datos ?? null, o.fabrica ?? null, !!o.incendio]) : tipo === "zapatas" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null]) : tipo === "encepados" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null, o.micropilotes ?? null]) : tipo === "pilares" || tipo === "vigas" ? JSON.stringify([datos ?? null, o.madera ?? null, o.incendio ?? null]) : tipo === "losas" ? JSON.stringify([datos ?? null, o.incendio ?? null]) : tipo === "muros" ? JSON.stringify([datos ?? null, o.incendio ?? null, o.fabrica ?? null]) : JSON.stringify(datos ?? null);
+const obraClaveDe = (todos: DatosArmado | undefined, o: ObraZapatas, tipo: TipoComprobacion) => {
+  // Los cantos de las zapatas sólo cuentan al proponer
+  const { cantosZapatas: _c, ...resto } = todos ?? {};
+  const datos = todos ? resto : undefined;
+  return tipo === "escaleras" ? JSON.stringify([datos ?? null, o.fabrica ?? null, !!o.incendio]) : tipo === "zapatas" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null]) : tipo === "encepados" ? JSON.stringify([datos ?? null, o.terreno ?? null, o.hormigon ?? null, o.micropilotes ?? null]) : tipo === "pilares" || tipo === "vigas" ? JSON.stringify([datos ?? null, o.madera ?? null, o.incendio ?? null]) : tipo === "losas" ? JSON.stringify([datos ?? null, o.incendio ?? null]) : tipo === "muros" ? JSON.stringify([datos ?? null, o.incendio ?? null, o.fabrica ?? null]) : JSON.stringify(datos ?? null);
+};
 /** ZT y ZT2: la zapata va en el cálculo, sobre el terreno: la presión de sus muelles. */
 function datosTerreno(t: { balasto: number; maxima: number; media: number; minima: number; comb: string } | undefined, donde: string): DatoFicha[] {
   if (!t) return [];
