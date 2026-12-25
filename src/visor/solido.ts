@@ -63,6 +63,7 @@ import { cotaPlano, inclinacionFisico, type InclinacionFisico } from "../compila
 import type { Mapeo } from "../compilador/mapeo.ts";
 import { puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
 import { distanciaARegion } from "../compilador/topologia.ts";
+import { volumenesEscalera } from "../compilador/plantaEscalera.ts";
 import { ejeSeccion, type PilarFijo } from "../compilador/puntoFijo.ts";
 import type { Material, ModeloFisico, Seccion, Vec2, Viga } from "../compilador/fisico.ts";
 import type { ModeloAnalitico } from "../motor/modelo.ts";
@@ -74,7 +75,7 @@ export interface Cara {
   p: Vec3[];
 }
 
-export const TIPOS_SOLIDO = ["pilar", "viga", "barra", "losa", "pano", "muro", "apoyo", "zapata"] as const;
+export const TIPOS_SOLIDO = ["pilar", "viga", "barra", "losa", "pano", "muro", "escalera", "apoyo", "zapata"] as const;
 export type TipoSolido = (typeof TIPOS_SOLIDO)[number];
 export type MaterialSolido = Material["tipo"];
 
@@ -1312,7 +1313,47 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
 
   if (sinForma.size) notas.push(`Sin forma (sección general sin b ni h), dibujadas como barras de ${LADO_SIN_FORMA * 100} cm: ${[...sinForma].sort().join(", ")}.`);
   if (inc.hay) inclinarPiezas(f, inc, piezas, cotas);
+  piezas.push(...piezasEscaleras(f));
   return { piezas, notas };
+}
+
+/** ES3: las escaleras, con sus peldaños, sus rellanos y el murete o la viga en que apoyan; una pieza por planta y material. */
+export function piezasEscaleras(f: ModeloFisico): PiezaSolida[] {
+  const indice = new Map((f.plantas ?? []).map((p, i) => [p.id, i]));
+  const r: PiezaSolida[] = [];
+  for (const e of porId(f.escaleras)) {
+    for (const v of volumenesEscalera(f, e)) {
+      const planta = indice.get(v.planta);
+      if (planta === undefined) continue;
+      const g = (s: number, t: number, z: number): Vec3 => [v.origen[0] + s * v.d[0] - t * v.d[1], v.origen[1] + s * v.d[1] + t * v.d[0], z];
+      const w = v.ancho / 2;
+      const caras: Cara[] = [];
+      // El perfil va antihorario en (s, z): su cara de fuera, a cada lado
+      const n = v.perfil.length;
+      for (let i = 0; i < n; i++) {
+        const [a, b] = [v.perfil[i]!, v.perfil[(i + 1) % n]!];
+        caras.push({ p: [g(a[0], w, a[1]), g(b[0], w, b[1]), g(b[0], -w, b[1]), g(a[0], -w, a[1])] });
+      }
+      const lateral = (q: Vec2[]) => {
+        caras.push({ p: q.map((x) => g(x[0], -w, x[1])) }, { p: [...q].reverse().map((x) => g(x[0], w, x[1])) });
+      };
+      if (v.que !== "tramo") lateral(v.perfil);
+      else {
+        // Peldaño a peldaño, que cada trozo sea convexo: la línea de abajo y su huella
+        const [A, B] = [v.perfil[0]!, v.perfil[1]!];
+        const abajo = (s: number) => A[1] + ((B[1] - A[1]) * (s - A[0])) / (B[0] - A[0]);
+        for (let i = 2; i + 1 < n; i += 2) {
+          const [d, c] = [v.perfil[i]!, v.perfil[i + 1]!];
+          lateral([[c[0], abajo(c[0])], [d[0], abajo(d[0])], d, c]);
+        }
+      }
+      const material = f.materiales?.find((m) => m.id === (v.que === "murete" && e.rellano?.apoyo === "murete" ? e.rellano.material : e.material))?.tipo ?? null;
+      const igual = r.find((x) => x.id === e.id && x.planta === planta && x.material === material);
+      if (igual) igual.caras.push(...caras);
+      else r.push({ id: e.id, tipo: "escalera", planta, material, seccion: null, caras });
+    }
+  }
+  return r;
 }
 
 /**

@@ -119,7 +119,7 @@ Flexión, cortante, fisuración y flecha de la losa, con las comprobaciones de l
 
 ## 10. ES1, hecho (2026-12-25)
 
-La escalera es un dato del modelo (`escaleras`, `Escalera` en `src/compilador/fisico.ts`), se calcula aparte y sus reacciones van al edificio. Se comprueba y se arma desde ES2 (§11); no se dibuja todavía. Sin escaleras, el modelo es el mismo objeto.
+La escalera es un dato del modelo (`escaleras`, `Escalera` en `src/compilador/fisico.ts`), se calcula aparte y sus reacciones van al edificio. Se comprueba y se arma desde ES2 (§11) y se dibuja desde ES3 (§12). Sin escaleras, el modelo es el mismo objeto.
 
 - **`src/compilador/escaleras.ts`:** la geometría, las cargas y a dónde va cada reacción; `resolverEscaleras` las pone como cargas lineales del modelo antes de compilar, como los faldones. Las que no se pueden calcular se quedan, y `validar` dice por qué.
 - **`src/compilador/vigaQuebrada.ts`:** la viga, de dos o tres apoyos, exacta.
@@ -140,7 +140,7 @@ La escalera es un dato del modelo (`escaleras`, `Escalera` en `src/compilador/fi
 - **Con el rellano apoyado en una línea a través** (el fondo, el quiebro o ninguna): reacciones a menos del 0,5 % y momentos a menos del 2 %.
 - **ES1-1, en la L y con el rellano entre lados, la viga no vale para las reacciones:** el rellano, sujeto junto al tramo, se lleva más de lo que ella dice. El murete recibía de un 17 a un 28 % de menos, del lado inseguro. Ahora el tramo reparte como si acabase en el rellano: el de la L queda a +0,5 % y el de los lados, a −6 % (en U) y −12 % (recta). El momento se sigue tomando de la viga larga: del 40 al 120 % de más.
 
-### 10.2 Por confirmar por el usuario
+### 10.2 Confirmado por el usuario (2026-12-25)
 
 - **ES1-a:** la carga de uso se escribe entera, con el incremento de las escaleras ya sumado; el programa no la pone sola.
 - **ES1-b:** en un muro del modelo, la carga del rellano entra en la planta de encima.
@@ -148,7 +148,7 @@ La escalera es un dato del modelo (`escaleras`, `Escalera` en `src/compilador/fi
 
 ## 11. ES2, hecho (2026-12-25)
 
-`fem comprobar` y `fem armar` comprueban y arman las escaleras (`--tipo escaleras`), y salen en el informe de `fem revisar`. La aplicación todavía no lo enseña (aviso `escalera/aparte`): es ES3. El cálculo no cambia.
+`fem comprobar` y `fem armar` comprueban y arman las escaleras (`--tipo escaleras`), y salen en el informe de `fem revisar`. En la aplicación, desde ES3 (§12). El cálculo no cambia.
 
 - **El dato,** en `armado.escaleras.<id>`: `inferior`, `superior`, `reparto`, `rellano` (las de abajo a través, si apoya en sus lados) y `viga` (la del rellano, como un vano de `armado.vigas`). Un armado por escalera, el mismo en todas sus plantas. Con `fijas`, lo que ha puesto el usuario.
 - **`src/comprobaciones/escaleras.ts`:** todo lo de este tramo.
@@ -188,9 +188,49 @@ Con la comprobación de las losas macizas (flexión, cuantías, fisuración, cor
 - los límites del SUA, contra su texto (criterio 4). La carga de uso la escribe el usuario (ES1-a), así que del SE-AE no hay ninguna cifra en el programa que contrastar;
 - a mano: el momento, el tiro, la sección, la flecha elástica y la viga.
 
-### 11.5 Por confirmar por el usuario
+### 11.5 Confirmado por el usuario (2026-12-25)
 
 - **ES2-a:** un solo armado por escalera, con las barras de arriba corridas.
-- **ES2-b:** las barras de abajo, desde Ø10; las de arriba y el reparto, desde Ø8, cada 20, 15 o 10 cm.
+- **ES2-b, cambiada:** las longitudinales, desde Ø10 en las dos caras, como la base de las losas (antes, las de arriba podían salir de Ø8); el reparto, desde Ø8. Cada 20, 15 o 10 cm.
 - **ES2-c:** la flecha activa, con el límite de la obra (L/400 si no se dice otro), también en una escalera sin tabiques encima.
 - **ES2-d:** el arranque y el pie del murete, con un aviso y sin zapata.
+
+## 12. ES3, hecho (2026-12-25)
+
+La escalera, en la aplicación y en los planos. El cálculo, lo que se comprueba y lo que se propone no cambian.
+
+### 12.1 Meterla
+
+- **La herramienta «Escalera»,** en Modelo, con los forjados: tres clics en la planta de llegada (el arranque, hacia dónde sube y a qué lado gira; en una recta, dos). La forma, las tabicas, la losa y el rellano van en su plantilla, con la sección dibujada y las medidas del DB SUA 1 que no cumplen.
+- **Abre el hueco** en los forjados que cruza, con sus zunchos (ES-f), en el mismo paso de deshacer. En un forjado de viguetas abre el hueco y avisa: las vigas que las recogen y la de la llegada las dibuja el usuario.
+- **Su tabla y su ficha** en Propiedades, con la sección a escala.
+- **Dibujos:** en planta (los peldaños, la línea de subida y su apoyo), en el alzado y en el 3D, en todos sus modos. `src/compilador/plantaEscalera.ts` es la geometría de todos.
+
+### 12.2 Comprobación
+
+La pestaña «Escaleras», sólo si el modelo tiene alguna: su aprovechamiento en la planta, el alzado y el 3D, y en el banco la sección con sus barras, el despiece y el armado, que se cambia y se propone como el de las demás piezas. Los números son los de `fem comprobar` (`src/visor/escalerasComprobacion.test.ts`). Las barras no se dibujan en el 3D.
+
+### 12.3 El despiece
+
+`src/comprobaciones/despieceEscaleras.ts`, el mismo para el banco y para el plano:
+
+- **en un rincón la barra no lo sigue:** cruza recta y se ancla en la cara de enfrente; por fuera de un quiebro sí dobla;
+- **en la llegada,** las de abajo suben hasta la cara de arriba del forjado, y una barra de entrega baja de él y se solapa con las de arriba. Si desliza, ninguna cruza la junta;
+- **en el arranque,** esperas en las dos caras, con patilla:
+  - sobre el cimiento o un forjado que sigue por debajo, 20 cm rectas o lo que deje su canto (`apoyoArranque`);
+  - desde el borde de un hueco, que es lo normal en las plantas de en medio, siguen la pendiente hasta la cara de abajo del forjado. Antes bajaban por el hueco (ES3-1). La losa llega ahí hasta el canto del forjado, así que esas plantas llevan su propio dibujo;
+- **el reparto** dobla en los cantos de la losa.
+
+### 12.4 El plano
+
+`src/planos/escaleras.ts` y `laminasEscaleras.ts`: la planta con sus cotas, cada sección con sus barras numeradas y el despiece, a 1:25. Un dibujo por cada altura y arranque distintos. Un clic en una barra cambia su armadura, como en las demás láminas. La viga del rellano va escrita en su cuadro, sin dibujar.
+
+Los cuatro detalles constructivos de escalera salen ya solos si hay alguna (el de la entrega, si no desliza). El replanteo dibuja su hueco, no la escalera.
+
+### 12.5 Confirmado por el usuario (2026-12-25)
+
+- **ES3-a, cambiada:** la entrega en el forjado, y las esperas según su canto, con 20 cm como mucho sobre un forjado que sigue.
+- **ES3-b:** la misma armadura en todas las plantas, también en los planos (es ES2-a).
+- **ES3-c:** el hueco, justo el de la escalera, con zunchos de 30 cm.
+
+Queda la puerta de uso en una obra (criterio 9) y, después, ES4. Los bancos de Chrome no se han pasado.

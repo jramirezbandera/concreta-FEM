@@ -26,7 +26,7 @@ import { resolverBordes } from "./bordes.ts";
 import { hipotesisFabrica, MULTIPLICADORES_FABRICA, sinArriostrar } from "./fabrica.ts";
 import { AVISO_FABRICANTE } from "../secciones/chapas.ts";
 import { resolverViguetas } from "./vigueta.ts";
-import { hipotesisEscaleras, MENSAJE_APARTE, resolverEscaleras } from "./escaleras.ts";
+import { hipotesisEscaleras, resolverEscaleras } from "./escaleras.ts";
 import { hipotesisFaldones, resolverFaldones } from "./faldones.ts";
 import { avisarEscalones, avisarPeraltadas } from "./desniveles.ts";
 import { esHipotesisHorizontal, hipotesisSegundoOrden } from "./segundoOrden.ts";
@@ -215,7 +215,6 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   // ES: las escaleras, en las cargas que pasan al edificio (si no se puede, `validar` dice por qué)
   const escaleras = resolverEscaleras(resolverBordes(abacos.modelo, op.epsSnap).modelo);
   for (const e of escaleras.calculadas) for (const a of e.avisos) diag.aviso(a.codigo, a.mensaje, a.ids);
-  if (escaleras.calculadas.length) diag.aviso("escalera/aparte", MENSAJE_APARTE, escaleras.calculadas.map((e) => e.escalera.id));
   const viento = resolverViento(resolverFaldones(escaleras.modelo).modelo);
   for (const a of viento.calculo?.avisos ?? []) diag.aviso(a.codigo, a.mensaje, a.ids);
   const delViento = new Set(viento.calculo?.viento ? (viento.modelo.cargas ?? []).filter((c) => viento.calculo!.viento!.casos.includes(c.caso)).map((c) => c.id) : []);

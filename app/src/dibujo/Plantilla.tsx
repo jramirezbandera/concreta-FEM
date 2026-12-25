@@ -10,7 +10,7 @@
 import { NUMEROS_MICROPILOTES, type NumeroMicropilotes } from "../../../src/comprobaciones/armadoEncepados.ts";
 import { Check, Copy, FileImage, Flame, FlipHorizontal2, Move, Plus, RotateCw, Table2 } from "lucide-react";
 import { createContext, Fragment, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { comoUna, describirSeccion, type UsoSeccion } from "../../../src/editor/gestores.ts";
+import { comoUna, describirSeccion, materialPropuesto, type UsoSeccion } from "../../../src/editor/gestores.ts";
 import { cotasPlantas } from "../../../src/compilador/cotas.ts";
 import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import type { ObraProyecto } from "../../../src/agente/obra.ts";
@@ -31,7 +31,7 @@ import { seccionBarra, type PlantillaBarra } from "../../../src/editor/dibujo/ba
 import { LADO_ABACO } from "../../../src/editor/dibujo/abaco.ts";
 import { cargaEnFaldones } from "../../../src/editor/cargasPieza.ts";
 import { leerLuces, operacionReticula } from "../../../src/editor/dibujo/reticula.ts";
-import { IcAbacos, IcEncepado, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcCubierta, IcHueco, IcInclinar, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { IcAbacos, IcEncepado, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcCubierta, IcEscalera, IcHueco, IcInclinar, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
@@ -49,6 +49,7 @@ import { ControlCoartados } from "../editor/Vinculos.tsx";
 import type { ControladorDibujo, Instantanea } from "./controlador.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
 import { PlantillaCubierta } from "./PlantillaCubierta.tsx";
+import { PlantillaEscaleraForm } from "./PlantillaEscalera.tsx";
 import { PlantillaInclinarPanel } from "./PlantillaInclinar.tsx";
 import { PlantillaForjadoPanel } from "./PlantillaForjado.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
@@ -73,6 +74,7 @@ const TITULO: Record<Herramienta, string> = {
   // Los dos pasos de una sola herramienta (`PlantillaCubierta`)
   faldon: "Cubierta ligera",
   fachada: "Cubierta ligera",
+  escalera: "Escalera",
   abaco: "Ábaco",
   inclinar: "Inclinar",
   zapata: "Zapata",
@@ -89,7 +91,7 @@ const TITULO: Record<Herramienta, string> = {
   barra: "Carga por elemento",
   empuje: "Empuje",
 };
-const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, faldon: IcCubierta, fachada: IcCubierta, abaco: IcAbacos, inclinar: IcInclinar, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, encepado: IcEncepado, zonaIncendio: Flame, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
+const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, faldon: IcCubierta, fachada: IcCubierta, escalera: IcEscalera, abaco: IcAbacos, inclinar: IcInclinar, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, encepado: IcEncepado, zonaIncendio: Flame, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
 const TABLA: Record<Herramienta, NombreTabla> = {
   ejes: "ejes",
   pilar: "pilares",
@@ -100,6 +102,7 @@ const TABLA: Record<Herramienta, NombreTabla> = {
   hueco: "forjados",
   faldon: "faldones",
   fachada: "fachadas",
+  escalera: "escaleras",
   abaco: "forjados",
   inclinar: "forjados",
   zapata: "pilares",
@@ -217,6 +220,7 @@ export function plantillasEfectivas(m: ModeloFisico | null, t: Plantillas, caso?
     barraNiveles: { ...t.barraNiveles, seccion: valida(t.barraNiveles?.seccion) ?? seccionBarra(m), fin: t.barraNiveles?.fin && m.plantas.some((x) => x.id === t.barraNiveles!.fin) ? t.barraNiveles.fin : undefined },
     forjado: forjadoEfectivo(m, t.forjado ?? {}, obra),
     losaCimentacion: forjadoEfectivo(m, plantillaLosaCimentacion(t.losaCimentacion), obra),
+    escalera: { ...t.escalera, material: t.escalera?.material && m.materiales.some((x) => x.id === t.escalera!.material) ? t.escalera.material : materialPropuesto(m, "hormigon", obra?.materiales?.forjados) },
     hueco: { ...t.hueco, z0: t.hueco?.z0 ?? HUECO_MURO.z0, z1: t.hueco?.z1 ?? HUECO_MURO.z1 },
     muro: { ...t.muro, espesor: t.muro?.espesor ?? muro?.espesor ?? 0.25, material: materialMuro },
     apoyo: { coartados: t.apoyo?.coartados ?? COARTADOS.empotrado },
@@ -488,6 +492,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
       {h === "vigaCimentacion" && <PlantillaVigaCimentacionForm t={t} setPlantillas={setPlantillas} />}
       {h === "encepado" && <PlantillaEncepadoForm t={t} setPlantillas={setPlantillas} />}
       {h === "zapataCorrida" && <PlantillaZapataCorridaForm t={t} setPlantillas={setPlantillas} />}
+      {h === "escalera" && <PlantillaEscaleraForm modelo={m} planta={planta} t={t} setPlantillas={setPlantillas} editar={editar} />}
       {(h === "faldon" || h === "fachada") && <PlantillaCubierta paso={h} ir={(p) => p !== h && ctrl.ponerHerramienta(p)} modelo={m} editar={editar} />}
       {h === "zonaIncendio" && (
         <Seccion titulo="Plantilla" valor="para la siguiente">

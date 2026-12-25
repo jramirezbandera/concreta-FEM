@@ -237,6 +237,13 @@ export const IcHueco = icono(
     <path d="M8.5 13.5l2-3h5l-2 3zM8.5 13.5l7-3M10.5 10.5l3 3" />
   </>,
 );
+/** ES3: una losa de escalera con sus peldaños. */
+export const IcEscalera = icono(
+  <>
+    <path d="M3 20v-4h4.5v-4H12V8h4.5V4H21" />
+    <path d="M7 20 21 8" />
+  </>,
+);
 /** Cargas por tipo: una flecha; una línea de flechas; un rectángulo con ellas; una viga con ellas. */
 export const IcPuntual = icono(
   <>

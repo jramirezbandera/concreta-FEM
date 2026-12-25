@@ -27,8 +27,8 @@ export interface EstadoProceso {
   duracion: number | null;
 }
 
-const NOMBRE: Record<TipoComprobacion, string> = { pilares: "Pilares", vigas: "Vigas", losas: "Losas", punzonamiento: "Punzonamiento", muros: "Muros", zapatas: "Zapatas", encepados: "Encepados" };
-const PIEZAS: Record<TipoComprobacion, string> = { pilares: "pilares", vigas: "vigas", losas: "losas", punzonamiento: "pilares", muros: "muros", zapatas: "zapatas", encepados: "encepados" };
+const NOMBRE: Record<TipoComprobacion, string> = { pilares: "Pilares", vigas: "Vigas", losas: "Losas", punzonamiento: "Punzonamiento", muros: "Muros", escaleras: "Escaleras", zapatas: "Zapatas", encepados: "Encepados" };
+const PIEZAS: Record<TipoComprobacion, string> = { pilares: "pilares", vigas: "vigas", losas: "losas", punzonamiento: "pilares", muros: "muros", escaleras: "escaleras", zapatas: "zapatas", encepados: "encepados" };
 
 /** «12 s», «1 min 05 s», «menos de 1 s». */
 export function duracion(ms: number): string {

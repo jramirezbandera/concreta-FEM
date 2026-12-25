@@ -3114,6 +3114,7 @@
             "enum": [
               "apoyo",
               "barra",
+              "escalera",
               "losa",
               "muro",
               "pano",

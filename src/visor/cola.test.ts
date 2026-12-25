@@ -16,8 +16,8 @@ import { Atendedor } from "./atender.ts";
 import { Cola } from "./cola.ts";
 import { TIPOS_COMPROBACION, type DatosArmar, type DatosComprobaciones, type ProgresoTarea, type TipoComprobacion } from "./comprobaciones.ts";
 
-/** Los tipos con piezas en el modelo de estas pruebas (no tiene muros ni encepados). */
-const CON_PIEZAS: readonly TipoComprobacion[] = TIPOS_COMPROBACION.filter((t) => t !== "muros" && t !== "encepados");
+/** Los tipos con piezas en el modelo de estas pruebas (no tiene muros, escaleras ni encepados). */
+const CON_PIEZAS: readonly TipoComprobacion[] = TIPOS_COMPROBACION.filter((t) => t !== "muros" && t !== "escaleras" && t !== "encepados");
 import type { MensajeDelWorker, Pedido } from "./protocolo.ts";
 
 const ACCIONES: Record<string, AccionCaso> = {

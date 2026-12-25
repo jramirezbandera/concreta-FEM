@@ -18,10 +18,11 @@ import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
 import { dibujoRampa, type CompiladoDibujo } from "../compilador/dibujoRampa.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import type { ModeloFisico, Vec2 } from "../compilador/fisico.ts";
+import { nivelesEscalera, plantaEscalera, sePuedeDibujar } from "../compilador/plantaEscalera.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
 import { espesorLosaEn, LADO_APOYO_3D } from "./solido.ts";
 
-export const TIPOS_ALAMBRICO = ["pilar", "viga", "barra", "losa", "pano", "muro", "apoyo"] as const;
+export const TIPOS_ALAMBRICO = ["pilar", "viga", "barra", "losa", "pano", "muro", "escalera", "apoyo"] as const;
 export type TipoAlambrico = (typeof TIPOS_ALAMBRICO)[number];
 
 export interface Alambrico {
@@ -185,6 +186,29 @@ export function alambrico(f: ModeloFisico, compilado?: CompiladoDibujo | null): 
       for (const [, z1, i] of t) tramo(a, b, z1, i);
     }
     for (const q of m.puntos) for (const [z0, z1, i] of t) poner([q[0], q[1], z0], [q[0], q[1], z1], i);
+  }
+  // ES3: las escaleras, por la cara de arriba de sus losas: los tramos, inclinados, y los rellanos
+  for (const e of porId(f.escaleras)) {
+    if (!sePuedeDibujar(e)) continue;
+    const p = plantaEscalera(e);
+    const ns = nivelesEscalera(f, e);
+    const nt = e.tabicas.reduce((a, b) => a + b, 0);
+    if (ns.length > 1) nuevo(e.id, "escalera");
+    for (let j = 1; j < ns.length; j++) {
+      const i = indice.get(ns[j]!.id)!;
+      const t = (ns[j]!.z - ns[j - 1]!.z) / nt;
+      let z = ns[j - 1]!.z;
+      const zr = z + e.tabicas[0]! * t;
+      p.subidas.forEach((x) => {
+        const fin = z + x.tabicas * t;
+        const q = (s: number, v: number, c: number): [number, number, number] => [x.origen[0] + s * x.d[0] - v * x.d[1], x.origen[1] + s * x.d[1] + v * x.d[0], c];
+        const m = e.ancho / 2;
+        for (const v of [-m, m]) poner(q(0, v, z), q(x.largo, v, fin), i);
+        for (const [s, c] of [[0, z], [x.largo, fin]] as const) poner(q(s, -m, c), q(s, m, c), i);
+        z = fin;
+      });
+      if (p.rellano) anillo(p.rellano, zr, i);
+    }
   }
   // Apoyos, como en el sólido
   const [w, h] = [LADO_APOYO_3D / 2, LADO_APOYO_3D];

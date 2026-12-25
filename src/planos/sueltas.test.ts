@@ -13,31 +13,19 @@ import type { ComprobacionesInforme } from "../agente/informe.ts";
 import type { Proyecto } from "../agente/proyecto.ts";
 import { copiarGrupo, gruposArmado } from "../editor/armadoBarras.ts";
 import { geometriaZapata } from "../editor/zapatas.ts";
-import { enPapel, esquinasTexto, mPorMm, partesCota, type Lamina } from "./dibujo.ts";
+import { enPapel, mPorMm, partesCota, type Lamina } from "./dibujo.ts";
 import { motivosBorrador } from "./estado.ts";
 import { juegoPlanos, type ProyectoPlanos } from "./juego.ts";
 import { murosPlano } from "./muros.ts";
 import { pilaresDespiezados } from "./pilares.ts";
 import { armadoDePrueba as armadoDe, consultasDePrueba as consultas } from "../pruebas/armadoDePrueba.ts";
-import { sePisan } from "./rotulos.ts";
+import { seLee } from "../pruebas/laminas.ts";
 import { zonasLamina } from "./zonas.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
 const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
 const b = (diametro: number, separacion: number) => ({ diametro, separacion });
 
-/** Ningún texto pisa a otro ni se sale de la hoja. */
-function seLee(l: Lamina): void {
-  const ts = enPapel(l).flatMap((g) => g.primitivas.flatMap((q) => (q.tipo === "texto" && q.capa !== "borrador" ? [{ q, e: esquinasTexto(q, 1) }] : [])));
-  for (const { q, e } of ts) for (const [x, y] of e) if (!(x > 0 && x < l.ancho && y > 0 && y < l.alto)) expect.fail(`${l.numero} «${q.texto}» se sale`);
-  const caja = ts.map((t) => [Math.min(...t.e.map((v) => v[0])), Math.max(...t.e.map((v) => v[0]))] as const);
-  const orden = ts.map((_, i) => i).sort((x, y) => caja[x]![0] - caja[y]![0]);
-  const mal: string[] = [];
-  orden.forEach((i, k) => {
-    for (let j = k + 1; j < orden.length && caja[orden[j]!]![0] < caja[i]![1]; j++) if (sePisan(ts[i]!.e, ts[orden[j]!]!.e)) mal.push(`«${ts[i]!.q.texto}» y «${ts[orden[j]!]!.q.texto}»`);
-  });
-  expect(mal, `${l.numero} ${l.titulo}`).toEqual([]);
-}
 const textos = (l: Lamina) => enPapel(l).flatMap((g) => g.primitivas.flatMap((q) => (q.tipo === "texto" ? [q.texto] : [])));
 const SUELTAS = ["pilares", "cimentacion", "muros"];
 

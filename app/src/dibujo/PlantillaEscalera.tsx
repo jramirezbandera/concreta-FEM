@@ -1,0 +1,214 @@
+/** La plantilla de la herramienta «Escalera» (ES3, `docs/fem3d/escaleras.md` §12): su forma, sus medidas, en qué apoya el rellano y sus cargas. */
+import { useMemo } from "react";
+import { avisosMedidas } from "../../../src/compilador/escaleras.ts";
+import type { BordeEscalera, Escalera, ModeloFisico } from "../../../src/compilador/fisico.ts";
+import { nivelesEscalera } from "../../../src/compilador/plantaEscalera.ts";
+import type { Plantillas } from "../../../src/editor/dibujo/herramientas.ts";
+import { datosEscalera, ESCALERA_DEFECTO as D, fabricas, type PlantillaEscalera } from "../../../src/editor/escaleras.ts";
+import type { Operacion } from "../../../src/editor/operaciones.ts";
+import { Seccion } from "../componentes/comunes.tsx";
+import { Mas } from "../componentes/Mas.tsx";
+import { NombreCampo } from "../componentes/NombreCampo.tsx";
+import { SeccionEscaleraCroquis } from "../editor/CroquisEscalera.tsx";
+import { CampoMaterial, NumeroCampo, Segmentado } from "./Plantilla.tsx";
+
+interface Props {
+  modelo: ModeloFisico;
+  planta: string | null;
+  t: Plantillas;
+  setPlantillas: (t: Plantillas) => void;
+  editar: (op: Operacion, etiqueta: string) => string | null;
+}
+
+export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, editar }: Props) {
+  const p: PlantillaEscalera = t.escalera ?? {};
+  const poner = (c: Partial<PlantillaEscalera>) => setPlantillas({ ...t, escalera: { ...p, ...c } });
+  const datos = useMemo(() => datosEscalera(m, planta ?? m.plantas[0]?.id ?? "", p), [m, planta, p]);
+  const e = "e" in datos ? (datos.e as Escalera) : null;
+  const niveles = e ? nivelesEscalera(m, e) : [];
+  const altos = niveles.slice(1).map((x, i) => x.z - niveles[i]!.z);
+  const avisos = e && altos.length ? avisosMedidas(e, altos) : [];
+  const forma = p.forma ?? D.forma;
+  const apoyo = p.apoyo ?? "murete";
+  const conRellano = e ? e.tabicas.length === 2 : forma !== "recta";
+  const fs = fabricas(m);
+  const opciones = m.plantas.map((x) => <option key={x.id} value={x.id}>{x.id}</option>);
+  return (
+    <>
+      {"error" in datos && <p className="msj warn">{datos.error}</p>}
+      <Seccion titulo="Forma">
+        <div className="py-1">
+          <Segmentado etiqueta="Tramos" valor={forma} opciones={[["U", "Ida y vuelta"], ["L", "En L"], ["recta", "Recta"]]} onCambio={(x) => poner({ forma: x, tabicas: undefined, partida: undefined })} />
+          <label className="campo">
+            <NombreCampo texto="Desde" />
+            <select className="sel" value={p.desde ?? ""} aria-label="Planta de la que arranca" onChange={(x) => poner({ desde: x.target.value || undefined })}>
+              <option value="">{`${m.plantas.at(-1)?.id ?? "—"} · la más baja`}</option>
+              {opciones}
+            </select>
+          </label>
+          <label className="campo">
+            <NombreCampo texto="Hasta" />
+            <select className="sel" value={p.hasta ?? ""} aria-label="Planta a la que llega" onChange={(x) => poner({ hasta: x.target.value || undefined })}>
+              <option value="">{`${e?.hasta ?? planta ?? "—"} · la de la vista`}</option>
+              {opciones}
+            </select>
+            {niveles.length > 2 && <p>Se repite igual en {niveles.length - 1} plantas.</p>}
+          </label>
+        </div>
+      </Seccion>
+      <Seccion titulo="Medidas">
+        {e && altos.length > 0 && <SeccionEscaleraCroquis e={e} alto={Math.max(...altos)} />}
+        <div className="py-1">
+          <NumeroCampo etiqueta="ancho" unidad="m" valor={p.ancho ?? D.ancho} onCambio={(ancho) => poner({ ancho })} max={6} />
+          {forma === "U" && <NumeroCampo etiqueta="ojo" unidad="m" valor={p.ojo ?? D.ojo} cero onCambio={(ojo) => poner({ ojo })} max={6} ayuda="La separación entre los dos tramos." />}
+          <NumeroCampo etiqueta="huella" unidad="m" valor={p.huella ?? D.huella} onCambio={(huella) => poner({ huella })} max={1} />
+          <CampoTabicas valor={e?.tabicas ?? p.tabicas ?? []} escrito={!!p.tabicas} dos={conRellano} onCambio={(tabicas) => poner({ tabicas })} />
+          {forma === "recta" && (
+            <label className="chk">
+              <input type="checkbox" checked={conRellano} onChange={(x) => poner({ partida: x.target.checked || undefined, tabicas: undefined })} />
+              Con un rellano a mitad de tramo
+            </label>
+          )}
+          <NumeroCampo etiqueta="canto" unidad="m" valor={p.canto ?? D.canto} onCambio={(canto) => poner({ canto })} max={1} ayuda="El de la losa, sin los peldaños." />
+          <CampoMaterial modelo={m} valor={e?.material ?? p.material} para="la plantilla de Escalera" editar={editar} onCambio={(material) => poner({ material })} />
+          {avisos.map((a) => <p key={a} className="msj warn">{a}</p>)}
+        </div>
+      </Seccion>
+      {conRellano && (
+        <Seccion titulo="Apoyo del rellano">
+          <div className="py-1">
+            <Segmentado etiqueta="Sobre" valor={apoyo} opciones={[["murete", "Murete"], ["muro", "Muro"], ["viga", "Viga"]]} onCambio={(x) => poner({ apoyo: x })} />
+            {forma !== "L" && (
+              <Segmentado
+                etiqueta="En"
+                valor={p.en ?? "fondo"}
+                opciones={apoyo === "viga" ? [["fondo", "El fondo"], ["arranque", "El quiebro"]] : [["fondo", "El fondo"], ["arranque", "El quiebro"], ["lados", "Los lados"]]}
+                onCambio={(en) => poner({ en })}
+              />
+            )}
+            {apoyo === "murete" && (
+              <>
+                <NumeroCampo etiqueta="espesor" unidad="m" valor={p.espesor ?? D.espesor} onCambio={(espesor) => poner({ espesor })} max={1} />
+                <label className="campo">
+                  <NombreCampo texto="Material" />
+                  <select className="sel" value={e?.rellano?.apoyo === "murete" ? e.rellano.material : (p.materialMurete ?? "")} aria-label="Material del murete" onChange={(x) => poner({ materialMurete: x.target.value })}>
+                    {fs.map(({ material }) => <option key={material.id} value={material.id}>{material.id}</option>)}
+                    {m.materiales.filter((x) => x.tipo === "hormigon").map((x) => <option key={x.id} value={x.id}>{x.id}</option>)}
+                  </select>
+                </label>
+                <p className="nota">El murete arranca donde arranca la escalera y sube de rellano en rellano. No sujeta nada más del edificio.</p>
+              </>
+            )}
+            {apoyo === "muro" && <Lista nombre="Muros" ids={(m.muros ?? []).map((x) => x.id)} valor={p.muros ?? []} vacio="El modelo no tiene muros." onCambio={(muros) => poner({ muros })} />}
+            {apoyo === "viga" && (
+              <>
+                {[0, 1].map((i) => (
+                  <label key={i} className="campo">
+                    <NombreCampo texto={i ? "Al pilar" : "Del pilar"} />
+                    <select className="sel" value={p.pilares?.[i] ?? ""} aria-label={i ? "Pilar del final de la viga" : "Pilar del principio de la viga"} onChange={(x) => poner({ pilares: i ? [p.pilares?.[0] ?? "", x.target.value] : [x.target.value, p.pilares?.[1] ?? ""] })}>
+                      <option value="">(ninguno)</option>
+                      {(m.pilares ?? []).map((x) => <option key={x.id} value={x.id}>{x.id}</option>)}
+                    </select>
+                  </label>
+                ))}
+                <NumeroCampo etiqueta="ancho" unidad="m" valor={p.b ?? D.b} onCambio={(b) => poner({ b })} max={2} />
+                <NumeroCampo etiqueta="canto" unidad="m" valor={p.h ?? D.h} onCambio={(h) => poner({ h })} max={2} />
+              </>
+            )}
+          </div>
+        </Seccion>
+      )}
+      <Seccion titulo="Cargas">
+        <div className="py-1">
+          <NumeroCampo etiqueta="solado" unidad="kN/m²" valor={p.solado ?? D.solado} cero onCambio={(solado) => poner({ solado })} max={20} ayuda="Con su mortero. Los peldaños y la losa ya se cuentan." />
+          <NumeroCampo etiqueta="uso" unidad="kN/m²" valor={p.uso ?? D.uso} onCambio={(uso) => poner({ uso })} max={20} ayuda="3 en viviendas: los 2 de la vivienda más 1 por ser zona de acceso y evacuación." />
+          <Borde nombre="Borde izquierdo" valor={p.izquierdo} onCambio={(izquierdo) => poner({ izquierdo })} />
+          <Borde nombre="Borde derecho" valor={p.derecho} onCambio={(derecho) => poner({ derecho })} />
+        </div>
+      </Seccion>
+      <Seccion titulo="Hueco y uso">
+        <div className="py-1">
+          <label className="chk">
+            <input type="checkbox" checked={p.hueco !== false} onChange={(x) => poner({ hueco: x.target.checked ? undefined : false })} />
+            Abrir el hueco en los forjados que cruza
+          </label>
+          {p.hueco !== false && (
+            <label className="chk">
+              <input type="checkbox" checked={p.zunchos !== false} onChange={(x) => poner({ zunchos: x.target.checked ? undefined : false })} />
+              Con zunchos en el hueco
+            </label>
+          )}
+          <label className="chk">
+            <input type="checkbox" checked={!!p.restringida} onChange={(x) => poner({ restringida: x.target.checked || undefined })} />
+            De uso restringido (interior de una vivienda)
+          </label>
+          <label className="chk">
+            <input type="checkbox" checked={!!p.deslizante} onChange={(x) => poner({ deslizante: x.target.checked || undefined })} />
+            Desliza en un apoyo
+          </label>
+          <Mas>
+            <p className="nota">Si uno de sus apoyos desliza (con una junta y una lámina), la escalera no se lleva el sismo del edificio. Sin él, en una obra con sismo se queda sin comprobar.</p>
+          </Mas>
+        </div>
+      </Seccion>
+    </>
+  );
+}
+
+function CampoTabicas({ valor, escrito, dos, onCambio }: { valor: readonly number[]; escrito: boolean; dos: boolean; onCambio: (v: number[] | undefined) => void }) {
+  const poner = (i: number, s: string) => {
+    const n = Math.round(Number(s));
+    if (!(n >= 2 && n <= 60)) return;
+    const r = dos ? [valor[0] ?? 2, valor[1] ?? 2] : [valor[0] ?? 2];
+    r[i] = n;
+    onCambio(r);
+  };
+  return (
+    <div className="campo">
+      <NombreCampo texto="Peldaños" />
+      <span className="flex items-center gap-2">
+        {(dos ? [0, 1] : [0]).map((i) => (
+          <input key={i} type="number" min={2} max={60} className="sel min-w-0 flex-1" value={valor[i] ?? ""} aria-label={dos ? `Tabicas del tramo ${i + 1}` : "Tabicas"} onChange={(x) => poner(i, x.target.value)} />
+        ))}
+        {escrito && <button type="button" className="btn" title="Repartir: según la altura de la planta" onClick={() => onCambio(undefined)}>Repartir</button>}
+      </span>
+      <p>{escrito ? "Las tabicas de cada tramo." : "Repartidos según la altura: tabicas de 17,5 cm como mucho."}</p>
+    </div>
+  );
+}
+
+function Borde({ nombre, valor, onCambio }: { nombre: string; valor: BordeEscalera | undefined; onCambio: (v: BordeEscalera | undefined) => void }) {
+  const tipo = valor?.tipo ?? "nada";
+  return (
+    <>
+      <Segmentado
+        etiqueta={nombre}
+        valor={tipo}
+        opciones={[["nada", "Nada"], ["barandilla", "Barandilla"], ["cerramiento", "Cerramiento"]]}
+        onCambio={(x) => onCambio(x === "nada" ? undefined : x === "barandilla" ? { tipo: "barandilla", peso: 0.5 } : { tipo: "cerramiento", peso: 2 })}
+      />
+      {valor?.tipo === "barandilla" && <NumeroCampo etiqueta="peso" unidad="kN/m" valor={valor.peso} onCambio={(peso) => peso !== undefined && onCambio({ ...valor, peso })} max={20} />}
+      {valor?.tipo === "cerramiento" && (
+        <>
+          <NumeroCampo etiqueta="peso" unidad="kN/m²" valor={valor.peso} onCambio={(x) => x !== undefined && onCambio({ ...valor, peso: x })} max={20} />
+          <NumeroCampo etiqueta="alto" unidad="m" valor={valor.altura} vacio="el de la planta" onCambio={(altura) => onCambio({ tipo: "cerramiento", peso: valor.peso, ...(altura ? { altura } : {}) })} max={10} />
+        </>
+      )}
+    </>
+  );
+}
+
+function Lista({ nombre, ids, valor, vacio, onCambio }: { nombre: string; ids: readonly string[]; valor: readonly string[]; vacio: string; onCambio: (v: string[]) => void }) {
+  return (
+    <div className="campo">
+      <NombreCampo texto={nombre} />
+      {!ids.length && <p>{vacio}</p>}
+      {ids.map((id) => (
+        <label key={id} className="chk">
+          <input type="checkbox" checked={valor.includes(id)} onChange={(x) => onCambio(x.target.checked ? [...valor, id] : valor.filter((y) => y !== id))} />
+          {id}
+        </label>
+      ))}
+    </div>
+  );
+}

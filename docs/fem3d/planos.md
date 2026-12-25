@@ -339,7 +339,7 @@ Las ha planteado el usuario, con la de editar desde el plano (§12, hecha). Las 
     | Cimentación | conexión del micropilote con el encepado | hay encepados |
     | Muros | encuentro en esquina y en te; junta entre el alzado y el cimiento | hay muros |
     | Acero | placa de anclaje y pernos; pilar de acero sobre un muro | hay pilares de acero |
-    | Escaleras | arranque, entrega, rellano y sección de la losa | a mano: no están en el modelo |
+    | Escaleras | arranque, entrega, rellano y sección de la losa | con una escalera en el modelo (ES3) |
 
     Las piscinas y las reformas, en otra tanda.
   - **Lo que no puede pasar:**
@@ -471,7 +471,7 @@ Los 42 detalles de la primera tanda (§11), dibujados de nuevo con las capas, la
 - **Los que tocan salen solos,** en las últimas láminas y en el índice. Cada uno dice por qué piezas toca («P6 y P7»). Mira el modelo y el armado, así que salen también sin calcular.
 - **En Documentos, «Detalles constructivos»:** la lista por familias. Una casilla quita o añade cada uno, y su número lleva a la lámina en la que está.
 - **El proyecto guarda sólo lo que se aparta de lo que toca** (`planos.detalles`, `quitados` y `anadidos`). Si la obra cambia, los detalles la siguen.
-- **Nunca salen solos,** porque el modelo no lo dice: los de escaleras, el foso de ascensor, la losa de arriostramiento, las zapatas a distinto nivel y el hueco en una viga.
+- **Nunca salen solos,** porque el modelo no lo dice: el foso de ascensor, la losa de arriostramiento, las zapatas a distinto nivel y el hueco en una viga.
 - **`fem planos`** da los que van y los que se pueden añadir (`detalles`).
 - **El código** (`src/planos/detalles/`): `lapiz.ts`, con qué se dibuja (los rótulos se colocan solos, en una columna a cada lado); un fichero por familia; `catalogo.ts`, cuándo toca cada uno; `laminas.ts`, el reparto en hojas.
 
@@ -483,7 +483,7 @@ Los 42 detalles de la primera tanda (§11), dibujados de nuevo con las capas, la
 - **Las esperas de un muro, con la patilla cruzada** por debajo de él (decisión del usuario, el mismo día): igual en el detalle, en la sección de la zapata corrida y en el armado en 3D (`muros.md` §17).
 - **De acuerdo con el programa:** los pilares se doblan o llevan esperas con PL4-d, y las esquinas de los muros llevan la pieza en L de su despiece.
 - **De acuerdo con el Código Estructural:** los números que citan el Anejo 19 (solapes, cercos, ganchos, separaciones, punzonamiento, bordes de losa) están leídos de su texto. **Dos no están en él y se han escrito de memoria:** la separación de los separadores (50 Ø, 1 m abajo y 50 cm arriba) y el gancho a 135° con 10 Ø en zona sísmica.
-- **Los pernos y las soldaduras de las placas, y las escaleras,** no los calcula el programa, y el detalle lo dice.
+- **Los pernos y las soldaduras de las placas** no los calcula el programa, y el detalle lo dice.
 
 ### 15.3 Los criterios
 

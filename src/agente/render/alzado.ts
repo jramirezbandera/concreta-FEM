@@ -24,6 +24,7 @@
  *
  * Puro: sin IO.
  */
+import { alzadoEscalera } from "./escalera.ts";
 import { contornoDibujo, geometriaZapata, idZapata, type Zapata } from "../../editor/zapatas.ts";
 import { dibujoEncepado, idEncepado, LARGO_DIBUJADO, type Encepado, type EncepadosDibujo } from "../../editor/encepados.ts";
 import { geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
@@ -658,6 +659,9 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     notas.push("Modelo analítico: las barras por sus nudos, con las zonas rígidas (offsets) aparte; el diafragma rígido de las plantas no se dibuja.");
   } else if (modo === "analitico") notas.push("El modelo analítico necesita que el modelo compile.");
 
+  // ─── Escaleras (ES3) ──────────────────────────────────────────────────────────────────────────
+  if (fisico) for (const e of [...(f.escaleras ?? [])].sort((a, b) => (a.id < b.id ? -1 : 1))) for (const x of alzadoEscalera(f, e, u, w, prof)) poner(x);
+
   // ─── Plantas y ejes ───────────────────────────────────────────────────────────────────────────
   const dibujado = cajaDe(P.filter((p) => p.tipo !== "texto").flatMap(puntosDe));
   const [u0, u1] = P.some((p) => p.tipo !== "texto") ? [Math.min(0, dibujado[0]), Math.max(L, dibujado[2])] : [0, L];
@@ -686,6 +690,8 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   entrada("viga-alzado", "Viga paralela al plano, con su canto y la cara superior en la planta");
   entrada("seccion-cortada", "Viga o muro que cruza el plano, cortado");
   entrada("barra-alzado", "Barra, por su eje; si cruza el plano, un círculo");
+  entrada("escalera-alzado", "Escalera, con sus peldaños");
+  entrada("escalera-cortada", "Escalera cortada por el plano");
   entrada("losa-cortada", "Losa cortada, con su espesor");
   entrada("pano-cortado", "Paño unidireccional cortado, con el canto de sus viguetas");
   entrada("eje-pilar", "Pilar, por el eje de su sección");

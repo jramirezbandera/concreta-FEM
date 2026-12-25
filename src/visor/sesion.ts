@@ -1165,6 +1165,7 @@ export class Sesion {
       else if (t === "viga") for (const x of m.vigas ?? []) ids.add(x.id);
       else if (t === "barra") for (const x of m.barras ?? []) ids.add(x.id);
       else if (t === "muro") for (const x of m.muros ?? []) ids.add(x.id);
+      else if (t === "escalera") for (const x of m.escaleras ?? []) ids.add(x.id);
       // CO4-9: las puntas de los muros («M2:inicio»)
       else if (t === "punta") for (const x of m.muros ?? []) ids.add(idPunta(x.id, "inicio")).add(idPunta(x.id, "fin"));
       else if (t === "vigaCimentacion") continue;

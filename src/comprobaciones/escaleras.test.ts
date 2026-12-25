@@ -78,7 +78,7 @@ const FORMAS: [string, () => ModeloFisico][] = [
   ["U, viga entre pilares", () => enViga()],
   ["L", () => edificio([con({ forma: "L", tabicas: [10, 8] })], [[1, 1], [4.52, 1], [4.52, 3.96], [3.52, 3.96], [3.52, 2], [1, 2]])],
   ["recta de un tramo", () => edificio([{ ...U, forma: "recta", tabicas: [18], rellano: undefined, giro: undefined, huella: 0.25, canto: 0.2, bordes: {} } as unknown as Escalera], rect(1, 5.25, 1, 2))],
-  ["recta con rellano y murete", () => edificio([con({ forma: "recta", huella: 0.25 })], rect(1, 6, 1, 2))],
+  ["recta con rellano y murete", () => edificio([con({ forma: "recta", huella: 0.25, uso: 12 })], rect(1, 6, 1, 2))],
   ["recta con el rellano entre lados", () => edificio([con({ forma: "recta", huella: 0.25 }, "lados")], rect(1, 6, 1, 2))],
 ];
 
@@ -154,7 +154,9 @@ describe("la losa", () => {
       const menos = { ...a, [g]: TABLAS_ESCALERA[g][i - 1]! };
       expect(comprobarLosaEscalera(d, menos).filas.some((f) => f.estado === "fail"), g).toBe(true);
     }
-    expect(probados).toBeGreaterThan(0);
+    // Con el rellano apoyado en el quiebro el tramo es tan corto que basta el mínimo de cada tabla
+    if (_n.includes("quiebro")) expect(probados).toBe(0);
+    else expect(probados).toBeGreaterThan(0);
     expect(Boolean(a.rellano)).toBe(_n.includes("entre lados"));
     expect(Boolean(a.viga)).toBe(_n.includes("viga"));
   });

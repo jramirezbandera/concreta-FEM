@@ -93,7 +93,7 @@ export interface ParteOrigen {
  * cercos de un pórtico («N1/3»), el armado de unas partes iguales (los tramos de un grupo de pilares, sus
  * zapatas o un muro) o una pieza del modelo. No sale en el DXF ni en el PDF.
  */
-export type OrigenPlano = { tipo: "elemento"; id: string } | { tipo: "punzonamiento"; pilar: string; planta: string } | { tipo: "barra"; portico: string; origen: OrigenVano[] } | { tipo: "armado"; de: "pilares" | "zapatas" | "muros" | "encepados"; partes: ParteOrigen[]; ruta?: string } | { tipo: "pieza"; id: string };
+export type OrigenPlano = { tipo: "elemento"; id: string } | { tipo: "punzonamiento"; pilar: string; planta: string } | { tipo: "barra"; portico: string; origen: OrigenVano[] } | { tipo: "armado"; de: "pilares" | "zapatas" | "muros" | "escaleras" | "encepados"; partes: ParteOrigen[]; ruta?: string } | { tipo: "pieza"; id: string };
 
 export interface TextoPlano {
   tipo: "texto";
@@ -174,7 +174,7 @@ export interface PorticoLamina {
 export interface Lamina {
   id: string;
   /** El apartado del juego al que pertenece. */
-  tipo: "generales" | "replanteo" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros" | "detalles";
+  tipo: "generales" | "replanteo" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros" | "escaleras" | "detalles";
   /** La planta que dibuja (la primera, si son varias) y todas las suyas. */
   planta?: string;
   plantas?: string[];

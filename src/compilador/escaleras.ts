@@ -21,6 +21,7 @@ import { cotasPlantas } from "./cotas.ts";
 import type { BordeEscalera, CargaFisica, Escalera, ModeloFisico, Muro, Vec2 } from "./fisico.ts";
 import { distanciaABorde, distanciaASegmento, puntoEnRegion } from "./poligonos.ts";
 import { materialElastico } from "./secciones.ts";
+import { plantaEscalera } from "./plantaEscalera.ts";
 import { vigaQuebrada, type TrozoViga, type VigaQuebrada } from "./vigaQuebrada.ts";
 
 /** Los casos en que se reparten sus cargas, en este orden. */
@@ -283,41 +284,13 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
   const avisos: ProblemaEscalera[] = [];
 
   // ── La planta ──
-  const a = (e.direccion * Math.PI) / 180;
-  const limpio = (x: number) => (Math.abs(x) < 1e-12 ? 0 : Math.abs(Math.abs(x) - 1) < 1e-12 ? Math.sign(x) : x);
-  const [cos, sin] = [limpio(Math.cos(a)), limpio(Math.sin(a))];
+  const { G, tramos, rellano, arranque, llegada, meseta: mes, ojo, R: [R1, R2] } = plantaEscalera(e);
   const sg = e.giro === "derecha" ? -1 : 1;
-  /** De los ejes de la escalera (v, hacia donde gira) a la planta. */
-  const G = (u: number, v: number): Vec2 => [e.inicio[0] + u * cos - sg * v * sin, e.inicio[1] + u * sin + sg * v * cos];
-  const rect = (u0: number, u1: number, v0: number, v1: number): Vec2[] => [G(u0, v0), G(u1, v0), G(u1, v1), G(u0, v1)];
   const b = e.ancho;
   const [n1, n2] = [e.tabicas[0]!, e.tabicas[1] ?? 0];
-  const [R1, R2] = [(n1 - 1) * e.huella, n2 ? (n2 - 1) * e.huella : 0];
-  const mes = n2 ? (e.forma === "L" ? b : (e.meseta ?? b)) : 0;
-  const ojo = e.forma === "U" ? (e.ojo ?? 0) : 0;
   const en = e.rellano?.en ?? null;
   const v1 = b / 2;
   const [vFuera, vU] = [-v1, v1 + b + ojo];
-  const tramos: Vec2[][] = [rect(0, R1, vFuera, v1)];
-  let rellano: Vec2[] | null = null;
-  /** Del segundo tramo: el borde de llegada. */
-  let llegada: [Vec2, Vec2] = [G(R1, vFuera), G(R1, v1)];
-  if (n2) {
-    if (e.forma === "recta") {
-      tramos.push(rect(R1 + mes, R1 + mes + R2, vFuera, v1));
-      rellano = rect(R1, R1 + mes, vFuera, v1);
-      llegada = [G(R1 + mes + R2, vFuera), G(R1 + mes + R2, v1)];
-    } else if (e.forma === "U") {
-      tramos.push(rect(R1 - R2, R1, v1 + ojo, vU));
-      rellano = rect(R1, R1 + mes, vFuera, vU);
-      llegada = [G(R1 - R2, v1 + ojo), G(R1 - R2, vU)];
-    } else {
-      tramos.push(rect(R1, R1 + b, v1, v1 + R2));
-      rellano = rect(R1, R1 + b, vFuera, v1);
-      llegada = [G(R1, v1 + R2), G(R1 + b, v1 + R2)];
-    }
-  }
-  const arranque: [Vec2, Vec2] = [G(0, vFuera), G(0, v1)];
 
   // ── Las cargas por m² en planta ──
   const gamma = materialElastico(m.materiales.find((x) => x.id === e.material)!).peso;
@@ -549,7 +522,15 @@ export const LIMITES_SUA = {
 } as const;
 
 /** ES-g: lo que no cumple del DB SUA, como avisos. */
-function avisosSUA(e: Escalera, pisos: readonly PisoEscalera[], meseta: number, mal: (codigo: string, mensaje: string, ids?: string[]) => ProblemaEscalera): ProblemaEscalera[] {
+/** Lo que no cumplen del DB SUA las medidas de una escalera que sube `altos` (m) entre plantas: para la herramienta. */
+export function avisosMedidas(e: Escalera, altos: readonly number[]): string[] {
+  const n = e.tabicas.reduce((a, b) => a + b, 0);
+  const pisos = [...new Set(altos)].map((h) => ({ abajo: "", arriba: "", tabica: h / n }));
+  const mes = e.tabicas.length < 2 ? 0 : e.forma === "L" ? e.ancho : (e.meseta ?? e.ancho);
+  return avisosSUA(e, pisos, mes, (codigo, mensaje) => ({ codigo, mensaje, severidad: "aviso", ids: [] }) as unknown as ProblemaEscalera).map((x) => `${x.mensaje.charAt(0).toUpperCase()}${x.mensaje.slice(1)}.`);
+}
+
+function avisosSUA(e: Escalera, pisos: readonly Pick<PisoEscalera, "abajo" | "arriba" | "tabica">[], meseta: number, mal: (codigo: string, mensaje: string, ids?: string[]) => ProblemaEscalera): ProblemaEscalera[] {
   const que = new Set<string>();
   const cm = (x: number) => `${cifra(100 * x, 1).replace(/,0$/, "")} cm`;
   const L = LIMITES_SUA.general;
@@ -558,26 +539,24 @@ function avisosSUA(e: Escalera, pisos: readonly PisoEscalera[], meseta: number, 
   if (e.restringida) {
     const r = LIMITES_SUA.restringida;
     if (e.huella < r.huella - T) que.add(`la huella, de ${cm(e.huella)}, no llega a ${cm(r.huella)}`);
-    for (const p of pisos) if (p.tabica > r.tabicaMax + T) que.add(`la tabica, de ${cm(p.tabica)} entre ${p.abajo} y ${p.arriba}, pasa de ${cm(r.tabicaMax)}`);
+    for (const p of pisos) if (p.tabica > r.tabicaMax + T) que.add(`la tabica, de ${cm(p.tabica)}${p.abajo ? ` entre ${p.abajo} y ${p.arriba}` : ""}, pasa de ${cm(r.tabicaMax)}`);
   } else {
     if (e.huella < L.huella - T) que.add(`la huella, de ${cm(e.huella)}, no llega a ${cm(L.huella)}`);
     if (e.tabicas.some((n) => n < L.tabicasMin)) que.add(`un tramo tiene menos de ${L.tabicasMin} peldaños`);
     if (meseta && meseta < Math.max(L.meseta, e.forma === "recta" ? 0 : e.ancho) - T) que.add(`el rellano, de ${cm(meseta)}, es más corto que ${e.forma === "recta" || e.ancho < L.meseta ? "1 m" : "el ancho de la escalera"}`);
     for (const p of pisos) {
-      const donde = `entre ${p.abajo} y ${p.arriba}`;
-      if (p.tabica > L.tabicaMax + T) que.add(`la tabica, de ${cm(p.tabica)} ${donde}, pasa de ${cm(L.tabicaMax)}`);
-      if (p.tabica < L.tabicaMin - T) que.add(`la tabica, de ${cm(p.tabica)} ${donde}, no llega a ${cm(L.tabicaMin)}`);
+      const donde = p.abajo ? ` entre ${p.abajo} y ${p.arriba}` : "";
+      if (p.tabica > L.tabicaMax + T) que.add(`la tabica, de ${cm(p.tabica)}${donde}, pasa de ${cm(L.tabicaMax)}`);
+      if (p.tabica < L.tabicaMin - T) que.add(`la tabica, de ${cm(p.tabica)}${donde}, no llega a ${cm(L.tabicaMin)}`);
       const s = 2 * p.tabica + e.huella;
-      if (s < L.regla[0] - T || s > L.regla[1] + T) que.add(`dos tabicas y una huella suman ${cm(s)} ${donde}, fuera de 54 a 70 cm`);
+      if (s < L.regla[0] - T || s > L.regla[1] + T) que.add(`dos tabicas y una huella suman ${cm(s)}${donde}, fuera de 54 a 70 cm`);
       const h = Math.max(...e.tabicas) * p.tabica;
-      if (h > L.tramoMax + T) que.add(`un tramo sube ${cifra(h)} m ${donde}, más de ${cifra(L.tramoMax)}`);
+      if (h > L.tramoMax + T) que.add(`un tramo sube ${cifra(h)} m${donde}, más de ${cifra(L.tramoMax)}`);
     }
   }
   return que.size ? [mal("escalera/sua", `no cumple el DB SUA 1 (${e.restringida ? "4.1, uso restringido" : "4.2, uso general"}): ${[...que].join("; ")}`)] : [];
 }
 
-/** Hasta ES3: dónde se comprueban, que en la aplicación todavía no se ve. */
-export const MENSAJE_APARTE = "Las escaleras se calculan aparte, y su carga va en el edificio. Su losa, su murete y la viga de su rellano hay que armarlos y comprobarlos: por ahora se hace con el asistente, y la aplicación no lo enseña.";
 
 /** ¿Hay escaleras que resolver? */
 const hay = (m: ModeloFisico): boolean => typeof m === "object" && m !== null && Array.isArray(m.escaleras) && m.escaleras.length > 0;

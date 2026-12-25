@@ -1796,14 +1796,18 @@
 - **2026-12-25: ES1 hecho, las escaleras de hormigón en el cálculo, por `fem`** (`docs/fem3d/escaleras.md` §10). Sin ellas, los mismos bits.
   - **`escaleras`** en el modelo: rectas, en L y en U, con el rellano en un murete suyo, en un muro o en una viga. Se calculan aparte, como vigas que deslizan (`src/compilador/escaleras.ts`), y pasan sus reacciones al edificio como cargas. `fem consultar escaleras`.
   - **Quien lea `modelo.cargas` no ve las suyas:** salen de `resolverEscaleras`, y en las consultas, de `Consultas.escaleras`.
-  - **No se dibujan todavía:** es lo de ES3.
   - **ES1-1:** en la L y con el rellano entre dos lados, la viga de siempre le daba al murete hasta un 28 % de menos; se corrigió con la malla.
-  - **Por confirmar por el usuario:** ES1-a…ES1-c.
+  - **ES1-a…ES1-c, confirmadas por el usuario el mismo día.**
 - **2026-12-25: ES2 hecho, las escaleras se comprueban y se arman, por `fem`** (`docs/fem3d/escaleras.md` §11). El cálculo no cambia.
   - **`armado.escaleras.<id>`,** un armado por escalera: la losa (con la flecha y lo que tiraría si los forjados la sujetasen), el murete de fábrica y la viga del rellano. `src/comprobaciones/escaleras.ts`, y en el informe.
   - **Con sismo, una que no desliza nunca cumple,** ni un murete de hormigón. La zapata del arranque y del murete, y el fuego, sólo se avisan.
-  - **Sigue ES3:** la herramienta, los dibujos, el hueco y los planos. Lo de la aplicación (la pestaña Comprobación) no la enseña todavía (aviso `escalera/aparte`).
-  - **Por confirmar por el usuario:** ES2-a…ES2-d. Los bancos de Chrome no se han pasado.
+  - **ES2-a…ES2-d, confirmadas por el usuario el mismo día;** las barras de arriba, desde Ø10 (ES2-b). Los bancos de Chrome no se han pasado.
+- **2026-12-25: ES3 hecho, las escaleras en la aplicación y en los planos** (`docs/fem3d/escaleras.md` §12). El cálculo no cambia.
+  - **La herramienta «Escalera»** (tres clics) abre el hueco en los forjados con sus zunchos. Se dibuja en planta, alzado y 3D; toda su geometría sale de `src/compilador/plantaEscalera.ts`.
+  - **La pestaña «Escaleras» de Comprobación** y su plano, con el mismo despiece (`src/comprobaciones/despieceEscaleras.ts`). Los detalles de escalera salen ya solos.
+  - **El arranque desde el borde de un hueco** no es el del cimiento: la losa llega al canto del forjado y las esperas entran en él (`apoyoArranque`), así que las plantas de en medio llevan su propio dibujo.
+  - **En un forjado de viguetas** las vigas del hueco las dibuja el usuario.
+  - **Sigue** la puerta de uso en una obra; ES4 (el sismo), después. **ES3-a…ES3-c, confirmadas por el usuario el mismo día;** las esperas, según el canto del forjado. Los bancos de Chrome no se han pasado.
 - **2026-12-25: CO2-p, las vigas estrechas con una sola barra por cara** (de la prueba de uso: una pérgola de 12 × 30; `comprobaciones.md` §8.69). Una arriba y otra abajo, con ganchos de una rama (`ramas: 1`) en vez de cercos. El cálculo no cambia.
   - **Se propone sólo donde no caben dos.** No vale en vigas de más de 15 cm ni para armar una torsión.
   - **Quien lea `cerco` de `seccionVigaArmada`** tiene que mirar `gancho`: entonces no es un rectángulo cerrado.

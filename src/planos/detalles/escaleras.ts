@@ -1,4 +1,4 @@
-/** PL5: los detalles de las escaleras de losa (`docs/fem3d/planos.md` §15). El programa no las calcula: se añaden a mano. Puro. */
+/** PL5: los detalles de las escaleras de losa (`docs/fem3d/planos.md` §15). Salen solos con una escalera en el modelo (ES3). Puro. */
 import type { Vec2 } from "../dibujo.ts";
 import { cada, Lapiz, type DetalleDibujado } from "./lapiz.ts";
 
@@ -11,7 +11,7 @@ const G = E / cos;
 /** Los puntos de n peldaños desde un rincón, hacia arriba. */
 const sube = (x: number, y: number, n: number): Vec2[] => Array.from({ length: n }, (_, i): Vec2[] => [[x + H * i, y + T * i], [x + H * i, y + T * (i + 1)]]).flat().concat([[x + H * n, y + T * n]]);
 const REGLA = "En un rincón, la barra traccionada no se dobla siguiéndolo: se cortan dos, se cruzan y cada una se ancla recta.";
-const CALCULO = "La escalera se calcula aparte: Ø y separación, los de su cuadro.";
+const CALCULO = "Diámetros y separaciones, los del plano de la escalera.";
 
 export function escaleraArranque(id: string, titulo: string): DetalleDibujado {
   const l = new Lapiz(25);

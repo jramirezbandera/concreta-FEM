@@ -493,10 +493,10 @@ function filasViga(x: VigaRellano, a: ArmadoVanoViga, datos?: DatosArmado): { fi
 
 const porArea = (l: BarrasCada[]) => l.sort((a, b) => areaCada(a) - areaCada(b) || a.diametro - b.diametro);
 const combinar = (diametros: readonly number[], separaciones: readonly number[]) => porArea(diametros.flatMap((diametro) => separaciones.map((separacion) => ({ diametro, separacion }))));
-/** Las tablas: barras cada 20, 15 o 10 cm. Las de abajo, desde Ø10; las de arriba y el reparto, desde Ø8. */
+/** Las tablas: barras cada 20, 15 o 10 cm. Las longitudinales, desde Ø10, como la base de las losas; el reparto, desde Ø8. */
 export const TABLAS_ESCALERA = {
   inferior: combinar([10, 12, 16, 20], [200, 150, 100]),
-  superior: combinar([8, 10, 12, 16], [200, 150, 100]),
+  superior: combinar([10, 12, 16], [200, 150, 100]),
   reparto: combinar([8, 10, 12], [200, 150, 100]),
   rellano: combinar([10, 12, 16, 20], [200, 150, 100]),
 } as const;

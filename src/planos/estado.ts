@@ -18,9 +18,10 @@ export const clavePilar = (id: string) => `pilar ${id}`;
 export const claveZapata = (id: string) => `zapata ${id}`;
 export const claveCorrida = (id: string) => `zapata corrida ${id}`;
 export const claveMuro = (id: string) => `muro ${id}`;
+export const claveEscalera = (id: string) => `escalera ${id}`;
 export const claveAtado = (id: string) => `atado ${id}`;
 export const claveEncepado = (id: string) => `encepado ${id}`;
-const CLAVES: Readonly<Record<string, (id: string) => string>> = { losas: claveLosa, pilares: clavePilar, zapatas: claveZapata, zapatasCorridas: claveCorrida, muros: claveMuro, vigasCimentacion: claveAtado, encepados: claveEncepado };
+const CLAVES: Readonly<Record<string, (id: string) => string>> = { losas: claveLosa, pilares: clavePilar, zapatas: claveZapata, zapatasCorridas: claveCorrida, muros: claveMuro, escaleras: claveEscalera, vigasCimentacion: claveAtado, encepados: claveEncepado };
 export const FALLA = "No cumple.";
 export const PENDIENTE = "Sin armar o sin comprobar.";
 
@@ -39,6 +40,8 @@ export function motivosBorrador(f: ModeloFisico, armado: ArmadoProyecto | undefi
       const w = p ? undefined : (f.muros ?? []).find((x) => x.id === pieza);
       return p ? [p.desde] : w ? [w.desde] : [];
     }
+    const e = (f.escaleras ?? []).find((x) => x.id === pieza);
+    if (e) return entre(e);
     const m = (f.muros ?? []).find((x) => x.id === pieza);
     if (m) return tipo === "zapatasCorridas" ? [m.desde] : entre(m);
     const p = pilar(pieza);
@@ -86,7 +89,7 @@ export const motivosVigas = (m: Readonly<MotivosBorrador> | undefined, vigas: re
 export function motivosPiezas(m: Readonly<MotivosBorrador> | undefined, claves: readonly string[]): string[] {
   if (m?.["*"]?.length) return m["*"];
   // De una viga o una losa, su nombre; de un punzonamiento, lo que es
-  const nombre = (c: string) => c.replace(/^(viga|losa|pilar|muro) /, "").replace(/^atado /, "viga de cimentación ").replace(/^(zapata|zapata corrida|encepado) /, "$1 de ").replace(/^punzonamiento (.*)\/[^/]*$/, "punzonamiento de $1");
+  const nombre = (c: string) => c.replace(/^(viga|losa|pilar|muro|escalera) /, "").replace(/^atado /, "viga de cimentación ").replace(/^(zapata|zapata corrida|encepado) /, "$1 de ").replace(/^punzonamiento (.*)\/[^/]*$/, "punzonamiento de $1");
   const de = (t: string) => claves.filter((c) => m?.[c]?.[0] === t).map(nombre);
   return textos(de(FALLA), de(PENDIENTE));
 }

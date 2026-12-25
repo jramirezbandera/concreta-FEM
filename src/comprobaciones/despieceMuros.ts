@@ -223,8 +223,9 @@ function canonica(f: FormaBarra): FormaBarra {
 export class Posiciones {
   private lista: Omit<PosicionDespiece, "marca">[] = [];
   private indice = new Map<string, number>();
-  poner(p: Omit<PosicionDespiece, "marca" | "largo">): void {
-    if (!(p.n > 0)) return;
+  /** Da el número de su posición (0 si no hay ninguna barra). */
+  poner(p: Omit<PosicionDespiece, "marca" | "largo">): number {
+    if (!(p.n > 0)) return 0;
     // Cada tramo, al centímetro: el largo de la barra es lo que suman los que se rotulan
     const f = canonica({ tramos: p.forma.tramos.map((x) => cm(Math.max(0, x))), giros: p.forma.giros });
     const k = `${p.papel}|${p.que}|${p.diametro}|${p.origen}|${firma(f)}`;
@@ -233,10 +234,10 @@ export class Posiciones {
       const x = this.lista[i]!;
       x.n += p.n;
       if (p.sitios) x.sitios = [...(x.sitios ?? []), ...p.sitios];
-    } else {
-      this.indice.set(k, this.lista.length);
-      this.lista.push({ ...p, forma: f, largo: largoForma(f) });
+      return i + 1;
     }
+    this.indice.set(k, this.lista.length);
+    return this.lista.push({ ...p, forma: f, largo: largoForma(f) });
   }
   fin(avisos: string[]): Despiece {
     const posiciones = this.lista.map((p, i) => ({ ...p, marca: i + 1 }));

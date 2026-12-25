@@ -17,6 +17,7 @@ import { seccionDePano } from "../../compilador/vigueta.ts";
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
+import { centroEscalera, escalerasEnPlanta, primitivasEscalera } from "./escalera.ts";
 import { geometriaFaldon } from "../../compilador/faldones.ts";
 import { puntosBarra } from "../../compilador/barras.ts";
 import { cotasPlantas } from "../../compilador/cotas.ts";
@@ -273,7 +274,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   const P: Primitiva[] = [];
   const usados = new Set<Estilo>();
   const est = (e: Estilo): Estilo => {
-    const r = o.atenuado ? (["pano-viguetas", "vigueta", "barra", "apoyo-lineal", "banda", "hueco-aspa", "abaco-borde", "forjado-pendiente"].includes(e) ? "atenuado-linea" : "atenuado") : e;
+    const r = o.atenuado ? (["pano-viguetas", "vigueta", "barra", "apoyo-lineal", "banda", "hueco-aspa", "abaco-borde", "forjado-pendiente", "escalera-peldano", "escalera-subida"].includes(e) ? "atenuado-linea" : "atenuado") : e;
     usados.add(r);
     return r;
   };
@@ -379,6 +380,9 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     }
     texto(p, `${x.nombre ?? x.id}${x.abierta ? " · porche" : ""}${g.ok ? ` · ${rotulo(Math.round(g.valor.pendiente * 10) / 10)}°` : ""}`, 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
   }
+
+  // ES3: las escaleras, dentro de su hueco
+  for (const x of escalerasEnPlanta(f, pl.id)) P.push(...primitivasEscalera(f, x, pl.id, { estilo: est, rotulos: !o.atenuado }));
 
   // VC: las fachadas, como una línea por fuera de su recta con marcas hacia el lado del viento
   for (const x of pl.enPlanta(f.fachadas)) {
@@ -515,6 +519,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   entrada("hueco-aspa", "Hueco de losa (con aspa)");
   entrada("pano", "Paño unidireccional; las rayas, en la dirección de sus viguetas");
   entrada("faldon", "Faldón de una cubierta de barras y su pendiente; la flecha, hacia donde sube");
+  entrada("escalera", "Escalera, con sus peldaños (tabicas × alto / huella, cm); la flecha, hacia donde sube");
   entrada("fachada", "Fachada que recoge el viento, con las marcas hacia fuera");
   entrada("viga", "Viga, con su ancho y su sección (cm)");
   entrada("vigueta", "Viga sin ancho conocido");
@@ -1335,6 +1340,8 @@ export function situar(pl: PlantaFisica, id: string): Vec2 | null {
   if (l) return puntoInterior([l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])]);
   const fc = pl.enPlanta(f.fachadas).find((x) => x.id === id);
   if (fc) return [(fc.puntos[0][0] + fc.puntos[1][0]) / 2, (fc.puntos[0][1] + fc.puntos[1][1]) / 2];
+  const es = escalerasEnPlanta(f, pl.id).find((x) => x.id === id);
+  if (es) return centroEscalera(es);
   const a = pl.enPlanta(f.apoyos).find((x) => x.id === id);
   if (a) return [a.x, a.y];
   const al = pl.enPlanta(f.apoyosLineales).find((x) => x.id === id);
@@ -1377,7 +1384,7 @@ function objetosDe(dg: Diagnostico, ids: ReadonlySet<string>): string[] {
 /** Ids de todos los objetos del modelo. */
 function idsModelo(f: ModeloFisico): Set<string> {
   const r = new Set<string>();
-  for (const k of ["plantas", "pilares", "vigas", "apoyos", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "cargas", "casos", "secciones", "materiales"] as const) for (const x of (f[k] ?? []) as readonly { id: string }[]) r.add(x.id);
+  for (const k of ["plantas", "pilares", "vigas", "apoyos", "losas", "apoyosLineales", "bandas", "muros", "panos", "faldones", "fachadas", "escaleras", "cargas", "casos", "secciones", "materiales"] as const) for (const x of (f[k] ?? []) as readonly { id: string }[]) r.add(x.id);
   return r;
 }
 

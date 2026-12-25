@@ -59,6 +59,7 @@ import { ayudaZapata, borradorZapata, pasoZapata } from "./zapata.ts";
 import { ayudaVigaCimentacion, borradorVigaCimentacion, pasoVigaCimentacion } from "./vigaCimentacion.ts";
 import { ayudaZapataCorrida, borradorZapataCorrida, pasoZapataCorrida } from "./zapataCorrida.ts";
 import { ayudaZonaIncendio, borradorZonaIncendio, pasoZonaIncendio } from "./zonaIncendio.ts";
+import { ayudaEscalera, borradorEscalera, pasoEscalera } from "./escalera.ts";
 import { ayudaFaldon, borradorFaldon, pasoFaldon } from "./faldon.ts";
 import { ayudaInclinar, borradorInclinar, flechaSube, pasoInclinar } from "./inclinar.ts";
 import { anguloTramo, lado, ladoCercano, planoDesdeAlero, segunTramo } from "../pendiente.ts";
@@ -68,7 +69,7 @@ import type { DatosAlzado } from "./enganches.ts";
 import { cargasComunes, cargasForjadoNuevo } from "../cargasPlanta.ts";
 
 /** `losaCimentacion` es la herramienta Forjado con el tipo «cimentación» y su propia plantilla: para quien dibuja es una cimentación, junto a las zapatas (interfaz v5). */
-export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "encepado", "vigaCimentacion", "zapataCorrida", "zonaIncendio", "faldon", "fachada", "inclinar"] as const;
+export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "encepado", "vigaCimentacion", "zapataCorrida", "zonaIncendio", "faldon", "fachada", "inclinar", "escalera"] as const;
 export type NombrePieza = (typeof PIEZAS)[number];
 export const esPieza = (h: string): h is NombrePieza => (PIEZAS as readonly string[]).includes(h);
 
@@ -794,6 +795,8 @@ export function pasoPieza(h: NombrePieza, e: EstadoHerramienta, ev: Evento, ctx:
       return pasoFachada(e, ev, ctx);
     case "inclinar":
       return pasoInclinar(e, ev, ctx);
+    case "escalera":
+      return pasoEscalera(e, ev, ctx);
     case "muro":
       return pasoPolilinea(e, ev, { min: 2, cerrable: true, que: "Un muro", terminar: (ps, cerrada) => comoPaso(e, muroCon(ctx, ps, cerrada)) });
     case "apoyo":
@@ -869,6 +872,7 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
   else if (h === "faldon") borradorFaldon(ctx, r, crudo);
   else if (h === "fachada") borradorFachada(ctx, r, crudo);
   else if (h === "inclinar") borradorInclinar(ctx, r, crudo);
+  else if (h === "escalera") borradorEscalera(e, cursor, ctx, r, crudo);
   else if (h === "muro") {
     const ps = borradorPolilinea(e, cursor, r, false);
     const t = ctx.plantillas.muro ?? {};
@@ -911,6 +915,8 @@ export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas, 
       return ayudaZonaIncendio(e);
     case "inclinar":
       return ayudaInclinar(t.inclinar);
+    case "escalera":
+      return ayudaEscalera(e, alzado);
     case "faldon":
       return ayudaFaldon();
     case "fachada":

@@ -269,6 +269,14 @@ function motivosDetalles(p: ProyectoPlanos): Map<string, string> {
       }),
     );
 
+  // ─── Las escaleras ───
+  for (const e of f.escaleras ?? []) {
+    for (const id of ["escalera-arranque", "escalera-seccion"]) toca(id, e.id);
+    // Con la junta que la deja deslizar, la entrega no lleva barras que la crucen: es otro detalle
+    if (!e.deslizante) toca("escalera-entrega", e.id);
+    if (e.rellano) toca("escalera-rellano", e.id);
+  }
+
   for (const [id, xs] of van) r.set(id, lista(xs));
   return r;
 }

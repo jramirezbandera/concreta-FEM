@@ -5,8 +5,9 @@
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { nombreChapa } from "../compilador/vigueta.ts";
 import { geometriaFachada } from "../compilador/fachadas.ts";
+import { nivelesEscalera } from "../compilador/plantaEscalera.ts";
 import { geometriaFaldon } from "../compilador/faldones.ts";
-import type { ApoyoFisico, ApoyoLineal, Barra, CargaFisica, Fachada, Faldon, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Vec2, Viga } from "../compilador/fisico.ts";
+import type { ApoyoFisico, ApoyoLineal, Barra, CargaFisica, Escalera, Fachada, Faldon, Losa, ModeloFisico, Muro, PanoUnidireccional, Pilar, Vec2, Viga } from "../compilador/fisico.ts";
 import type { NombreTabla } from "./tablas.ts";
 
 const num = (v: number, d = 2) => (d ? v.toFixed(d).replace(/\.?0+$/, "") : v.toFixed(0)).replace(".", ",");
@@ -62,6 +63,14 @@ export function resumenObjeto(m: ModeloFisico, tabla: NombreTabla, o: { id: stri
       const a = area(f.contorno) - (f.huecos ?? []).reduce((s, h) => s + area(h as Vec2[]), 0);
       const que = f.espesor !== undefined ? `canto ${num(f.espesor * 100, 1)} cm · ${f.material}` : f.chapa ? `chapa ${nombreChapa(f.chapa)} · ${f.chapa.material}` : f.vigueta ? `viguetas de ${num(f.vigueta.bovedilla * 100, 1)}+${num(f.vigueta.capa * 100, 1)} cada ${num((f.intereje ?? 0) * 100, 1)} cm · ${f.vigueta.material}` : f.seccion ? seccion(f.seccion) : "";
       return [que, `${num(a, 1)} m²`, `en ${f.planta}`].filter(Boolean).join(" · ");
+    }
+    case "escaleras": {
+      const e = o as unknown as Escalera;
+      const ns = nivelesEscalera(m, e);
+      const nt = e.tabicas.reduce((a, b) => a + b, 0);
+      const altos = [...new Set(ns.slice(1).map((x, i) => num((100 * (x.z - ns[i]!.z)) / nt, 1)))];
+      const forma = { recta: "Recta", L: "En L", U: "De ida y vuelta" }[e.forma];
+      return `${forma} · ${nt} tabicas${altos.length ? ` de ${altos.join(" y ")}` : ""} y huella de ${num(e.huella * 100, 1)} cm · ${num(e.ancho)} m de ancho · ${entre(e.desde, e.hasta)}`;
     }
     case "faldones": {
       const f = o as unknown as Faldon;

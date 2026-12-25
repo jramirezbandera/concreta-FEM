@@ -669,7 +669,7 @@ export function planoAlzado(eje: string, v: EstadoVista): { eje: string; profund
   return { eje, ...(v.profundidad !== undefined && v.profundidad !== PROFUNDIDAD_POR_DEFECTO ? { profundidad: v.profundidad } : {}), ...(v.modoAlzado && v.modoAlzado !== "solido" ? { modo: v.modoAlzado } : {}) };
 }
 
-const NOMBRE_FILTRO: Record<TipoFiltro, string> = { pilar: "Pilares", viga: "Vigas", barra: "Barras", losa: "Losas", pano: "Unidireccionales", muro: "Muros", apoyo: "Apoyos", zapata: "Zapatas" };
+const NOMBRE_FILTRO: Record<TipoFiltro, string> = { pilar: "Pilares", viga: "Vigas", barra: "Barras", losa: "Losas", pano: "Unidireccionales", muro: "Muros", escalera: "Escaleras", apoyo: "Apoyos", zapata: "Zapatas" };
 
 /** VC6: lo que una planta o un alzado toman del filtro de la vista: lo aislado y lo oculto (lo demás es del 3D). */
 export function filtroObjetos(v: EstadoVista | undefined): FiltroVista | undefined {

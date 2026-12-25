@@ -111,6 +111,20 @@ export function gruposArmado(p: ArmadoParte): GrupoArmado[] {
       INTERIORES,
     ];
   }
+  if (p.tipo === "escaleras") {
+    const uno = (ruta: string, titulo: string, ayuda: string): GrupoArmado => ({ ...cercos(ruta, titulo, false, false), ayuda });
+    // La viga del rellano se arma como un vano, dentro del armado de la escalera
+    const viga: GrupoArmado[] = p.viga
+      ? [barras("viga.inferior", "Viga del rellano, inferior"), barras("viga.superior", "Viga del rellano, superior"), cercos("viga.cercos", "Viga del rellano, cercos")]
+      : [];
+    return [
+      uno("inferior", "Abajo, a lo largo", "Las que trabajan entre apoyos. De punta a punta, en todos los tramos."),
+      uno("superior", "Arriba, a lo largo", "Corridas: sobre el rellano y en los apoyos."),
+      uno("reparto", "Reparto, a través", "Por dentro de las otras y en las dos caras."),
+      ...(p.lados ? [uno("rellano", "Rellano, de lado a lado", "Las de abajo, porque el rellano apoya en sus lados.")] : []),
+      ...viga,
+    ];
+  }
   if (p.tipo === "chapas")
     return [
       { titulo: "Puntales al hormigonar", ruta: "", campos: [{ ruta: "puntales", etiqueta: "por vano", clase: "n" }], ayuda: "0, ninguno; 1, a media luz; 2, a los tercios. Se quitan con el hormigón fraguado." },
@@ -512,6 +526,10 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
       const previa = b[p.pieza] ?? {};
       b[p.pieza] = valor ? (valor as Record<string, unknown>) : Object.fromEntries(Object.entries(previa).filter(([k]) => POSICION_ENCEPADO.includes(k)));
     }
+  } else if (tipo === "escaleras") {
+    const b = (a.escaleras ??= {}) as Record<string, unknown>;
+    if (valor) b[p.pieza] = valor;
+    else delete b[p.pieza];
   } else if (tipo === "muros") {
     // MU5: el armado del muro entero
     const b = (a.muros ??= {}) as Record<string, unknown>;
@@ -554,7 +572,7 @@ export function ponerArmado(previo: ArmadoProyecto | undefined, tipo: TipoCompro
     while (lista.length && lista[lista.length - 1] === null) lista.pop();
     if (!lista.length) delete b[p.pieza];
   }
-  for (const k of ["pilares", "vigas", "viguetas", "chapas", "forjados", "punzonamiento", "placas", "muros", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
+  for (const k of ["pilares", "vigas", "viguetas", "chapas", "forjados", "punzonamiento", "placas", "muros", "escaleras", "zapatas", "vigasCimentacion", "zapatasCombinadas", "zapatasCorridas"] as const) if (a[k] && !Object.keys(a[k]!).length) delete a[k];
   return a;
 }
 
@@ -586,6 +604,7 @@ export function leerArmado(a: ArmadoProyecto | undefined, tipo: TipoComprobacion
   }
   if (tipo === "losas") return de("forjados", p.pieza);
   if (tipo === "muros") return de("muros", p.pieza);
+  if (tipo === "escaleras") return de("escaleras", p.pieza);
   if (tipo === "vigas" && p.armado?.tipo === "viguetas") return de("viguetas", p.pieza);
   if (tipo === "vigas" && p.armado?.tipo === "chapas") return de("chapas", p.pieza);
   if (tipo === "vigas") {
@@ -614,8 +633,13 @@ function apunte(g: GrupoArmado): { marca: string } | { rutas: string[] } | null 
   return { rutas: g.ruta ? [g.ruta] : g.campos.map((c) => c.ruta) };
 }
 
+/** ES3: la viga del rellano de una escalera lleva sus candados dentro de ella. */
+const deViga = (g: GrupoArmado): GrupoArmado | null => (g.ruta.startsWith("viga.") ? { ...g, ruta: g.ruta.slice(5), campos: g.campos.map((c) => ({ ...c, ruta: c.ruta.replace(/^viga\./, "") })) } : null);
+
 /** ¿Es del usuario este grupo (con «Proponer» no se toca)? null si no se apunta, o si la parte no tiene armado. */
 export function estaFijo(armado: unknown, g: GrupoArmado): boolean | null {
+  const v = deViga(g);
+  if (v) return armado ? estaFijo((armado as { viga?: unknown }).viga, v) : null;
   const x = apunte(g);
   if (!x || !armado) return null;
   if ("marca" in x) return leerRuta(armado, x.marca) === true;
@@ -626,6 +650,11 @@ export function estaFijo(armado: unknown, g: GrupoArmado): boolean | null {
 
 /** El armado con un grupo fijado (sólo `campos`, si se dan: lo que ha cambiado de un grupo suelto) o suelto. */
 export function fijar<T extends object>(armado: T, g: GrupoArmado, si: boolean, campos?: readonly string[]): T {
+  const v = deViga(g);
+  if (v) {
+    const viga = (armado as { viga?: object }).viga;
+    return viga ? { ...armado, viga: fijar(viga, v, si, campos?.map((c) => c.replace(/^viga\./, ""))) } : armado;
+  }
   const x = apunte(g);
   if (!x) return armado;
   const a = structuredClone(armado) as T & { fijas?: string[]; baseFija?: boolean } & Record<string, unknown>;

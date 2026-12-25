@@ -29,6 +29,7 @@
  */
 import type { PlantillaAbaco } from "./abaco.ts";
 import type { PlantillaInclinar } from "./inclinar.ts";
+import type { PlantillaEscalera } from "../escaleras.ts";
 import type { PlantillaEncepado } from "./encepado.ts";
 import type { PlantillaZapata } from "./zapata.ts";
 import type { PlantillaZapataCorrida } from "./zapataCorrida.ts";
@@ -118,6 +119,8 @@ export interface Plantillas {
   zonaIncendio?: PlantillaZonaIncendio;
   /** LI (`inclinar.ts`): Inclinar un forjado que ya está. */
   inclinar?: PlantillaInclinar;
+  /** ES3 (`escalera.ts`): la Escalera. */
+  escalera?: PlantillaEscalera;
 }
 
 /** Un punto de lo que se dibuja; `pilar`, si se enganchó a uno. */

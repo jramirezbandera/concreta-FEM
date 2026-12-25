@@ -120,7 +120,7 @@ export interface FiltroGuardado {
   desde?: string;
   /** La planta de arriba del rango. */
   hasta?: string;
-  sinTipos?: ("pilar" | "viga" | "barra" | "losa" | "pano" | "muro" | "apoyo" | "zapata")[];
+  sinTipos?: ("pilar" | "viga" | "barra" | "losa" | "pano" | "muro" | "escalera" | "apoyo" | "zapata")[];
   aislados?: string[];
   ocultos?: string[];
   /** [xmin, ymin, zmin, xmax, ymax, zmax]. */

@@ -27,6 +27,7 @@ import { Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
 import { PlantaForjado, SeccionForjado } from "./CroquisForjado.tsx";
 import { FachadaPanel } from "./FichaFachada.tsx";
+import { SeccionEscaleraPanel } from "./CroquisEscalera.tsx";
 import { FaldonPanel } from "./FichaFaldon.tsx";
 import { HuecosFachada, PorcheFaldon, VientoCara, VientoForjado } from "./VientoCara.tsx";
 import { EjeViga, PosicionViga, SeccionViga } from "./CroquisViga.tsx";
@@ -121,6 +122,14 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
     ["Sección", ["seccion", "giro", "soloTraccion"]],
     ["Uniones", ["libInicio", "libFin"]],
     [RAMPA, ["nivelInicio", "nivelFin"]],
+  ],
+  escaleras: [
+    [GENERAL, ["id", "nombre"]],
+    ["Medidas", ["desde", "hasta", "forma", "giro", "ancho", "ojo", "meseta", "tabicas", "huella", "canto", "material"]],
+    ["Apoyo del rellano", ["apoyo", "en", "espesor", "materialMurete", "pie", "sobre", "b", "h"]],
+    ["Cargas", ["solado", "uso", "izquierdo", "derecho", "muertas", "casoUso"]],
+    ["Uso y sismo", ["restringida", "deslizante"]],
+    [COORDENADAS, ["x", "y", "direccion"]],
   ],
   faldones: [
     [GENERAL, ["id", "nombre", "planta"]],
@@ -233,6 +242,7 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
     "Eje de cálculo": ({ fila, ctx, escribir, errores }) => <EjeViga c={croquisViga(fila, ctx)} escribir={escribir} error={errores.insercion} />,
   },
   barras: { Uniones: UnionesEsquema },
+  escaleras: { Medidas: ({ id, ctx }) => <SeccionEscaleraPanel id={id} modelo={ctx.modelo} /> },
   faldones: { [APOYOS_FALDON]: (p) => <FaldonPanel {...p} />, [VIENTO_CARA]: (p) => <><PorcheFaldon {...p} /><VientoCara {...p} /></> },
   fachadas: { [APOYOS_FALDON]: (p) => <FachadaPanel {...p} />, [VIENTO_CARA]: (p) => <><HuecosFachada {...p} /><VientoCara {...p} /></> },
   apoyos: { "Lo que sujeta": CoartadosFicha },

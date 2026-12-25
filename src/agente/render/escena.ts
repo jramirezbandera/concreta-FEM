@@ -63,6 +63,12 @@ export type Estilo =
   | "apoyo-lineal"
   | "banda"
   | "hueco-aspa"
+  /** ES3: una escalera en planta (sus tramos y su rellano), sus peldaños y su línea de subida; y en el alzado, vista y cortada. */
+  | "escalera"
+  | "escalera-peldano"
+  | "escalera-subida"
+  | "escalera-alzado"
+  | "escalera-cortada"
   | "eje"
   | "eje-burbuja"
   | "cota"

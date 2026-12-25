@@ -5,7 +5,7 @@
  * físico (sin tablas, sólo un proyecto de sólo lectura).
  */
 import { Box, Crosshair, X } from "lucide-react";
-import { IcFachada, IcFaldon, IcApoyo, IcApoyoLineal, IcBanda, IcBarra, IcLosaCimentacion, IcCarga, IcCasos, IcEjes, IcForjado, IcMateriales, IcMuro, IcPilar, IcPlanta, IcSecciones, IcViga } from "../armazon/iconos.tsx";
+import { IcEscalera, IcFachada, IcFaldon, IcApoyo, IcApoyoLineal, IcBanda, IcBarra, IcLosaCimentacion, IcCarga, IcCasos, IcEjes, IcForjado, IcMateriales, IcMuro, IcPilar, IcPlanta, IcSecciones, IcViga } from "../armazon/iconos.tsx";
 import { Cabecera, ListaDiagnosticos, Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
 import { fmt } from "../fmt.ts";
@@ -33,7 +33,7 @@ export function etiquetaTipo(o: { tipo: string; datos: Record<string, unknown> }
 
 /** El tipo de un objeto por su tabla, mientras el worker no ha contestado (recién elegido, o compilando). */
 export const UNO_DE_TABLA: Partial<Record<NombreTabla, string>> = {
-  forjados: "forjado", ejes: "eje", plantas: "planta", pilares: "pilar", vigas: "viga", barras: "barra", faldones: "faldón", fachadas: "fachada", muros: "muro", apoyos: "apoyo", apoyosLineales: "apoyo lineal", cargas: "carga", casos: "caso", secciones: "sección", materiales: "material",
+  forjados: "forjado", ejes: "eje", plantas: "planta", pilares: "pilar", vigas: "viga", barras: "barra", faldones: "faldón", fachadas: "fachada", escaleras: "escalera", muros: "muro", apoyos: "apoyo", apoyosLineales: "apoyo lineal", cargas: "carga", casos: "caso", secciones: "sección", materiales: "material",
 };
 const tipoLocal = (tabla: NombreTabla, datos: Record<string, unknown>): string => tabla === "forjados" ? ("espesor" in datos ? "losa" : "paño") : (UNO_DE_TABLA[tabla] ?? "objeto");
 
@@ -48,6 +48,7 @@ const ICONO_TIPO: Record<string, Parameters<typeof Cabecera>[0]["icono"]> = {
   paño: IcForjado,
   faldón: IcFaldon,
   fachada: IcFachada,
+  escalera: IcEscalera,
   muro: IcMuro,
   apoyo: IcApoyo,
   "apoyo lineal": IcApoyoLineal,

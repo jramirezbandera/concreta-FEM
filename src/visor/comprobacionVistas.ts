@@ -25,6 +25,7 @@ import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
 import { inclinacionFisico, puntosBarraInclinada } from "../compilador/inclinacion.ts";
 import type { Vec2 } from "../compilador/fisico.ts";
+import { alzadoEscalera } from "../agente/render/escalera.ts";
 import { idZapata } from "../editor/zapatas.ts";
 import { ANCHO_PROVISIONAL, CANTO_PROVISIONAL, cortePlano } from "../editor/vigasCimentacion.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
@@ -51,7 +52,7 @@ const rect = (u0: number, u1: number, z0: number, z1: number): Vec2[] => [
 
 const valor = (p: FichaComprobacion) => (p.aprovechamiento === null ? "—" : numeroFijo(p.aprovechamiento, 2));
 
-const NOMBRE: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar", vigas: "los vanos de las vigas", losas: "las losas", punzonamiento: "el punzonamiento junto a cada pilar", muros: "los muros", zapatas: "las zapatas", encepados: "los encepados" };
+const NOMBRE: Record<TipoComprobacion, string> = { pilares: "los tramos de pilar", vigas: "los vanos de las vigas", losas: "las losas", punzonamiento: "el punzonamiento junto a cada pilar", muros: "los muros", escaleras: "las escaleras", zapatas: "las zapatas", encepados: "los encepados" };
 
 /** Lo que una ficha dice de sí misma en un extremo rotulado. */
 const extremo = (p: FichaComprobacion, punto: Vec2): ExtremoRotulado => ({
@@ -227,6 +228,14 @@ export function vistaAlzadoComprobacion(s: Sesion, plano: PlanoAlzado, tipo: Tip
       const cs = cortesLosas(l.planta, l.id);
       const mayor = cs.reduce<(typeof cs)[number] | null>((m, c) => (!m || c.b - c.a > m.b - m.a ? c : m), null);
       if (mayor) anotar(p, cs.map((c) => trozoLosa(c)), [(mayor.a + mayor.b) / 2, (mayor.za + mayor.zb) / 2 - mayor.e / 2], `${p.pieza} ${valor(p)}`);
+    }
+  } else if (tipo === "escaleras") {
+    for (const p of fichas) {
+      const e = f.escaleras?.find((x) => x.id === p.pieza);
+      const ps = e ? alzadoEscalera(f, e, uu, ww, prof).flatMap((x) => (x.tipo === "poligono" ? x.anillos : [])) : [];
+      if (!ps.length) continue;
+      const c = cajaDe(ps.flat());
+      anotar(p, ps, [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], `${p.pieza} ${valor(p)}`);
     }
   } else if (tipo === "muros") {
     // MU5: cada muro del plano, de su base a su cabeza: paralelo, el paño con sus huecos; si lo cruza, su sección
@@ -449,7 +458,7 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
     usadas.add(c);
     return 1 + CLASES.indexOf(c);
   };
-  const tipoSolido = tipo === "pilares" ? "pilar" : tipo === "vigas" ? "viga" : tipo === "zapatas" || tipo === "encepados" ? "zapata" : tipo === "muros" ? "muro" : "losa";
+  const tipoSolido = tipo === "pilares" ? "pilar" : tipo === "vigas" ? "viga" : tipo === "zapatas" || tipo === "encepados" ? "zapata" : tipo === "muros" ? "muro" : tipo === "escaleras" ? "escalera" : "losa";
   if (tipo === "zapatas" || tipo === "encepados") {
     // CO5: el prisma de cada zapata (`<pilar>/Z`, el de `piezasZapatas`), por su pilar
     // CO5-j: y el de cada viga de cimentación, por su id de selección
@@ -465,7 +474,7 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
       const o = sol.objetos[sol.objeto[t]!]!;
       if (o.tipo === tipoSolido) clase[t] = por.get(`${o.id}@${sol.plantas[sol.planta[t]!]}`) ?? 0;
     }
-  } else if (tipo === "losas" || tipo === "muros") {
+  } else if (tipo === "losas" || tipo === "muros" || tipo === "escaleras") {
     // Por la losa o el muro entero
     const por = new Map(r.valor.fichas.map((p) => [p.pieza, de(p)]));
     for (let t = 0; t < n; t++) {
@@ -530,7 +539,7 @@ export function clasesSolido(s: Sesion, tipo: Exclude<TipoComprobacion, "punzona
       leyenda: [...leyendaClases(usadas), ...leyendaArmadoMuros(usadoMuros)],
       tituloLeyenda: "Aprovechamiento (la comprobación que manda)",
       notas: [
-        `Cada ${tipo === "pilares" ? "tramo de pilar" : tipo === "vigas" ? "vano de viga" : tipo === "zapatas" ? "zapata" : tipo === "encepados" ? "encepado" : tipo === "muros" ? "muro" : "losa"}, del color del aprovechamiento de la comprobación que manda; lo demás, en gris. Los valores, en la planta y en la tabla.`,
+        `Cada ${tipo === "pilares" ? "tramo de pilar" : tipo === "vigas" ? "vano de viga" : tipo === "zapatas" ? "zapata" : tipo === "encepados" ? "encepado" : tipo === "muros" ? "muro" : tipo === "escaleras" ? "escalera" : "losa"}, del color del aprovechamiento de la comprobación que manda; lo demás, en gris. Los valores, en la planta y en la tabla.`,
         ...(tipo === "vigas" ? ["Lo de sobre un apoyo, con el vano más cercano."] : tipo === "zapatas" ? ["Una zapata sin medidas, con su contorno provisional y 0,5 m de canto."] : []),
         ...notasArmadoMuros(usadoMuros),
       ],

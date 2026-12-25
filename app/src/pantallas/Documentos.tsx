@@ -63,6 +63,7 @@ export function agruparLaminas<T extends Pick<LaminaListada, "tipo" | "titulo">>
     else if (l.tipo === "replanteo") en("Replanteo", l, mayuscula(l.titulo.replace(/^Replanteo: /, "").replace(/^Replanteo de cimentación: /, "Cimentación: ").replace(/^Replanteo de /, "")));
     else if (l.tipo === "cimentacion") en("Cimentación", l, mayuscula(l.titulo.replace(/^Cimentación: /, "")));
     else if (l.tipo === "muros") en("Muros", l, l.titulo.replace(/^Muros: /, ""));
+    else if (l.tipo === "escaleras") en("Escaleras", l, l.titulo.replace(/^Escaleras: /, ""));
     else if (l.tipo === "detalles") en("Detalles constructivos", l, mayuscula(l.titulo.replace(/^Detalles constructivos: /, "")));
     else if (l.tipo === "pilares") en("Pilares", l, l.titulo);
     else if (l.tipo === "porticos") en("Pórticos", l, l.titulo.replace(/^Pórticos: /, ""));

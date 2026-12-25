@@ -25,6 +25,7 @@ import { aplicarAjustes, MARCA_NUMERO } from "./ajustes.ts";
 import type { CajetinPropio } from "./cajetin.ts";
 import { tablasGenerales } from "./generales.ts";
 import { laminasCimentacion } from "./laminasCimentacion.ts";
+import { laminasEscaleras } from "./laminasEscaleras.ts";
 import { laminasMuros } from "./laminasMuros.ts";
 import { listaDetalles, type DetalleListado } from "./detalles/catalogo.ts";
 import { idDibujo, laminasDetalles } from "./detalles/laminas.ts";
@@ -194,7 +195,8 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   const pilares = o.consultas ? laminasPilares(p, o.consultas, pliego, material, (id) => nombrePlanta(f, id)) : null;
   const cimentacion = o.consultas ? laminasCimentacion(p, o.consultas, pliego, material, (id) => nombrePlanta(f, id)) : null;
   const muros = laminasMuros(p, pliego, material, (id) => nombrePlanta(f, id));
-  const sueltas: LaminaSuelta[] = [...(cimentacion?.laminas ?? []), ...muros.laminas, ...(pilares?.laminas ?? [])];
+  const escaleras = laminasEscaleras(p, pliego, material, (id) => nombrePlanta(f, id));
+  const sueltas: LaminaSuelta[] = [...(cimentacion?.laminas ?? []), ...muros.laminas, ...(pilares?.laminas ?? []), ...escaleras.laminas];
 
   // ─── Los detalles constructivos: los últimos ───
   const detalles = listaDetalles(p);
@@ -305,7 +307,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   if (deVigueta.length) avisos.push(`Los forjados de viguetas y de chapa colaborante no llevan todavía plano de armado: el de ${deVigueta.join(", ")} está en Comprobación.`);
   if (conPunzonamiento.size && !o.consultas) avisos.push("Los cercos de punzonamiento salen con el modelo calculado.");
   if (punz && !punz.valido) avisos.push("Los cercos de punzonamiento no se dibujan: su comprobación da un error.");
-  avisos.push(...(cimentacion?.avisos ?? []), ...muros.avisos, ...(pilares?.avisos ?? []), ...deDetalles.avisos);
+  avisos.push(...(cimentacion?.avisos ?? []), ...muros.avisos, ...(pilares?.avisos ?? []), ...escaleras.avisos, ...deDetalles.avisos);
   const conocidos = new Set(detalles.map((x) => x.id));
   const raros = [...(p.planos?.detalles?.quitados ?? []), ...(p.planos?.detalles?.anadidos ?? [])].filter((x) => !conocidos.has(x));
   if (raros.length) avisos.push(`No hay ningún detalle constructivo con ese nombre: ${raros.join(", ")}.`);

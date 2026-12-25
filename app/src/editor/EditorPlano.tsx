@@ -58,6 +58,7 @@ type OrigenArmado = Extract<OrigenPlano, { tipo: "armado" }>;
 const ID_COMPROBACION: Record<OrigenArmado["de"], (p: ParteArmada) => string> = {
   pilares: (p) => p.pieza,
   muros: (p) => p.pieza,
+  escaleras: (p) => p.pieza,
   zapatas: (p) => (p.clave.startsWith("ZK:") ? idZapataCorrida(p.pieza) : p.clave.startsWith("ZC:") ? idCombinada(p.pieza) : idZapata(p.pieza)),
   encepados: (p) => (p.clave.startsWith("EC:") ? idEncepadoCorrido(p.pieza) : idEncepado(p.pieza)),
 };
@@ -265,6 +266,7 @@ const PIEZAS = [
   ["losas", "Forjado"],
   ["panos", "Forjado"],
   ["barras", "Barra"],
+  ["escaleras", "Escalera"],
 ] as const;
 
 function DePieza({ id, sitio, planta, onCerrar }: Comun & { id: string }) {
@@ -299,6 +301,7 @@ function parteDe(armado: ArmadoProyecto | undefined, de: OrigenArmado, p: ParteO
   };
   if (de.de === "pilares") return con(null, "pilares", `Pilar ${p.pieza}`);
   if (de.de === "muros") return con(null, "muros", `Muro ${p.pieza}`);
+  if (de.de === "escaleras") return con(null, "escaleras", `Escalera ${p.pieza}`, { ...(armado?.escaleras?.[p.pieza]?.rellano ? { lados: true } : {}), ...(armado?.escaleras?.[p.pieza]?.viga ? { viga: true } : {}) });
   if (de.de === "encepados") return p.clave.startsWith("EC:") ? con({ tipo: "encepadoCorrido" }, "encepadoCorrido", `Encepado del muro ${p.pieza}`, { muro: p.pieza }) : con({ tipo: "encepado" }, "encepado", `Encepado de ${p.pieza}`);
   if (p.clave.startsWith("ZK:")) return con({ tipo: "zapataCorrida" }, "zapataCorrida", `Zapata del muro ${p.pieza}`, { muro: p.pieza });
   if (p.clave.startsWith("ZC:")) return con({ tipo: "zapataCombinada", id: p.pieza }, "zapataCombinada", `Zapata combinada ${p.pieza}`, { id: p.pieza });
@@ -383,8 +386,8 @@ function DeArmado({ de, sitio, planta, conQue, onCerrar }: Comun & { de: OrigenA
             Sólo en {primera.parte.pieza}, no en {otras === 1 ? "su igual" : `sus ${otras} iguales`}
           </label>
         )}
-        <Camino id={primera.parte.clave.startsWith("VC:") ? idVigaCimentacion(primera.parte.pieza) : ID_COMPROBACION[de.de](primera.parte)} planta={deplanta ?? planta} a={de.de === "pilares" || de.de === "muros" ? "comprobacion" : "modelo"}>
-          {de.de === "pilares" || de.de === "muros" ? "Ver en Comprobación" : "Ver en Modelo"}
+        <Camino id={primera.parte.clave.startsWith("VC:") ? idVigaCimentacion(primera.parte.pieza) : ID_COMPROBACION[de.de](primera.parte)} planta={deplanta ?? planta} a={de.de === "pilares" || de.de === "muros" || de.de === "escaleras" ? "comprobacion" : "modelo"}>
+          {de.de === "pilares" || de.de === "muros" || de.de === "escaleras" ? "Ver en Comprobación" : "Ver en Modelo"}
         </Camino>
       </footer>
     </Caja>
