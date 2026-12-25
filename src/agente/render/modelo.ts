@@ -28,6 +28,7 @@ import { conMedidasEncepado, dibujoEncepado, idEncepado, type Encepado, type Enc
 import { conMedidasCombinada, geometriaCombinada, idCombinada, type ZapataCombinada } from "../../editor/combinadas.ts";
 import { objetoVigaCimentacion, vigasCimentacionDibujo, type VigaCimentacion } from "../../editor/vigasCimentacion.ts";
 import type { ZonaIncendio } from "../../comprobaciones/incendio/datos.ts";
+import { idZonaIncendio } from "../../editor/zonasIncendio.ts";
 import { dibujosCorridos, idEncepadoCorrido } from "../../editor/encepadosCorridos.ts";
 import { contornoCorrida, cortesCorridas, idZapataCorrida, muroCimentado, type ZapataCorrida } from "../../editor/zapatasCorridas.ts";
 import { puntoEnPoligono, puntoEnRegion, recorteRegionConvexo, trozosSegmento, type Region } from "../../compilador/poligonos.ts";
@@ -903,8 +904,9 @@ function capaIncendio(planta: string, zonas: readonly ZonaIncendio[] | undefined
   const r: Primitiva[] = [];
   for (const z of zonas ?? []) {
     if (z.planta !== planta) continue;
-    r.push({ tipo: "poligono", anillos: [z.contorno.map((p): Vec2 => [p[0], p[1]])], estilo: "zona-incendio" });
-    r.push({ tipo: "texto", p: puntoInterior([z.contorno]), texto: `${z.id} · R ${z.resistencia}`, tamano: 12, ancla: "medio", color: COLOR_INCENDIO, fondo: true, prioridad: 70 });
+    const objeto = idZonaIncendio(z.id);
+    r.push({ tipo: "poligono", anillos: [z.contorno.map((p): Vec2 => [p[0], p[1]])], estilo: "zona-incendio", objeto });
+    r.push({ tipo: "texto", p: puntoInterior([z.contorno]), texto: `${z.id} · R ${z.resistencia}`, tamano: 12, ancla: "medio", color: COLOR_INCENDIO, fondo: true, prioridad: 70, objeto });
   }
   return r;
 }

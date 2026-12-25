@@ -38,6 +38,7 @@ import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../edit
 import { seccionDeMadera } from "../../../src/editor/madera.ts";
 import { OPCIONES_R } from "../../../src/editor/maderaDatos.ts";
 import { R_ZONA_DEFECTO } from "../../../src/editor/dibujo/zonaIncendio.ts";
+import { idZonaIncendio, zonasDePlanta } from "../../../src/editor/zonasIncendio.ts";
 import type { Resistencia } from "../../../src/comprobaciones/incendio/datos.ts";
 import { rotuloCota } from "../../../src/agente/render/ejes.ts";
 import { cota, fmt, plural } from "../fmt.ts";
@@ -504,7 +505,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
               <span>
                 <NombreCampo texto="nombre" />
               </span>
-              <input className="sel" aria-label="Nombre de la zona" value={t.zonaIncendio?.nombre ?? ""} placeholder="Garaje" onChange={(x) => setPlantillas({ ...t, zonaIncendio: { ...t.zonaIncendio, nombre: x.target.value || undefined } })} />
+              <input className="sel texto" aria-label="Nombre de la zona" value={t.zonaIncendio?.nombre ?? ""} placeholder="Garaje" onChange={(x) => setPlantillas({ ...t, zonaIncendio: { ...t.zonaIncendio, nombre: x.target.value || undefined } })} />
             </label>
             <label className="campo">
               <span>
@@ -518,7 +519,19 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
                 ))}
               </select>
             </label>
-            <p className="nota">Las piezas de dentro toman su resistencia; la que queda entre dos, la mayor. No cambia el cálculo. Se corrige o se quita en «Obra», Incendio.</p>
+            <p className="nota">Las piezas de dentro toman su resistencia; la que queda entre dos, la mayor. No cambia el cálculo.</p>
+          </div>
+        </Seccion>
+      )}
+      {h === "zonaIncendio" && zonasDePlanta(ctrl.obra, planta).length > 0 && (
+        <Seccion titulo={`Zonas de ${planta}`} valor={zonasDePlanta(ctrl.obra, planta).length}>
+          <p className="nota">Un clic en una deja de dibujar y la elige, para cambiarla o quitarla.</p>
+          <div className="fichas">
+            {zonasDePlanta(ctrl.obra, planta).map((z) => (
+              <button key={z.id} type="button" onClick={() => corregir(idZonaIncendio(z.id))} title={`Elegir la zona «${z.id}»`}>
+                {z.id} · R {z.resistencia}
+              </button>
+            ))}
           </div>
         </Seccion>
       )}

@@ -177,3 +177,15 @@ El aislamiento que necesita cada tramo de pilar, vano de viga y barra de acero p
 - **IN3-e:** entre dos filas, la de arriba; con μfi < 0,40, la última columna; y lo de IN3-1.
 
 **Con IN3, la fase IN tiene los tres materiales.** Queda lo de cada «No hace», la planta coloreada por su R y la tabla 3.1 como ayuda.
+
+## 10. Las zonas dibujadas, editables (2026-12-25)
+
+De la prueba de uso: una zona de incendio ya dibujada no se podía elegir, y sólo se cambiaba en Datos de la obra. El cálculo y las comprobaciones no cambian.
+
+- **Se elige** en la planta de Modelo por su rótulo o su contorno, en el navegador («Zonas de incendio») y desde la propia herramienta, que lista las de la planta. Por dentro no: tapa media planta y no dejaría elegir los forjados.
+- **Encima de una viga o un pilar gana la pieza;** otro clic en el mismo sitio pasa a la zona, y de una zona a la de al lado.
+- **Una ventana y Ctrl+A no las cogen:** son para piezas, y Supr se las llevaría sin querer.
+- **Propiedades** (`FichaZonaIncendio.tsx`): el nombre, la resistencia (la de varias a la vez) y «Quitar»; también Supr. Los vértices se mueven como los de un forjado.
+- **`src/editor/zonasIncendio.ts`** (puro): su id de selección, `<zona>/ZI`, y las operaciones sobre `obra.incendio.zonas`.
+
+**No hace:** Mover, Copiar, Girar y Simetría no llevan las zonas, ni se añaden vértices a una ya cerrada.

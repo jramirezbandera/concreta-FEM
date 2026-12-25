@@ -1844,6 +1844,7 @@
   - **El alzado de un muro** lleva la parrilla de cada cara con su flecha de lado a lado y los refuerzos en su recuadro, con su ancho y su rótulo (`src/planos/alzadoMuro.ts`). El banco de armado de la app enseña el mismo.
   - **`planos.despiece`** (por defecto, no) añade las tablas de barras y de acero. **Un despiece nuevo va detrás de esa opción** y, en la app, plegado.
   - Los bancos de Chrome no se han pasado.
+- **2026-12-25: las zonas de incendio, editables** (de la prueba de uso; `docs/fem3d/incendio.md` §10). Se eligen por su rótulo o su contorno (`<zona>/ZI`), tienen ficha y vértices, y Supr las quita. El cálculo no cambia. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

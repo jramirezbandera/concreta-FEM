@@ -79,10 +79,12 @@ import { conMedidasEncepado, encepadosDibujo, idEncepado, leerIdEncepado, operac
 import { FichaCorrida } from "../editor/FichaCorrida.tsx";
 import { idZapataCorrida, leerIdZapataCorrida, operacionCorridas, textoZapataCorrida } from "../../../src/editor/zapatasCorridas.ts";
 import { geometriaCombinada, leerIdCombinada, operacionCombinadas } from "../../../src/editor/combinadas.ts";
+import { FichaZonasIncendio } from "../editor/FichaZonaIncendio.tsx";
 import { FichaVigasCimentacion } from "../editor/FichaVigaCimentacion.tsx";
 import { FichaHuecos } from "../editor/FichaMuro.tsx";
 import { borrarHuecos, esIdHueco, leerIdHueco } from "../../../src/editor/muros.ts";
 import { geometriaVigaCimentacion, idVigaCimentacion, leerIdVigaCimentacion, quitarVigasCimentacion, resumenVigaCimentacion } from "../../../src/editor/vigasCimentacion.ts";
+import { idZonaIncendio, leerIdZonaIncendio, quitarZonasIncendio, zonasDePlanta } from "../../../src/editor/zonasIncendio.ts";
 import { conMedidas, geometriaZapata, idZapata, leerIdZapata, operacionZapatas, textoZapata } from "../../../src/editor/zapatas.ts";
 import { borrarAbacos, esIdAbaco, leerIdAbaco, nombreAbaco, toleranciaAbacos } from "../../../src/editor/abacos.ts";
 
@@ -295,6 +297,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
       // ZC: una zapata combinada, igual
       const zc = leerIdCombinada(ed.proyecto.armado, id);
       if (zc) return geometriaCombinada(m, zc, ed.proyecto.armado!.zapatasCombinadas![zc]!)?.planta === planta;
+      // IN: una zona de incendio, con la suya
+      const zi = leerIdZonaIncendio(ed.proyecto.obra, id);
+      if (zi) return zi.planta === planta;
       const t = tablaDe(m, id);
       const o = t ? objetosTabla(m, t).find((x) => x.id === id) : undefined;
       const ps = t && o ? DEF_TABLAS[t].plantas(o, ctx) : null;
@@ -378,6 +383,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   const encCorridosElegidos = ed && !cargas ? elegidosHerr.filter((id) => leerIdEncepadoCorrido(ed.proyecto.modelo, ed.proyecto.armado, id)) : [];
   // MU5: y las zapatas corridas de los muros (`<muro>/ZK`)
   const corridasElegidas = ed && !cargas ? elegidosHerr.filter((id) => leerIdZapataCorrida(ed.proyecto.modelo, ed.proyecto.armado, id)) : [];
+  // IN: y las zonas de incendio (`<zona>/ZI`, en `obra.incendio.zonas`)
+  const zonasElegidas = ed && !cargas ? elegidosHerr.filter((id) => leerIdZonaIncendio(ed.proyecto.obra, id)) : [];
   // MU1: los huecos de los muros (`<muro>/H<n>`, dentro de su muro: tampoco están en ninguna tabla)
   const huecosElegidos = ed && !cargas ? elegidosHerr.filter((id) => esIdHueco(ed.proyecto.modelo, id)) : [];
   const copiables = ed ? enTablas.filter((id) => COPIABLES.has(tablaDe(ed.proyecto.modelo, id)!)) : [];
@@ -448,9 +455,9 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   };
   // C-40: los oyentes de la ventana se ponen al cambiar lo que los activa, no en cada render; lo que
   // leen y cambia en cada uno (lo elegido, la selección), de esta ref
-  const ultimo = useRef({ paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, encepadosElegidos, encCorridosElegidos, vigasCimElegidas, combinadasElegidas, huecosElegidos });
+  const ultimo = useRef({ paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, encepadosElegidos, encCorridosElegidos, vigasCimElegidas, combinadasElegidas, huecosElegidos, zonasElegidas, elegidos: elegidosHerr });
   useLayoutEffect(() => {
-    ultimo.current = { paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, encepadosElegidos, encCorridosElegidos, vigasCimElegidas, combinadasElegidas, huecosElegidos };
+    ultimo.current = { paraAccion, enTablas, seleccion, abacosElegidos, zapatasElegidas, encepadosElegidos, encCorridosElegidos, vigasCimElegidas, combinadasElegidas, huecosElegidos, zonasElegidas, elegidos: elegidosHerr };
   });
   useEffect(() => {
     if (!eligiendo) return;
@@ -474,14 +481,21 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
   // de Borrar dice qué lo usa. La hoja tiene su Supr (vaciar celdas) y un diálogo abierto, el suyo.
   // También con una herramienta activa (ninguna usa Supr): lo elegido en el navegador se borra igual,
   // salvo con un punto en curso de Mover, Copiar, Girar o Simetría, que trabajan sobre lo elegido.
-  const hayEnTablas = enTablas.length > 0 || abacosElegidos.length > 0 || zapatasElegidas.length > 0 || encepadosElegidos.length > 0 || encCorridosElegidos.length > 0 || vigasCimElegidas.length > 0 || combinadasElegidas.length > 0 || huecosElegidos.length > 0;
+  const hayEnTablas = enTablas.length > 0 || abacosElegidos.length > 0 || zapatasElegidas.length > 0 || encepadosElegidos.length > 0 || encCorridosElegidos.length > 0 || vigasCimElegidas.length > 0 || combinadasElegidas.length > 0 || huecosElegidos.length > 0 || zonasElegidas.length > 0;
   useEffect(() => {
     if (estirando || conAsa || dialogo || !ed || !hayEnTablas) return;
     const tecla = (x: KeyboardEvent) => {
       if (x.key !== "Delete" || x.ctrlKey || x.metaKey || x.altKey || x.shiftKey || enCampo(x.target)) return;
       if (ctrl.editando) return;
-      const { enTablas, seleccion, abacosElegidos, zapatasElegidas, encepadosElegidos, encCorridosElegidos, vigasCimElegidas, combinadasElegidas, huecosElegidos } = ultimo.current;
+      const { enTablas, seleccion, abacosElegidos, zapatasElegidas, encepadosElegidos, encCorridosElegidos, vigasCimElegidas, combinadasElegidas, huecosElegidos, zonasElegidas } = ultimo.current;
       x.preventDefault();
+      // IN: las zonas de incendio, si no hay nada más elegido
+      if (zonasElegidas.length && zonasElegidas.length === ultimo.current.elegidos.length) {
+        const r = quitarZonasIncendio(ed.proyecto.obra, zonasElegidas);
+        if (!ed.editar(r.operacion, r.etiqueta).ok) return;
+        setElegidos([]);
+        return setHecho(`${r.etiqueta.replace(/^Quitar/, zonasElegidas.length > 1 ? "Quitadas" : "Quitada")}.`);
+      }
       // ZC: las zapatas combinadas elegidas, solas (sus pilares se quedan sin zapata)
       const combinadas = combinadasElegidas.map((id) => leerIdCombinada(ed.proyecto.armado, id)!);
       if (combinadas.length && !enTablas.length && !abacosElegidos.length && !zapatasElegidas.length && !vigasCimElegidas.length) {
@@ -696,7 +710,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           </GrupoBarra>
           <Separador />
           <GrupoBarra nombre="Zonas">
-          <Herramienta icono={Flame} nombre="Zona de incendio" corto="Incendio" activa={foto.herramienta === "zonaIncendio"} onClick={() => elegirHerramienta("zonaIncendio")} title="Zona de incendio: el contorno de una parte de la planta con otra resistencia al fuego. Las de la obra y las plantas, en Obra. Esc vuelve a Elegir" />
+          <Herramienta icono={Flame} nombre="Zona de incendio" corto="Incendio" activa={foto.herramienta === "zonaIncendio"} onClick={() => elegirHerramienta("zonaIncendio")} title="Zona de incendio: el contorno de una parte de la planta con otra resistencia al fuego. Una ya dibujada se elige por su rótulo o su contorno. Esc vuelve a Elegir" />
           </GrupoBarra>
           <Separador />
           <GrupoBarra nombre="Editar">
@@ -962,6 +976,8 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
               <FichaCorrida id={corridasElegidas[0]!} />
             ) : !cargas && modeloEd && vigasCimElegidas.length && vigasCimElegidas.length === elegidos.length ? (
               <FichaVigasCimentacion ids={vigasCimElegidas} />
+            ) : !cargas && modeloEd && zonasElegidas.length && zonasElegidas.length === elegidos.length ? (
+              <FichaZonasIncendio ids={zonasElegidas} />
             ) : !cargas && modeloEd && huecosElegidos.length && huecosElegidos.length === elegidos.length ? (
               <FichaHuecos ids={huecosElegidos} />
             ) : elegidos.length > 1 ? (
@@ -1036,6 +1052,7 @@ function Objetos({ tablas, zapatas: conZapatas = false }: { tablas: NombreTabla[
   const [epAbierto, setEpAbierto] = useState(false);
   const [vcAbierto, setVcAbierto] = useState(false);
   const [zkAbierto, setZkAbierto] = useState(false);
+  const [ziAbierto, setZiAbierto] = useState(false);
   const m = ed?.proyecto.modelo;
   const armadoZap = conZapatas ? ed?.proyecto.armado?.zapatas : undefined;
   const zapatas = useMemo(() => {
@@ -1080,6 +1097,9 @@ function Objetos({ tablas, zapatas: conZapatas = false }: { tablas: NombreTabla[
       .map((id) => ({ id, objeto: idVigaCimentacion(id), v: vs[id]!, planta: geometriaVigaCimentacion(m, armadoEntero, id)?.planta ?? null, resumen: resumenVigaCimentacion(armadoEntero, vs[id]!) }));
     return { total: todas.length, aqui: todas.filter((x) => planta === null || x.planta === planta) };
   }, [m, armadoEntero, planta]);
+  // IN: y las zonas de incendio de la obra, en su planta
+  const obraZonas = conZapatas ? ed?.proyecto.obra : undefined;
+  const zonas = { total: obraZonas?.incendio?.zonas?.length ?? 0, aqui: planta === null ? (obraZonas?.incendio?.zonas ?? []) : zonasDePlanta(obraZonas, planta) };
   const porTabla = useMemo(() => {
     if (!m) return null;
     const ctx = contexto(m);
@@ -1314,6 +1334,44 @@ function Objetos({ tablas, zapatas: conZapatas = false }: { tablas: NombreTabla[
               </button>
             ))}
           {vcAbierto && !vigasCim.aqui.length && <p className="nota">Ninguna en {planta}: están en la planta donde arrancan sus pilares.</p>}
+        </div>
+      )}
+      {zonas.total > 0 && (
+        <div className="arbol-grupo" data-abierto={ziAbierto} data-zonas-incendio>
+          <button type="button" className="arbol-fila" aria-expanded={ziAbierto} onClick={() => setZiAbierto((a) => !a)}>
+            <ChevronRight size={14} className="giro" aria-hidden="true" />
+            <span className="ico">
+              <Flame size={15} />
+            </span>
+            Zonas de incendio
+            <span className="n">{zonas.aqui.length === zonas.total ? zonas.total : `${zonas.aqui.length} de ${zonas.total}`}</span>
+          </button>
+          {ziAbierto &&
+            zonas.aqui.map((x, _, vistos) => (
+              <button
+                key={x.id}
+                type="button"
+                className="arbol-fila sub"
+                data-on={elegidos.includes(idZonaIncendio(x.id))}
+                title={`Zona de incendio «${x.id}», de ${x.planta}: R ${x.resistencia}`}
+                onMouseDown={(ev) => ev.shiftKey && ev.preventDefault()}
+                onClick={(ev) => {
+                  const r = eleccionLista(
+                    vistos.map((v) => idZonaIncendio(v.id)),
+                    elegidos,
+                    ancla.current,
+                    idZonaIncendio(x.id),
+                    { ctrl: ev.ctrlKey || ev.metaKey, mayus: ev.shiftKey },
+                  );
+                  ancla.current = r.ancla;
+                  setElegidos(r.elegidos);
+                }}
+              >
+                <span className="truncate">{x.id}</span>
+                <span className="n">R {x.resistencia}</span>
+              </button>
+            ))}
+          {ziAbierto && !zonas.aqui.length && <p className="nota">Ninguna en {planta}.</p>}
         </div>
       )}
     </Seccion>

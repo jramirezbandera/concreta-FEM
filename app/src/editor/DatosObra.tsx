@@ -564,7 +564,7 @@ export function DatosObra({ pedido }: { pedido: PedidoGestor }) {
             </div>
           ))}
         </div>
-        <p className="acc-fuente mt-4">Una parte de una planta con otra R (un garaje, un local) se dibuja con «Zona de incendio», en Modelo.</p>
+        <p className="acc-fuente mt-4">Una parte de una planta con otra R (un garaje, un local) se dibuja con «Zona de incendio», en Modelo; allí, un clic en su rótulo la elige para cambiarla.</p>
       </Parte>
 
       <Parte id="cimentacion" titulo="Terreno y zapatas" texto="Del estudio geotécnico. Cuenta en la comprobación de las zapatas y, si las mete en él, en el cálculo.">

@@ -1,8 +1,8 @@
 /**
  * La herramienta «Zona de incendio» (IN-h, `docs/fem3d/incendio.md`): un polígono en la planta con su
  * nombre y su resistencia al fuego («Garaje», R 120). Las piezas de dentro toman su R; la que queda entre
- * dos, la mayor. Va a `obra.incendio.zonas` (fuera del modelo y de la huella: no recalcula) y se cambia o
- * se quita en Datos de la obra, Incendio.
+ * dos, la mayor. Va a `obra.incendio.zonas` (fuera del modelo y de la huella: no recalcula). Se cambia y
+ * se quita en Propiedades al elegirla (`src/editor/zonasIncendio.ts`) o en Datos de la obra, Incendio.
  *
  * Puro: sin IO.
  */

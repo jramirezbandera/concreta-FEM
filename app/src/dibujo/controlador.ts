@@ -69,6 +69,7 @@ import { cotasPorId, forjadoEn3D } from "../../../src/editor/pendiente.ts";
 import { cotaPlano, inclinacionFisico, planoDeLosa, type InclinacionFisico } from "../../../src/compilador/inclinacion.ts";
 import { esEditar, medidaEditar } from "../../../src/editor/dibujo/editar.ts";
 import { asas, moverAsa, type Asa } from "../../../src/editor/transformar.ts";
+import { asasZonaIncendio, moverAsaZona, nombreZonaElegida } from "../../../src/editor/zonasIncendio.ts";
 import { leerEntrada, resolverEntrada } from "../../../src/editor/dibujo/teclado.ts";
 import { fuente, textoConHalo, type Colores } from "../vistas/motor.ts";
 import type { Dibujo2D } from "../vistas/vista2d.ts";
@@ -235,7 +236,7 @@ export class ControladorDibujo {
   /** V2c-3: el último clic de elegir con una herramienta de editar esperando elección llevaba Ctrl (suma; no confirma). */
   private ctrlEleccion = false;
   /** V2c-3: los vértices de lo elegido en una planta, el que está bajo el cursor y el cogido. */
-  private asasCache: { planta: string; elegidos: readonly string[]; lista: Asa[] } | null = null;
+  private asasCache: { planta: string; elegidos: readonly string[]; obra: ObraProyecto | undefined; lista: Asa[] } | null = null;
   private asaBajo: Asa | null = null;
   private asaActiva: Asa | null = null;
   /** BN3: el eje y la profundidad de cada alzado, por su clave. */
@@ -960,9 +961,10 @@ export class ControladorDibujo {
   private asasDe(planta: string): Asa[] {
     if (this.herramienta !== "elegir" || !this.modelo || !this.elegidos.length || this.elegidos.length > MAX_ASAS) return [];
     const c = this.asasCache;
-    if (c && c.planta === planta && c.elegidos === this.elegidos) return c.lista;
-    const lista = asas(this.modelo, this.elegidos, planta);
-    this.asasCache = { planta, elegidos: this.elegidos, lista };
+    if (c && c.planta === planta && c.elegidos === this.elegidos && c.obra === this.obra) return c.lista;
+    // IN: y los de las zonas de incendio, que van en la obra
+    const lista = [...asas(this.modelo, this.elegidos, planta), ...asasZonaIncendio(this.obra, this.elegidos, planta)];
+    this.asasCache = { planta, elegidos: this.elegidos, obra: this.obra, lista };
     return lista;
   }
 
@@ -997,7 +999,8 @@ export class ControladorDibujo {
     if (!a) return null;
     // M-22: con mayúscula inicial, como los demás avisos de la herramienta
     // AC: en un ábaco rectangular, el vértice va con el opuesto fijo y el lado, en paralelo
-    const que = a.ruta[0] === "abaco" ? (a.ruta[1] === "lado" ? `Un lado del ábaco ${nombreAbaco(a.id)}` : `Una esquina del ábaco ${nombreAbaco(a.id)}`) : a.ruta[0] === "reticular" ? `El punto de paso de los nervios de ${a.id}` : a.ruta[0] === "escalera" ? (a.ruta[1] === "esquina" ? `${a.id}, entera` : a.ruta[1] === "fondo" ? `El fondo del rellano de ${a.id}` : `El costado de ${a.id}`) : a.coleccion === "pilares" ? `${a.id} (su punto fijo)` : a.ruta[0] === "x" ? a.id : `Un vértice de ${a.id}`;
+    const zona = nombreZonaElegida(this.obra, a.id);
+    const que = zona !== null ? `Un vértice de la zona «${zona}»` : a.ruta[0] === "abaco" ? (a.ruta[1] === "lado" ? `Un lado del ábaco ${nombreAbaco(a.id)}` : `Una esquina del ábaco ${nombreAbaco(a.id)}`) : a.ruta[0] === "reticular" ? `El punto de paso de los nervios de ${a.id}` : a.ruta[0] === "escalera" ? (a.ruta[1] === "esquina" ? `${a.id}, entera` : a.ruta[1] === "fondo" ? `El fondo del rellano de ${a.id}` : `El costado de ${a.id}`) : a.coleccion === "pilares" ? `${a.id} (su punto fijo)` : a.ruta[0] === "x" ? a.id : `Un vértice de ${a.id}`;
     return `${que}: el punto nuevo (clic, o «x; y», «@dx; dy» e Intro)${a.coleccion === "pilares" ? "; con Ctrl, sin sus vigas" : ""}. Esc lo suelta.`;
   }
 
@@ -1014,12 +1017,13 @@ export class ControladorDibujo {
   private dejarAsa(q: Vec2, solo: boolean): string | null {
     const a = this.asaActiva;
     if (!a || !this.modelo) return "No hay ningún vértice cogido.";
-    const r = moverAsa(this.modelo, a, q, !solo, this.toleranciaAbacos);
+    const zona = nombreZonaElegida(this.obra, a.id);
+    const r = zona !== null ? moverAsaZona(this.obra, a, q) : moverAsa(this.modelo, a, q, !solo, this.toleranciaAbacos);
     if (!r.ok) {
       this.cambiar({ error: r.mensaje });
       return r.mensaje;
     }
-    const etiqueta = a.ruta[0] === "abaco" ? `Cambiar el ábaco ${nombreAbaco(a.id)}` : a.ruta[0] === "reticular" ? `Mover los nervios de ${a.id}` : a.ruta[0] === "escalera" ? (a.ruta[1] === "esquina" ? `Mover ${a.id}` : a.ruta[1] === "fondo" ? `Cambiar el rellano de ${a.id}` : `Cambiar el ancho de ${a.id}`) : `Mover ${a.coleccion === "pilares" || a.ruta[0] === "x" ? a.id : `un vértice de ${a.id}`}${solo && a.coleccion === "pilares" ? ", sin sus vigas" : ""}`;
+    const etiqueta = zona !== null ? `Mover un vértice de la zona de incendio «${zona}»` : a.ruta[0] === "abaco" ? `Cambiar el ábaco ${nombreAbaco(a.id)}` : a.ruta[0] === "reticular" ? `Mover los nervios de ${a.id}` : a.ruta[0] === "escalera" ? (a.ruta[1] === "esquina" ? `Mover ${a.id}` : a.ruta[1] === "fondo" ? `Cambiar el rellano de ${a.id}` : `Cambiar el ancho de ${a.id}`) : `Mover ${a.coleccion === "pilares" || a.ruta[0] === "x" ? a.id : `un vértice de ${a.id}`}${solo && a.coleccion === "pilares" ? ", sin sus vigas" : ""}`;
     const error = this.aplicar({ operacion: r.operacion, etiqueta, ...(r.elegidos ? { elegir: r.elegidos } : {}) });
     if (error) {
       this.cambiar({ error });
@@ -1506,7 +1510,7 @@ export class ControladorDibujo {
     if (this.herramienta === "elegir" && this.asaActiva) {
       const q = a?.p ?? this.cursorQ;
       partes.push(`Δ ${rotuloCota(q[0] - this.asaActiva.p[0])}; ${rotuloCota(q[1] - this.asaActiva.p[1])} m`);
-    } else if (this.herramienta === "elegir" && this.asaBajo) partes.push(`Vértice de ${this.asaBajo.id} · clic para moverlo`);
+    } else if (this.herramienta === "elegir" && this.asaBajo) partes.push(`Vértice de ${nombreZonaElegida(this.obra, this.asaBajo.id) ?? this.asaBajo.id} · clic para moverlo`);
     const k = this.herramienta === "elegir" && this.ladoBajo ? this.cotasPilar(planta)?.cotas.find((x) => x.lado === this.ladoBajo) : null;
     if (k) partes.push(`Cota ${nombreCota(k)}: ${k.texto} m · clic para cambiarla`);
     else if (this.herramienta === "elegir" && this.cotaBajo) {

@@ -373,16 +373,50 @@ export interface Eleccion {
 /**
  * `tras`: lo elegido hasta ahora. Si es una carga que está exactamente encima de otras (dos en el mismo
  * paño), el clic da la siguiente: sólo se podía elegir la primera.
+ *
+ * Una zona de incendio tapa media planta y su contorno suele ir por el eje de las vigas: se elige por su
+ * rótulo o por su contorno, nunca por dentro. En el contorno gana a los forjados, pero no a las demás
+ * piezas; otro clic en el mismo sitio pasa de la pieza a la zona (y de una zona a la de al lado).
  */
 export function objetoEn(e: Escena, q: Vec2, radio: number, admite?: (objeto: string) => boolean, tras?: string): string | null {
-  let mejor: { objeto: string; prioridad: number; medida: number; carga: boolean } | null = null;
+  const pieza = piezaEn(e, q, radio, admite, tras);
+  const zonas = zonasEn(e, q, radio, admite);
+  if (!zonas.length) return pieza?.objeto ?? null;
+  const rotulo = zonas.some((z) => z.rotulo);
+  const ids = zonas.filter((z) => !rotulo || z.rotulo).map((z) => z.objeto);
+  const lista = !pieza ? ids : rotulo ? [...ids, pieza.objeto] : pieza.superficie ? ids : [pieza.objeto, ...ids];
+  return lista[(tras === undefined ? 0 : lista.indexOf(tras) + 1) % lista.length]!;
+}
+
+/** Lo que cubre un forjado entero: detrás del contorno de una zona de incendio. */
+const SUPERFICIES: ReadonlySet<Estilo> = new Set<Estilo>(["losa", "losa-reticular", "pano", "pano-viguetas", "vigueta", "nervio", "faldon", "forjado-direccion", "forjado-pendiente"]);
+
+/** Las zonas de incendio con el rótulo o el contorno bajo q: primero las que lo contienen, después la más cercana. */
+function zonasEn(e: Escena, q: Vec2, radio: number, admite?: (objeto: string) => boolean): { objeto: string; rotulo: boolean }[] {
+  const px = radio / RADIO_CLIC;
+  const r = new Map<string, { objeto: string; rotulo: boolean; dentro: boolean; d: number }>();
+  for (const p of e.primitivas) {
+    if (p.tipo !== "poligono" || p.estilo !== "zona-incendio" || p.objeto === undefined || (admite && !admite(p.objeto))) continue;
+    const c = p.anillos[0]!;
+    let d = Infinity;
+    for (let i = 0; i < c.length; i++) d = Math.min(d, distanciaSegmento(q, c[i]!, c[(i + 1) % c.length]!));
+    // El rótulo va centrado en su punto: ~6,5 px por carácter de 12 px
+    const rotulo = e.primitivas.some((t) => t.tipo === "texto" && t.objeto === p.objeto && Math.abs(q[0] - t.p[0]) <= (t.texto.length * 3.25 + 4) * px && Math.abs(q[1] - t.p[1]) <= (t.tamano / 2 + 4) * px);
+    if (rotulo || d <= radio) r.set(p.objeto, { objeto: p.objeto, rotulo, dentro: dentro(q, c), d });
+  }
+  return [...r.values()].sort((a, b) => Number(b.dentro) - Number(a.dentro) || a.d - b.d);
+}
+
+/** La pieza (todo menos las zonas de incendio) bajo q, y si es sólo la superficie de un forjado. */
+function piezaEn(e: Escena, q: Vec2, radio: number, admite?: (objeto: string) => boolean, tras?: string): { objeto: string; superficie: boolean } | null {
+  let mejor: { objeto: string; prioridad: number; medida: number; carga: boolean; superficie: boolean } | null = null;
   let iguales: string[] = [];
-  const proponer = (objeto: string | undefined, prioridad: number, medida: number, estilo: string) => {
+  const proponer = (objeto: string | undefined, prioridad: number, medida: number, estilo: Estilo) => {
     if (!objeto || (admite && !admite(objeto))) return;
     const carga = estilo.startsWith("carga-");
     const empate = !!mejor && prioridad === mejor.prioridad && Math.abs(medida - mejor.medida) <= 1e-9 * Math.max(1, medida);
     if (empate && carga && mejor!.carga && !iguales.includes(objeto)) iguales.push(objeto);
-    if (!mejor || prioridad > mejor.prioridad || (empate ? carga && !mejor.carga : prioridad === mejor.prioridad && medida < mejor.medida)) [mejor, iguales] = [{ objeto, prioridad, medida, carga }, [objeto]];
+    if (!mejor || prioridad > mejor.prioridad || (empate ? carga && !mejor.carga : prioridad === mejor.prioridad && medida < mejor.medida)) [mejor, iguales] = [{ objeto, prioridad, medida, carga, superficie: SUPERFICIES.has(estilo) }, [objeto]];
   };
   for (const p of e.primitivas) {
     switch (p.tipo) {
@@ -401,6 +435,7 @@ export function objetoEn(e: Escena, q: Vec2, radio: number, admite?: (objeto: st
         }
         break;
       case "poligono":
+        if (p.estilo === "zona-incendio") break;
         if (dentroAnillos(q, p.anillos)) proponer(p.objeto, 1, areaAbs(p.anillos[0]!), p.estilo);
         else if (admite && p.objeto !== undefined && admite(p.objeto)) {
           // Con un filtro (Comprobación: sólo los pilares), lo que se quiere es pequeño: un clic junto a
@@ -415,8 +450,8 @@ export function objetoEn(e: Escena, q: Vec2, radio: number, admite?: (objeto: st
     }
   }
   const k = tras === undefined ? -1 : iguales.indexOf(tras);
-  if (k >= 0) return iguales[(k + 1) % iguales.length]!;
-  return mejor ? (mejor as { objeto: string }).objeto : null;
+  if (k >= 0) return { objeto: iguales[(k + 1) % iguales.length]!, superficie: false };
+  return mejor;
 }
 
 /** El objeto bajo un punto, ya resaltado (null si no hay ninguno). Con `admite`, sólo los que admite. */
@@ -477,7 +512,8 @@ function segmentoToca(a: Vec2, b: Vec2, c: Caja): boolean {
 /**
  * Los objetos de una ventana (m): con «dentro», los que tienen todo lo dibujado dentro de ella (de
  * izquierda a derecha, como CYPECAD y AutoCAD); con «toca», los que tienen algo dentro o la cortan
- * (de derecha a izquierda). En el orden de la escena. Los ejes de replanteo, por sus burbujas.
+ * (de derecha a izquierda). En el orden de la escena. Los ejes de replanteo, por sus burbujas. Las zonas de
+ * incendio, no: una ventana es para piezas, y con ella Supr se las llevaría sin querer.
  */
 export function elegirVentana(e: Escena, c: Caja, modo: "dentro" | "toca", admite?: (objeto: string) => boolean): string[] {
   const en = (q: Vec2) => q[0] >= c[0] && q[0] <= c[2] && q[1] >= c[1] && q[1] <= c[3];
@@ -496,7 +532,7 @@ export function elegirVentana(e: Escena, c: Caja, modo: "dentro" | "toca", admit
   for (const p of e.primitivas) {
     if (!("objeto" in p) || p.objeto === undefined || p.tipo === "texto") continue;
     if (admite && !admite(p.objeto)) continue;
-    if (p.tipo === "linea" && p.estilo === "eje") continue;
+    if ((p.tipo === "linea" && p.estilo === "eje") || (p.tipo === "poligono" && p.estilo === "zona-incendio")) continue;
     if (p.tipo === "marca" || p.tipo === "flecha") {
       marcar(p.objeto, en(p.p));
       continue;
