@@ -299,7 +299,7 @@ Las láminas del armado de los forjados, entre los replanteos y los pórticos. E
 
 ### 10.5 Lo que no hace
 
-- Los forjados de viguetas no llevan plano: el programa no calcula su armado (se avisa).
+- Los forjados de viguetas y de chapa no llevaban plano: desde el 2026-12-25, el suyo (§19).
 - La armadura base no se despieza ni entra en el acero de la lámina (PL-h, PL6).
 - Una barra que pasa de un faldón a otro no lleva su doblez: lo dice una nota.
 - Si la planta va en dos zonas, cada armadura va en las dos, aunque en una no haya barras.
@@ -458,8 +458,7 @@ Se guardan en `planos`, y siguen ahí al rehacer la lámina (`ajustes.ts`).
 
 ### 14.5 Lo que no hace
 
-- Mover una vista, un pórtico o un cuadro, ni pasarlos de lámina.
-- Mover una cota.
+- (Mover una vista, un pórtico, un cuadro o una cota, y pasarlos de lámina: hecho, §20.)
 - Aceptar un borrador pieza a pieza.
 
 ## 15. El banco de detalles constructivos, hecho (2026-12-24)
@@ -495,7 +494,7 @@ Los 42 detalles de la primera tanda (§11), dibujados de nuevo con las capas, la
 
 - Tomar datos de la obra (el canto, el hormigón): son iguales en todas.
 - Detalles propios del despacho.
-- Las piscinas, las reformas, los forjados de viguetas, la madera y las cruces de punzonamiento.
+- (Las piscinas, las reformas, los forjados de viguetas, la madera y el punzonamiento: hechos, §21.)
 
 ## 16. El armado de los muros se entiende, y el despiece es opcional (2026-12-25)
 
@@ -570,3 +569,51 @@ Pedidos por el usuario (§11) y decididos con él: salen solos, se quitan o se a
 - **En el cine queda algún rótulo pisado** en los enlaces de 17 cm entre un pilar y su refuerzo; la lámina lo avisa.
 
 **De PL8 quedan** las plantas de cubierta (faldones) y la tabla de perfiles de toda la obra.
+
+## 19. Los forjados de viguetas y de chapa colaborante, hechos (2026-12-25)
+
+El primero de los tres huecos que quedaban en lo ya hecho. El cálculo, las comprobaciones y lo que propone `fem armar` no cambian.
+
+- **Una lámina por planta,** «Forjados de viguetas» (`src/planos/viguetas.ts`): las viguetas por su eje, cada negativo con la barra dibujada, la flecha del ancho en que van los iguales, su rótulo («1Ø12 en 16 viguetas L=207») y lo que pasa a cada lado del eje del apoyo. En una chapa, además, las filas de puntales.
+- **En los cuadros,** la sección de cada tipo de forjado a 1:10, sobre los apoyos y en el vano, con su armado escrito. En una chapa, que manda la ficha del fabricante.
+- **Lo que lleva cada barra sale de su despiece** (`src/comprobaciones/despieceViguetas.ts`), no del plano.
+- **Se edita desde el plano,** con un clic, como los demás forjados.
+- **Sale con «BORRADOR»** si algún forjado suyo no está comprobado o no cumple. Los que no tienen armado, o una placa dada por su sección, se avisan y no se dibujan.
+
+**Las reglas de los negativos, por confirmar por el usuario (PL-V):**
+
+- **PL-Va, el largo:** desde la cara del apoyo, un cuarto de la luz (0,3 en una chapa) o su anclaje, si es más; y el canto del forjado, por el decalaje. Al alza a 5 cm.
+- **PL-Vb, entre dos forjados que se siguen:** una sola barra si los dos llevan la misma; si no, cada uno la suya, anclada en el otro. Los dos de un vano corto que se pisan son una sola.
+- **PL-Vc, en un apoyo extremo:** con patilla, hasta el borde del hormigón. En un voladizo, hasta la punta.
+
+**No hace:** las metálicas y las de madera (van con su sección en el replanteo) ni la malla de la capa, que va escrita.
+
+Pruebas: `viguetas.test.ts`. Miradas las láminas del muestrario, con el hueco del núcleo, y de una planta girada 20°.
+
+## 20. Mover vistas, cuadros y cotas, hecho (2026-12-25)
+
+- **En Documentos, «Retocar»** tiene dos herramientas: «Rótulos y cotas» y «Vistas». Se arrastran, con las flechas van de milímetro en milímetro (con Mayús, de diez en diez) y el doble clic los devuelve a su sitio.
+- **Una vista se pasa a otra lámina** de las suyas, o a una nueva, y los cuadros y los títulos de las dos cambian con ella. Si no cabe, se dice y se queda donde estaba. Vale en los pórticos, los muros, la cimentación, las escaleras, los alzados y los detalles.
+- **Un cuadro se mueve por su lámina.** El cuadro de pilares, también.
+- **Se guarda en el proyecto:** `planos.movidos` y `planos.vistas`, por la pieza que nombran, así que siguen ahí al rehacer los planos. Si lo movido pisa otra cosa, la lámina lo avisa.
+- **De paso:** dos láminas de pórticos de una misma planta podían llevar el mismo nombre interno.
+
+Pruebas: `mover.test.ts` y la de Documentos. Sin nada movido, las láminas de cinco ejemplos salen como antes.
+
+## 21. Los detalles que faltaban, hechos (2026-12-25)
+
+El banco pasa de 42 a 65 detalles, con cinco familias nuevas y las reglas de §15.2.
+
+| Familia | Cuáles | Cuándo salen solos |
+|---|---|---|
+| **Punzonamiento** | los cercos, y la cruceta de un pilar de acero | con cercos de punzonamiento; con una placa que lleve cruceta |
+| **Forjado de viguetas** | sección, viga plana, viga de canto, apoyo extremo, borde, hueco con brochales, viguetas metálicas y chapa | por el tipo del forjado y la viga en que apoya; el de brochales, si tiene huecos |
+| **Madera** | vigueta en un muro, vigueta colgada, pie de pilar, cumbrera y alero | por las piezas de madera que se tocan así |
+| **Piscinas** | muro con solera, coronación y paso de un tubo | nunca |
+| **Reformas** | hueco en un muro de carga, barras ancladas, pilar encamisado, capa sobre viguetas de madera y recalce por bataches | nunca |
+
+- **Lo que el programa no calcula** (las uniones de madera, la cruceta, los conectores) lo dice cada detalle.
+- **Escrito de memoria, para que lo repase el usuario:** las proporciones de buena práctica en madera (la altura del estribo, la caja del par) y el orden de las obras de reforma.
+- Pruebas: `detalles.test.ts`. En una obra real grande salen los mismos de antes, porque sus forjados son placas.
+
+**No hechos:** los bancos de Chrome y abrir el DXF en un programa de CAD.

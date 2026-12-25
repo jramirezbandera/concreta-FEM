@@ -9,7 +9,7 @@ import type { Dibujo } from "./dibujo.ts";
 import { claveMuro } from "./estado.ts";
 import { enEstantes } from "./estantes.ts";
 import type { Cuadro, FilaCuadro, Papel } from "./formato.ts";
-import { colocarEnHojas, huecoDibujo } from "./hojas.ts";
+import { colocarEnHojas, huecoDibujo, recolocar } from "./hojas.ts";
 import type { ProyectoPlanos } from "./juego.ts";
 import { cuadroAcero, type LaminaSuelta } from "./laminasPilares.ts";
 import { textoGrado } from "./materiales.ts";
@@ -60,16 +60,18 @@ export function laminasMuros(p: ProyectoPlanos, formato: Papel, material: (id: s
     const reparto = enEstantes(piezas.map((x) => x.d), W, H, 11);
     for (const i of reparto.fuera) fuera.add(piezas[i]!.m);
     const puestos = new Set<string>();
-    return reparto.hojas.map((h, i): LaminaSuelta => {
+    const grupo = numeradas ? "muros-despiece" : "muros";
+    return recolocar(reparto.hojas, piezas.map((x) => x.d), grupo, p.planos?.vistas, formato, avisos, (i) => `Una vista del muro ${piezas[i]!.m.g.muro}`).map(({ id, h }, i, hojas): LaminaSuelta => {
       const suyos = [...new Set(h.map((x) => piezas[x.i]!.m))];
       const nuevos = suyos.filter((m) => !puestos.has(m.g.muro));
       nuevos.forEach((m) => puestos.add(m.g.muro));
       const escalas = [...new Set(h.map((x) => piezas[x.i]!.escala))].sort((a, b) => b - a);
       const caras = h.some((x) => piezas[x.i]!.caras);
       return {
-        id: `muros-${numeradas ? "despiece-" : ""}${i + 1}`,
+        id,
+        grupo,
         tipo: "muros",
-        titulo: `${numeradas ? "Despiece de los muros" : "Muros"}: ${suyos.map((m) => m.g.muro).join(", ")}${reparto.hojas.length > 1 ? ` (${i + 1} de ${reparto.hojas.length})` : ""}`,
+        titulo: `${numeradas ? "Despiece de los muros" : "Muros"}: ${suyos.map((m) => m.g.muro).join(", ")}${hojas.length > 1 ? ` (${i + 1} de ${hojas.length})` : ""}`,
         escala: escalas.map((e) => `1:${e}`).join(", "),
         ventanas: colocarEnHojas(h, piezas.map((x) => x.d), formato),
         cuadros: [...cuadros(p, suyos, escalas, numeradas ? notasDespiece(suyos, caras) : notasArmado(suyos, caras), material, numeradas), ...(numeradas && nuevos.length ? [cuadroAcero(`Acero de ${nuevos.map((m) => m.g.muro).join(", ")}`, kilos(nuevos))] : [])],

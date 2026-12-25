@@ -4,7 +4,7 @@
  * los que el usuario quita o añade (`planos.detalles`). Puro: mira el modelo y el armado, sin calcular.
  */
 import type { Losa, Muro, PanoUnidireccional, Pilar, Seccion, Viga } from "../../compilador/fisico.ts";
-import { cantoDePano } from "../../compilador/vigueta.ts";
+import { cantoDePano, materialDePano, seccionDePano } from "../../compilador/vigueta.ts";
 import { pilaresEnLosa } from "../../compilador/abacos.ts";
 import { esLigera } from "../../compilador/plantaEscalera.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
@@ -18,11 +18,15 @@ import * as cim from "./cimentacion.ts";
 import * as esc from "./escaleras.ts";
 import * as forj from "./forjados.ts";
 import type { DetalleDibujado } from "./lapiz.ts";
+import * as mad from "./madera.ts";
 import * as muros from "./muros.ts";
 import * as pil from "./pilares.ts";
+import * as pis from "./piscinas.ts";
+import * as ref from "./reformas.ts";
 import * as vig from "./vigas.ts";
+import * as vgt from "./viguetas.ts";
 
-export const FAMILIAS = ["Cimentación", "Muros", "Pilares", "Pilares de acero", "Forjado reticular", "Losa maciza", "Encuentros de forjados", "Vigas", "Escaleras"] as const;
+export const FAMILIAS = ["Cimentación", "Muros", "Pilares", "Pilares de acero", "Forjado reticular", "Losa maciza", "Punzonamiento", "Forjado de viguetas", "Encuentros de forjados", "Vigas", "Escaleras", "Madera", "Piscinas", "Reformas"] as const;
 export type FamiliaDetalle = (typeof FAMILIAS)[number];
 
 export interface Detalle {
@@ -67,6 +71,16 @@ export const DETALLES: readonly Detalle[] = [
   d("Losa maciza", "maciza-seccion", "Sección de la losa maciza", forj.macizaTipo),
   d("Losa maciza", "maciza-borde", "Borde de la losa maciza", forj.macizaBorde),
   d("Losa maciza", "maciza-hueco", "Huecos en la losa maciza", forj.huecoMaciza),
+  d("Punzonamiento", "punz-cercos", "Cercos de punzonamiento", vgt.punzCercos),
+  d("Punzonamiento", "punz-cruceta", "Cruceta en un pilar de acero", vgt.punzCruceta),
+  d("Forjado de viguetas", "viguetas-seccion", "Sección del forjado de viguetas", vgt.viguetasTipo),
+  d("Forjado de viguetas", "viguetas-plana", "Viguetas en una viga plana", vgt.viguetasPlana),
+  d("Forjado de viguetas", "viguetas-canto", "Viguetas en una viga de canto", vgt.viguetasCanto),
+  d("Forjado de viguetas", "viguetas-extremo", "Viguetas en un apoyo extremo", vgt.viguetasExtremo),
+  d("Forjado de viguetas", "viguetas-borde", "Borde paralelo a las viguetas", vgt.viguetasBorde),
+  d("Forjado de viguetas", "viguetas-brochal", "Hueco con brochales, en planta", vgt.viguetasBrochal),
+  d("Forjado de viguetas", "viguetas-metalicas", "Forjado de viguetas metálicas", vgt.viguetasMetalicas),
+  d("Forjado de viguetas", "chapa-apoyo", "Chapa colaborante: apoyo y borde", vgt.chapaApoyo),
   d("Encuentros de forjados", "salto-menor", "Salto de cota menor que el canto", forj.saltoMenor),
   d("Encuentros de forjados", "salto-mayor", "Salto de cota mayor que el canto", forj.saltoMayor),
   d("Encuentros de forjados", "reticular-maciza", "Paso de reticular a losa maciza", forj.reticularMaciza),
@@ -78,6 +92,19 @@ export const DETALLES: readonly Detalle[] = [
   d("Escaleras", "escalera-entrega", "Entrega de escalera en el forjado", esc.escaleraEntrega),
   d("Escaleras", "escalera-rellano", "Quiebros en el rellano", esc.escaleraRellano),
   d("Escaleras", "escalera-seccion", "Sección de la losa de escalera", esc.escaleraSeccion),
+  d("Madera", "madera-muro", "Vigueta de madera en un muro", mad.maderaMuro),
+  d("Madera", "madera-estribo", "Vigueta colgada de una viga de madera", mad.maderaEstribo),
+  d("Madera", "madera-pie", "Pie de pilar de madera", mad.maderaPie),
+  d("Madera", "madera-cumbrera", "Cumbrera de una cubierta de madera", mad.maderaCumbrera),
+  d("Madera", "madera-alero", "Apoyo del par en el muro", mad.maderaAlero),
+  d("Piscinas", "piscina-base", "Encuentro del muro con la solera del vaso", pis.piscinaBase),
+  d("Piscinas", "piscina-coronacion", "Coronación del vaso", pis.piscinaCoronacion),
+  d("Piscinas", "piscina-paso", "Paso de un tubo por el muro del vaso", pis.piscinaPaso),
+  d("Reformas", "reforma-cargadero", "Hueco nuevo en un muro de carga", ref.reformaCargadero),
+  d("Reformas", "reforma-anclaje", "Barras ancladas en hormigón existente", ref.reformaAnclaje),
+  d("Reformas", "reforma-encamisado", "Refuerzo de pilar con camisa de hormigón", ref.reformaEncamisado),
+  d("Reformas", "reforma-capa", "Capa de hormigón sobre viguetas de madera", ref.reformaCapa),
+  d("Reformas", "reforma-recalce", "Recalce de un cimiento por bataches", ref.reformaRecalce),
 ];
 
 export interface DetalleListado {
@@ -269,6 +296,65 @@ function motivosDetalles(p: ProyectoPlanos): Map<string, string> {
         toca(enPilar && Math.abs(m.x.arriba - n.x.arriba) <= 0.01 ? "viga-canto" : "viga-escalon-abajo", par);
       }),
     );
+
+  // ─── Forjados de viguetas ───
+  const enPlanta = (planta: string, q: Vec2) => (forjados.get(planta) ?? []).some((x) => puntoEnRegion(q, region(x)));
+  for (const x of f.panos ?? []) {
+    const clase = materialDePano(f, x)?.tipo;
+    const g = (x.direccion * Math.PI) / 180;
+    const u: Vec2 = [Math.cos(g), Math.sin(g)];
+    /** Las vigas en que apoyan sus viguetas, y si el forjado sigue al otro lado. */
+    const apoyos = (f.vigas ?? []).filter((v) => v.planta === x.planta).flatMap((v) => {
+      const l = lados(v.puntos, false).find(([a, b]) => {
+        const L = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+        const m: Vec2 = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+        return Math.abs(u[0] * (b[1] - a[1]) - u[1] * (b[0] - a[0])) / L > 0.5 && [-0.4, 0.4].some((s) => puntoEnRegion([m[0] + s * u[0], m[1] + s * u[1]], region(x)));
+      });
+      if (!l) return [];
+      const m: Vec2 = [(l[0][0] + l[1][0]) / 2, (l[0][1] + l[1][1]) / 2];
+      return [{ v, sigue: [-0.4, 0.4].every((s) => enPlanta(x.planta, [m[0] + s * u[0], m[1] + s * u[1]])) }];
+    });
+    if (x.chapa) toca("chapa-apoyo", x.id);
+    else if (clase === "acero") toca("viguetas-metalicas", x.id);
+    else if (clase === "hormigon") {
+      // Una sección que no es una T es otra cosa (una placa)
+      if (seccionDePano(f, x)?.forma !== "T") continue;
+      for (const id of ["viguetas-seccion", "viguetas-extremo", "viguetas-borde"]) toca(id, x.id);
+      if (x.huecos?.length) toca("viguetas-brochal", x.id);
+      for (const { v, sigue } of apoyos) {
+        const s = seccion.get(v.seccion);
+        const h = medidasSeccion(s)?.h;
+        if (sigue && h && de(s) === "hormigon") toca(h > (cantoDePano(f, x) ?? h) + 0.01 ? "viguetas-canto" : "viguetas-plana", v.id);
+      }
+    } else if (clase === "madera") {
+      // Si apoyan encima de la viga, no cuelgan de ella
+      const debajo = new Set<string>();
+      desnivelesVigasFisico(f, 0.05, debajo);
+      for (const { v } of apoyos) if (de(seccion.get(v.seccion)) === "madera" && !debajo.has(v.id)) toca("madera-estribo", x.id);
+      const muro = (f.muros ?? []).find((m) => k(m.hasta) <= k(x.planta) && k(m.desde) > k(x.planta) && lados(m.puntos, false).some(([a, b]) => Math.abs(u[0] * (b[1] - a[1]) - u[1] * (b[0] - a[0])) > 0.5 * Math.hypot(b[0] - a[0], b[1] - a[1]) && lados(x.contorno, true).some(([c, e]) => distanciaEntreSegmentos(a, b, c, e) < m.espesor / 2 + EPS)));
+      if (muro) toca("madera-muro", x.id);
+    }
+  }
+
+  // ─── Punzonamiento ───
+  for (const [id, por] of Object.entries(A?.punzonamiento ?? {})) if (Object.keys(por ?? {}).length) toca("punz-cercos", id);
+  for (const [id, por] of Object.entries(A?.placas ?? {})) if (Object.values(por ?? {}).some((x) => x.cruceta !== undefined)) toca("punz-cruceta", id);
+
+  // ─── Madera ───
+  for (const x of f.pilares ?? []) if (x.base !== "ninguno" && de(seccion.get(x.tramos?.find((t) => t.planta === f.plantas[k(x.desde) - 1]?.id)?.seccion ?? x.seccion)) === "madera") toca("madera-pie", x.id);
+  const cota = (e: { planta: string; dz?: number }) => f.plantas.slice(Math.max(0, k(e.planta)), -1).reduce((s, x) => s + (x.altura ?? 0), 0) + (e.dz ?? 0);
+  // Los pares: las barras de madera inclinadas, de su punta de abajo a la de arriba
+  const pares = (f.barras ?? []).flatMap((b) => {
+    const [z0, z1] = [cota(b.inicio), cota(b.fin)];
+    const L = Math.hypot(b.fin.x - b.inicio.x, b.fin.y - b.inicio.y);
+    if (de(seccion.get(b.seccion)) !== "madera" || Math.abs(z1 - z0) < 0.05 || L < 0.5) return [];
+    const [bajo, alto] = z0 < z1 ? [b.inicio, b.fin] : [b.fin, b.inicio];
+    return [{ id: b.id, bajo, alto, z: Math.max(z0, z1), u: [(alto.x - bajo.x) / L, (alto.y - bajo.y) / L] as Vec2 }];
+  });
+  for (const [i, a] of pares.entries()) {
+    if (pares.slice(i + 1).some((b) => Math.abs(a.z - b.z) < EPS && Math.hypot(a.alto.x - b.alto.x, a.alto.y - b.alto.y) < 0.3 && a.u[0] * b.u[0] + a.u[1] * b.u[1] < -0.9)) toca("madera-cumbrera", a.id);
+    if (enMuro([a.bajo.x, a.bajo.y], (f.muros ?? []).filter((m) => m.hasta === a.bajo.planta), EPS)) toca("madera-alero", a.id);
+  }
 
   // ─── Las escaleras ───
   for (const e of f.escaleras ?? []) {

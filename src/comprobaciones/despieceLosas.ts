@@ -45,6 +45,8 @@ const EPS = 1e-6;
 export interface EntornoLosa {
   /** La losa, con sus huecos. */
   region: Region;
+  /** Otros forjados por los que sus barras siguen como si fueran el mismo (las viguetas que pasan de un paño al siguiente). */
+  sigue?: readonly Region[];
   /** Canto, m. */
   canto: number;
   fck: number;
@@ -106,6 +108,11 @@ const abajo = (x: number) => Math.floor(x / MODULO_BARRA + 1e-6) * MODULO_BARRA;
 const alCm = (x: number) => Math.ceil(x * 100 - 1e-6) / 100;
 const cm = (x: number) => String(Math.round(x * 100));
 
+/** El anclaje básico de una barra a fyd (`lb,rqd`), m, en un canto dado (m). */
+export function anclajeBasico(diametro: number, fck: number, datos: DatosArmado | undefined, cara: "inferior" | "superior", canto: number): number {
+  return computeAnchorage(diametro, fctmAdherencia(fck), getFyd(datos?.fyk ?? DATOS_ARMADO.fyk), cara === "superior" ? "sup" : "inf", 1000 * canto).lb_rqd / 1000;
+}
+
 /** Los tramos de la recta de un refuerzo en los que se cumple algo, en su s. */
 function intervalos(x: Pick<RefuerzoDibujado, "d" | "n">, t: number, [a, b]: readonly [number, number], anillos: readonly (readonly Vec2[])[], dentro: (q: Vec2) => boolean): [number, number][] {
   const en = (s: number): Vec2 => [s * x.d[0] + t * x.n[0], s * x.d[1] + t * x.n[1]];
@@ -126,8 +133,9 @@ export function despieceLosa(armado: Pick<ArmadoForjado, "refuerzos"> | undefine
   const fyd = getFyd(datos?.fyk ?? DATOS_ARMADO.fyk);
   const fctm = fctmAdherencia(e.fck);
   const lb = new Map(DIAMETROS.map((o) => [o, (["inf", "sup"] as const).map((c) => computeAnchorage(o, fctm, fyd, c, 1000 * e.canto).lb_rqd / 1000)] as const));
-  const anillosPropios = [e.region.contorno, ...e.region.huecos];
-  const regiones = [e.region, ...e.vecinas];
+  const suyas = [e.region, ...(e.sigue ?? [])];
+  const anillosPropios = suyas.flatMap((r) => [r.contorno, ...r.huecos]);
+  const regiones = [...suyas, ...e.vecinas];
   const anillosTodos = [...regiones.flatMap((r) => [r.contorno, ...r.huecos]), ...e.apoyos.map((a) => a.anillo)];
   const hormigon = (q: Vec2) => regiones.some((r) => puntoEnRegion(q, r)) || e.apoyos.some((a) => puntoEnPoligono(q, a.anillo));
   /** Las patillas que no caben: por diámetro y armadura, la que pide y la que cabe. */
@@ -150,7 +158,7 @@ export function despieceLosa(armado: Pick<ArmadoForjado, "refuerzos"> | undefine
 
     const enBruto = ts.map((t): { t: number; puntas: [Punta, Punta][] } => {
       const rango = [x.s[0] - ALCANCE, x.s[1] + ALCANCE] as const;
-      const propios = intervalos(x, t, rango, anillosPropios, (q) => puntoEnRegion(q, e.region));
+      const propios = intervalos(x, t, rango, anillosPropios, (q) => suyas.some((r) => puntoEnRegion(q, r)));
       const todo = intervalos(x, t, rango, anillosTodos, hormigon);
       const apoyos = e.apoyos.flatMap((a) => intervalos(x, t, rango, [a.anillo], (q) => puntoEnPoligono(q, a.anillo)).map((s) => ({ s, canto: a.canto })));
       /** Dónde acaba una barra que llega a `s` por un lado de un trozo de la losa. */

@@ -28,7 +28,7 @@ export interface ZonaPlano {
 
 export const claveOrigen = (o: OrigenPlano): string => JSON.stringify(o);
 
-const FLOJAS: ReadonlySet<string> = new Set(["reparto", "cotas", "simbolos"]);
+const FLOJAS: ReadonlySet<string> = new Set(["reparto", "cotas", "simbolos", "viguetas", "puntales"]);
 const cent = (x: number) => Math.round(x * 100) / 100;
 
 export function zonasLamina(l: Lamina): ZonaPlano[] {

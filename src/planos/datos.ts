@@ -45,8 +45,10 @@ export interface PlanosProyecto extends DatosCajetin {
   despiece?: boolean;
   /** Las láminas que no se quieren, por su id. */
   quitadas?: string[];
-  /** Los rótulos movidos a mano: cuánto, en mm de papel [derecha, arriba]. */
+  /** Lo movido a mano (rótulos, cotas, vistas y cuadros): cuánto, en mm de papel [derecha, arriba]. */
   movidos?: Record<string, [number, number]>;
+  /** Las vistas (un pórtico, un alzado, un detalle…) pasadas a otra lámina de su clase: por su nombre, el id de la lámina. Con `+1` al final, una lámina nueva. */
+  vistas?: Record<string, string>;
   /** Los detalles constructivos que se apartan de lo que toca según el modelo: los que no se quieren y los que se añaden, por su id. */
   detalles?: { quitados?: string[]; anadidos?: string[] };
   /** Los alzados por ejes: los que tocan (diagonales, pórticos de acero o de madera) salen solos. */

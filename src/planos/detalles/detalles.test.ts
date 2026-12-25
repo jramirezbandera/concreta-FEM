@@ -203,9 +203,56 @@ describe("cuándo toca cada uno", () => {
     expect(t["micropilote-encepado"]).toBe("P12-0");
   });
 
+  it("los forjados de viguetas: por su vigueta y por la viga en que apoyan", () => {
+    const V = { ancho: 0.12, bovedilla: 0.25, capa: 0.05, material: "HA" };
+    const pano = (id: string, x0: number, x1: number, o: object = {}) => ({ id, planta: "N1", contorno: rect(x0, 0, x1, 12), direccion: 0, intereje: 0.7, vigueta: V, ...o });
+    const viga = (id: string, x: number, seccion: string) => ({ id, planta: "N1", puntos: [[x, 0], [x, 12]], seccion });
+    const con = (panos: object[], o: object = {}) => tocan(edificio({ panos, vigas: [viga("V0", 0, "V30"), viga("V6", 6, "V30"), viga("V9", 9, "V50"), viga("V12", 12, "V30")], ...o } as unknown as Partial<ModeloFisico>));
+    const t = con([pano("F1", 0, 6), pano("F2", 6, 12, { huecos: [rect(10, 2, 11, 3)] })]);
+    expect(t["viguetas-seccion"]).toBe("F1 y F2");
+    expect(t["viguetas-brochal"]).toBe("F2");
+    // Las de los extremos no: el forjado no sigue
+    expect(t["viguetas-plana"]).toBe("V6");
+    expect(t["viguetas-canto"]).toBe("V9");
+    // Con las viguetas a lo largo de las vigas, ninguna las recibe
+    expect(con([pano("F1", 0, 12, { direccion: 90 })])["viguetas-plana"]).toBeUndefined();
+    for (const id of ["viguetas-metalicas", "chapa-apoyo", "madera-estribo"]) expect(t[id], id).toBeUndefined();
+    const m = con([pano("F1", 0, 6, { vigueta: undefined, seccion: "AC" }), pano("F2", 6, 12, { vigueta: undefined, intereje: 1, chapa: { perfil: "MT-60", espesor: 1, canto: 0.12, material: "HA" } })]);
+    expect(m["viguetas-metalicas"]).toBe("F1");
+    expect(m["chapa-apoyo"]).toBe("F2");
+    expect(m["viguetas-seccion"]).toBeUndefined();
+    // Una placa, dada por su sección rectangular, no es un forjado de viguetas
+    expect(con([pano("F1", 0, 6, { vigueta: undefined, seccion: "V30" })])["viguetas-seccion"]).toBeUndefined();
+  });
+
+  it("el punzonamiento, por su armado", () => {
+    const t = tocan(edificio({}, { punzonamiento: { "P6-6": { N1: { diametro: 8, ramas: 3, separacion: 150 } } }, placas: { "P0-0": { N1: { a: 300, b: 300, t: 20 } }, "P0-6": { N1: { a: 300, b: 300, t: 20, cruceta: 160 } } } } as unknown as ArmadoProyecto));
+    expect(t["punz-cercos"]).toBe("P6-6");
+    expect(t["punz-cruceta"]).toBe("P0-6");
+  });
+
+  it("la madera: el pie, la cumbrera, el alero y dónde apoyan las viguetas", () => {
+    const materiales = [{ id: "HA", tipo: "hormigon", fck: 30 }, { id: "M", tipo: "madera", clase: "GL24h" }];
+    const secciones = [{ id: "E", forma: "rectangular", b: 0.12, h: 0.24, material: "M" }];
+    const barra = (id: string, a: number[], b: number[]) => ({ id, inicio: { planta: "N1", x: a[0], y: a[1], dz: a[2] }, fin: { planta: "N1", x: b[0], y: b[1], dz: b[2] }, seccion: "E" });
+    const muro = { id: "M1", puntos: [[0, 0], [0, 12]], desde: "CIM", hasta: "N1", espesor: 0.3, material: "HA" };
+    const base = { materiales, secciones, muros: [muro], pilares: [{ id: "P", x: 6, y: 6, desde: "CIM", hasta: "N1", seccion: "E" }] } as unknown as Partial<ModeloFisico>;
+    const t = tocan(edificio({ ...base, barras: [barra("B1", [0, 3, 0], [6, 3, 2]), barra("B2", [6, 3, 2], [12, 3, 0]), barra("CORREA", [6, 0, 2], [6, 12, 2])] } as unknown as Partial<ModeloFisico>));
+    expect(t["madera-pie"]).toBe("P");
+    expect(t["madera-cumbrera"]).toBe("B1");
+    expect(t["madera-alero"]).toBe("B1");
+    const viga = { id: "V", planta: "N1", puntos: [[6, 0], [6, 12]], seccion: "E", posicion: "descolgada" };
+    const pano = { id: "F", planta: "N1", contorno: rect(0, 0, 6, 12), direccion: 0, intereje: 0.5, seccion: "E", pp: 0.4 };
+    const u = tocan(edificio({ ...base, vigas: [viga], panos: [pano] } as unknown as Partial<ModeloFisico>));
+    expect(u["madera-muro"]).toBe("F");
+    expect(u["madera-estribo"]).toBe("F");
+    // Con la viga debajo de las viguetas, no cuelgan
+    expect(tocan(edificio({ ...base, vigas: [{ ...viga, posicion: "bajo-forjado" }], panos: [pano] } as unknown as Partial<ModeloFisico>))["madera-estribo"]).toBeUndefined();
+  });
+
   it("los que el modelo no dice, nunca solos", () => {
     const solos = new Set(["1022", "edificio", "ejemplo", "madera", "muestrario", "nucleo", "vivienda", "viviendas"].flatMap((n) => Object.keys(tocan(ejemplo(n)))));
-    for (const id of ["zapatas-nivel", "losa-arriostramiento", "foso-ascensor", "viga-hueco", "escalera-arranque", "escalera-entrega", "escalera-rellano", "escalera-seccion"]) expect(solos.has(id), id).toBe(false);
+    for (const id of ["zapatas-nivel", "losa-arriostramiento", "foso-ascensor", "viga-hueco", ...DETALLES.filter((x) => x.familia === "Piscinas" || x.familia === "Reformas").map((x) => x.id), "escalera-arranque", "escalera-entrega", "escalera-rellano", "escalera-seccion"]) expect(solos.has(id), id).toBe(false);
     expect(solos.size).toBeGreaterThan(18);
   });
 });
@@ -256,7 +303,7 @@ describe("en los planos", () => {
     expect(de({ detalles: { anadidos: ["no-es"] } }).avisos.join(" ")).toMatch(/ningún detalle constructivo con ese nombre: no-es/);
   });
 
-  it("los cuarenta y dos, en cualquier hoja: ninguno fuera ni pisado", () => {
+  it("todos, en cualquier hoja: ninguno fuera ni pisado", () => {
     const todos = DETALLES.map((x) => ({ ...x, motivo: null, puesto: true }));
     for (const f of ["A3", "A2", "A1", "A0"] as const) {
       const { laminas, avisos } = laminasDetalles(todos, { formato: f });
@@ -266,7 +313,7 @@ describe("en los planos", () => {
         const r = l.ventanas.map((v) => v.rect);
         for (let a = 0; a < r.length; a++) for (let b = a + 1; b < r.length; b++) expect(r[a]![0] + r[a]![2] <= r[b]![0] || r[b]![0] + r[b]![2] <= r[a]![0] || r[a]![1] + r[a]![3] <= r[b]![1] || r[b]![1] + r[b]![3] <= r[a]![1], `${f} ${l.id}`).toBe(true);
       }
-      if (f === "A2") expect(laminas.length).toBeLessThanOrEqual(6);
+      if (f === "A2") expect(laminas.length).toBeLessThanOrEqual(8);
     }
   });
 });

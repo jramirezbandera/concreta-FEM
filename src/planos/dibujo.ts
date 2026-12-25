@@ -56,6 +56,8 @@ export const CAPAS = {
   huecos: { nombre: "EST-HUECOS", color: 7, pluma: 0.13 },
   cimentacion: { nombre: "EST-CIMENTACION", color: 2, pluma: 0.2 },
   rayado: { nombre: "EST-RAYADO", color: 8, pluma: 0.05, gris: 0.35 },
+  viguetas: { nombre: "EST-VIGUETAS", color: 8, pluma: 0.1, gris: 0.35 },
+  puntales: { nombre: "EST-PUNTALES", color: 2, pluma: 0.2, linea: "trazos" },
   armadura: { nombre: "EST-ARMADURA", color: 5, pluma: 0.4 },
   armaduraOtra: { nombre: "EST-ARMADURA-OTRA-PARTE", color: 7, pluma: 0.13, linea: "trazos" },
   reparto: { nombre: "EST-ARMADURA-REPARTO", color: 7, pluma: 0.13 },
@@ -102,9 +104,9 @@ export interface ParteOrigen {
  * De qué sale una línea o un texto, para pincharlo en la app (`zonas.ts`): un refuerzo o unos cercos de
  * una losa («L1/R3», «L1/C2»), los cercos de punzonamiento de un pilar en una planta, unas barras o unos
  * cercos de un pórtico («N1/3»), el armado de unas partes iguales (los tramos de un grupo de pilares, sus
- * zapatas o un muro) o una pieza del modelo. No sale en el DXF ni en el PDF.
+ * zapatas, un muro o las viguetas de un forjado) o una pieza del modelo. No sale en el DXF ni en el PDF.
  */
-export type OrigenPlano = { tipo: "elemento"; id: string } | { tipo: "punzonamiento"; pilar: string; planta: string } | { tipo: "barra"; portico: string; origen: OrigenVano[] } | { tipo: "armado"; de: "pilares" | "zapatas" | "muros" | "escaleras" | "encepados"; partes: ParteOrigen[]; ruta?: string } | { tipo: "pieza"; id: string };
+export type OrigenPlano = { tipo: "elemento"; id: string } | { tipo: "punzonamiento"; pilar: string; planta: string } | { tipo: "barra"; portico: string; origen: OrigenVano[] } | { tipo: "armado"; de: "pilares" | "zapatas" | "muros" | "escaleras" | "encepados" | "viguetas" | "chapas"; partes: ParteOrigen[]; ruta?: string } | { tipo: "pieza"; id: string };
 
 export interface TextoPlano {
   tipo: "texto";
@@ -138,6 +140,8 @@ export interface CotaPlano {
   h: number;
   /** Sin las líneas de referencia de `a` y `b` a la línea de cota. */
   sinReferencias?: boolean;
+  /** Su nombre, para moverla a mano (`ajustes.ts`). */
+  rotulo?: string;
 }
 
 export type Primitiva =
@@ -169,6 +173,8 @@ export interface Ventana {
   rect: [number, number, number, number];
   /** El punto del dibujo que cae en su centro, m. */
   centro: Vec2;
+  /** Una zona de una planta que no cabe entera: moverla dejaría un trozo sin dibujar. */
+  fija?: true;
 }
 
 /** Un pórtico de una lámina: lo que hace falta para cambiar su armado, y los que se dibujan con él por ser iguales. */
@@ -202,6 +208,10 @@ export interface Lamina {
   porticos?: PorticoLamina[];
   /** Lo que va en la hoja, en mm. */
   papel: Primitiva[];
+  /** Sus cuadros: qué primitivas de `papel` son de cada uno, con su nombre para moverlo. */
+  cuadros?: { clave: string; desde: number; hasta: number }[];
+  /** Las láminas entre las que se pueden pasar sus vistas llevan el mismo. */
+  grupo?: string;
   /** Por qué no es definitiva; vacía, lo es. */
   borrador: string[];
   avisos: string[];
@@ -288,7 +298,7 @@ export function partesCota(c: CotaPlano, k: number): PartesCota {
   const arriba = giroVector([0, 1], giro);
   const d = (COTA.cifra + c.h / 2) * k;
   const centro: Vec2 = c.cifra ?? [(p[0] + q[0]) / 2 + arriba[0] * d, (p[1] + q[1]) / 2 + arriba[1] * d];
-  return { lineas, p, q, texto: { tipo: "texto", capa: c.capa, p: centro, texto: c.texto, h: c.h, giro, anclaH: "centro", anclaV: "medio" } };
+  return { lineas, p, q, texto: { tipo: "texto", capa: c.capa, p: centro, texto: c.texto, h: c.h, giro, anclaH: "centro", anclaV: "medio", ...(c.rotulo ? { rotulo: c.rotulo } : {}) } };
 }
 
 // ─── Rayados ────────────────────────────────────────────────────────────────────────────────

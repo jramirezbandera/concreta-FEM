@@ -20,7 +20,7 @@ import type { Losa, ModeloFisico } from "../compilador/fisico.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import { areaConSigno, puntoEnPoligono, puntoEnRegion, trozosSegmento, type Region } from "../compilador/poligonos.ts";
 import { idElemento } from "../editor/armadoBarras.ts";
-import { giroLegible, partesCota, type CotaPlano, type Dibujo, type Vec2 } from "./dibujo.ts";
+import { giroLegible, partesCota, type CotaPlano, type Dibujo, type OrigenPlano, type Vec2 } from "./dibujo.ts";
 import { replanteo, type FondoPlanta } from "./replanteo.ts";
 import { sePisan, type Sitio } from "./rotulos.ts";
 
@@ -44,10 +44,8 @@ export interface LosaDespiezada {
 
 const region = (l: Pick<Losa, "contorno" | "huecos">): Region => ({ contorno: l.contorno as Vec2[], huecos: (l.huecos ?? []) as Vec2[][] });
 
-/** Las losas armadas de una planta con las barras de sus refuerzos. `fondo` da las huellas de lo que las sujeta. */
-export function losasDespiezadas(f: ModeloFisico, armado: ArmadoProyecto | undefined, planta: string, datos: DatosArmado | undefined): LosaDespiezada[] {
-  const losas = (f.losas ?? []).filter((l) => l.planta === planta);
-  if (!losas.some((l) => armado?.forjados?.[l.id])) return [];
+/** Lo que sujeta los bordes de los forjados de una planta: sus vigas y sus muros de hormigón y sus pilares. */
+export function apoyosPlanta(f: ModeloFisico, planta: string): EntornoLosa["apoyos"][number][] {
   // Las huellas, las mismas que dibuja el replanteo
   let huellas: Pick<FondoPlanta, "vigas" | "muros" | "pilares"> | undefined;
   replanteo(f, undefined, planta, 50, [], (c) => void (huellas = c));
@@ -61,6 +59,14 @@ export function losasDespiezadas(f: ModeloFisico, armado: ArmadoProyecto | undef
   }
   for (const m of f.muros ?? []) if (deHormigon(m.material)) for (const anillo of huellas?.muros.get(m.id) ?? []) apoyos.push({ anillo, canto: Infinity });
   for (const p of f.pilares ?? []) if (deHormigon(seccion(p.seccion)?.material)) for (const anillo of (huellas?.pilares.get(p.id) ?? []).slice(0, 1)) apoyos.push({ anillo, canto: Infinity });
+  return apoyos;
+}
+
+/** Las losas armadas de una planta con las barras de sus refuerzos. */
+export function losasDespiezadas(f: ModeloFisico, armado: ArmadoProyecto | undefined, planta: string, datos: DatosArmado | undefined): LosaDespiezada[] {
+  const losas = (f.losas ?? []).filter((l) => l.planta === planta);
+  if (!losas.some((l) => armado?.forjados?.[l.id])) return [];
+  const apoyos = apoyosPlanta(f, planta);
   const inc = inclinacionFisico(f);
   return losas.flatMap((l): LosaDespiezada[] => {
     const a = armado?.forjados?.[l.id];
@@ -218,10 +224,23 @@ export function textoRefuerzo(r: RefuerzoDespiezado, g: readonly LineaRefuerzo[]
   return `${n} ${L}${rara !== undefined ? ` pat. ${cm(rara)}` : ""}${piezas > 1 ? ` en ${piezas} piezas, solape ${cm(r.solape!)}` : ""}`;
 }
 
-export function dibujoRefuerzos(f: ModeloFisico, planta: string, escala: number, losas: readonly LosaDespiezada[], armaduras: readonly ArmaduraForjado[]): ArmadoDibujado {
-  let pisan = 0;
-  const r = replanteo(f, undefined, planta, escala, [], (c) => {
+/** Unas barras que se dibujan: su despiece y lo que se dice de ellas. */
+export interface BarrasPlano {
+  r: RefuerzoDespiezado;
+  de: OrigenPlano;
+  /** Una línea en cada nervio que las lleva; si no, una barra tipo con el ancho en que se reparten. */
+  todas: boolean;
+  texto: (g: readonly LineaRefuerzo[]) => string;
+  /** Los de un apoyo: su línea de reparto, mejor fuera de las vigas y los muros (en un apoyo extremo se perdería en él), y sus cotas, a lo que cruza la barra dibujada. */
+  negativos?: true;
+  /** De qué son, para el aviso de un rótulo sin sitio. */
+  que: string;
+}
+
+/** Dibuja unas barras sobre la planta; lo que devuelve pone sus rótulos y sus cotas, y dice cuántos no han cabido. */
+export function dibujarBarras(c: FondoPlanta, f: ModeloFisico, barras: readonly BarrasPlano[]): () => number {
     const { k } = c;
+    let pisan = 0;
     const refs = referencias(f, c.pl);
     /** Lo ya dibujado en paralelo: una barra suelta no va encima de otra. */
     const puestas: Paralela[] = [];
@@ -231,15 +250,13 @@ export function dibujoRefuerzos(f: ModeloFisico, planta: string, escala: number,
     const huellas = [...c.vigas.values(), ...c.muros.values()].flat();
     const pilares = [...c.pilares.values()].flatMap((q) => q?.slice(0, 1) ?? []);
     const enApoyo = (q: Vec2) => huellas.some((h) => puntoEnPoligono(q, h));
-    const suyos = losas.flatMap(({ l, despiece }) => despiece.refuerzos.filter((x) => armaduras.includes(x.x.armadura) && x.lineas.length).map((x) => ({ l, r: x })));
     // Las de los nervios no se pueden mover: van antes
-    for (const { l, r } of [...suyos.filter((y) => y.r.barras.n !== undefined), ...suyos.filter((y) => y.r.barras.n === undefined)]) {
+    for (const { r, de, todas: porNervio, texto, que, negativos } of [...barras.filter((y) => y.todas), ...barras.filter((y) => !y.todas)]) {
       const { x } = r;
       const giro = giroLegible(x.d);
       const arriba: Vec2 = [-Math.sin(giro * RAD), Math.cos(giro * RAD)];
       const sentido = x.cara === "superior" ? -1 : 1;
-      const porNervio = r.barras.n !== undefined;
-      const suyo = (dibujar: () => void) => () => c.marcar({ tipo: "elemento", id: idElemento(l.id, { lista: "refuerzos", indice: x.indice }) }, dibujar);
+      const suyo = (dibujar: () => void) => () => c.marcar(de, dibujar);
       for (const g of grupos(r)) {
         /** La que lleva el rótulo y las cotas: la de en medio o, a una separación, la más libre cerca de ella. */
         const ordenadas = [...g].sort((a, b) => Math.abs(a.t - (g[0]!.t + g[g.length - 1]!.t) / 2) - Math.abs(b.t - (g[0]!.t + g[g.length - 1]!.t) / 2) || a.t - b.t);
@@ -274,7 +291,7 @@ export function dibujoRefuerzos(f: ModeloFisico, planta: string, escala: number,
             const us = porNervio ? [0.5, 0.35, 0.65, 0.2, 0.8] : [0.9, 0.1, 0.8, 0.2, 0.5];
             const coste = (u: number, i: number) => {
               const s = largo.s[0] + u * (largo.s[1] - largo.s[0]);
-              return 0.1 * i + (juntoA(puestas, cruzada, s, [t0, t1], 5 * k) ? 2 : 0) + (pilares.some((h) => cruzaHuella(h, cruzada, s, [t0, t1], k)) ? 1 : 0);
+              return 0.1 * i + (juntoA(puestas, cruzada, s, [t0, t1], 5 * k) ? 2 : 0) + (pilares.some((h) => cruzaHuella(h, cruzada, s, [t0, t1], k)) ? 1 : 0) + (negativos && [0.3, 0.5, 0.7].some((v) => enApoyo(enPlanta(x, s, t0 + v * (t1 - t0)))) ? 1.5 : 0);
             };
             const u = us.reduce((m, v, i) => (coste(v, i) < coste(m, us.indexOf(m)) - 1e-9 ? v : m), us[0]!);
             const sm = largo.s[0] + u * (largo.s[1] - largo.s[0]);
@@ -288,17 +305,35 @@ export function dibujoRefuerzos(f: ModeloFisico, planta: string, escala: number,
           }));
         rotulos.push(suyo(() => {
           // El rótulo cabe en cualquiera de sus barras dibujadas; mejor, en la de en medio
-          const sitios = (porNervio ? ordenadas : [guia]).slice(0, 5).flatMap((q, i) => q.tramos.flatMap((z) => sitiosBarra(c, x, q.t, z.s, textoRefuerzo(r, g), 0.3 * i)));
+          const sitios = (porNervio ? ordenadas : [guia]).slice(0, 5).flatMap((q, i) => q.tramos.flatMap((z) => sitiosBarra(c, x, q.t, z.s, texto(g), 0.3 * i)));
           const antes = c.avisos.length;
-          c.poner(sitios, `del refuerzo R${x.indice + 1} de ${l.id}`);
+          c.poner(sitios, que);
           pisan += c.avisos.length - antes;
         }));
-        rotulos.push(suyo(() => cotasBarra(c, x, guia.t, largo.s, referenciasRefuerzo({ d: x.d, n: x.n, t: x.t }, refs.pilares, refs.lineas), [largo.patillas[0] > 0, largo.patillas[1] > 0], puestas)));
+        rotulos.push(suyo(() => cotasBarra(c, x, guia.t, largo.s, referenciasRefuerzo({ d: x.d, n: x.n, t: negativos ? [guia.t - 0.05, guia.t + 0.05] : x.t }, refs.pilares, refs.lineas), [largo.patillas[0] > 0, largo.patillas[1] > 0], puestas)));
       }
     }
     repartos.forEach((x) => x());
     // Primero todos los rótulos y después las cotas, que pueden faltar
-    return () => [...rotulos.filter((_, i) => i % 2 === 0), ...rotulos.filter((_, i) => i % 2 === 1)].forEach((x) => x());
+    return () => {
+      [...rotulos.filter((_, i) => i % 2 === 0), ...rotulos.filter((_, i) => i % 2 === 1)].forEach((x) => x());
+      return pisan;
+    };
+}
+
+export function dibujoRefuerzos(f: ModeloFisico, planta: string, escala: number, losas: readonly LosaDespiezada[], armaduras: readonly ArmaduraForjado[]): ArmadoDibujado {
+  let pisan = 0;
+  const r = replanteo(f, undefined, planta, escala, [], (c) => {
+    const rotular = dibujarBarras(
+      c,
+      f,
+      losas.flatMap(({ l, despiece }) =>
+        despiece.refuerzos
+          .filter((x) => armaduras.includes(x.x.armadura) && x.lineas.length)
+          .map((x): BarrasPlano => ({ r: x, de: { tipo: "elemento", id: idElemento(l.id, { lista: "refuerzos", indice: x.x.indice }) }, todas: x.barras.n !== undefined, texto: (g) => textoRefuerzo(x, g), que: `del refuerzo R${x.x.indice + 1} de ${l.id}` })),
+      ),
+    );
+    return () => void (pisan = rotular());
   });
   const id = `armado-${planta}-${armaduras.join("-")}`;
   return { dibujo: { ...r.dibujo, id }, avisos: r.avisos, pisan };

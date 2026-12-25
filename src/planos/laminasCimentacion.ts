@@ -5,7 +5,7 @@
  */
 import { DATOS_ARMADO } from "../comprobaciones/armado.ts";
 import { textoGrado } from "./materiales.ts";
-import { colocarDetalles, colocarEnHojas } from "./hojas.ts";
+import { colocarDetalles, colocarEnHojas, recolocar } from "./hojas.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import { vigasCimentacionPlano } from "./vigasCimentacion.ts";
 import { DATOS_MICROPILOTES, textoMicropilote } from "../comprobaciones/armadoEncepados.ts";
@@ -42,7 +42,7 @@ export function laminasCimentacion(p: ProyectoPlanos, q: Consultas, formato: Pap
   const { escala, detalles, reparto } = colocarDetalles(piezas, [25, 50], detalle, formato, 2);
   for (const i of reparto.fuera) avisos.push(`${comoSeLlama(piezas[i]!)} no cabe en la hoja a 1:${escala}, y no se dibuja.`);
   const dibujadas = new Set<string>();
-  const laminas = reparto.hojas.map((h, i): LaminaSuelta => {
+  const laminas = recolocar(reparto.hojas, detalles, "cimentacion", p.planos?.vistas, formato, avisos, (i) => comoSeLlama(piezas[i]!)).map(({ id, h }, i, hojas): LaminaSuelta => {
     const suyas = h.map((x) => piezas[x.i]!);
     const kg = new Map<number, number>();
     const suma = (d: { acero: { porDiametro: { diametro: number; kg: number }[] } }, n: number) => d.acero.porDiametro.forEach((a) => kg.set(a.diametro, (kg.get(a.diametro) ?? 0) + n * a.kg));
@@ -57,9 +57,10 @@ export function laminasCimentacion(p: ProyectoPlanos, q: Consultas, formato: Pap
       }
     }
     return {
-      id: `cimentacion-${i + 1}`,
+      id,
+      grupo: "cimentacion",
       tipo: "cimentacion",
-      titulo: `Cimentación: detalles${reparto.hojas.length > 1 ? ` (${i + 1} de ${reparto.hojas.length})` : ""}`,
+      titulo: `Cimentación: detalles${hojas.length > 1 ? ` (${i + 1} de ${hojas.length})` : ""}`,
       escala: `1:${escala}`,
       ventanas: colocarEnHojas(h, detalles, formato),
       cuadros: cuadros(p, suyas, corridas, kg, material),
@@ -90,7 +91,9 @@ function laminasVigas(p: ProyectoPlanos, vs: ReturnType<typeof vigasCimentacionP
     },
     d.recubrimientoZapatas,
     nombre,
+    { grupo: "vigas-cimentacion", id: (_, n) => `vigas-cimentacion-${n}`, vistas: p.planos?.vistas },
   );
+  avisos.push(...r.avisos);
   for (const g of r.fuera) avisos.push(`La ${g.primero.titulo!.toLowerCase()} no cabe en la hoja a 1:${ESCALA_PORTICOS}, y no se dibuja.`);
   return r.hojas.map((h, i): LaminaSuelta => {
     // Al pincharlas se cambia su armado, no el de un vano de un pórtico
@@ -102,7 +105,8 @@ function laminasVigas(p: ProyectoPlanos, vs: ReturnType<typeof vigasCimentacionP
         else delete q.de;
       }
     return {
-      id: `vigas-cimentacion-${i + 1}`,
+      id: h.id,
+      grupo: "vigas-cimentacion",
       tipo: "cimentacion",
       titulo: `Cimentación: vigas${r.hojas.length > 1 ? ` (${i + 1} de ${r.hojas.length})` : ""}`,
       escala: `1:${ESCALA_PORTICOS}, 1:${ESCALA_SECCIONES}`,

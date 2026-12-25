@@ -98,7 +98,8 @@ const H = { titulo: 2.2, texto: 1.8 } as const;
 const PASO = 3.2;
 const MARGEN_CUADRO = 3;
 
-const mover = (p: Primitiva, d: Vec2): Primitiva => {
+/** Una primitiva, desplazada. */
+export const mover = (p: Primitiva, d: Vec2): Primitiva => {
   const m = (q: Vec2): Vec2 => [q[0] + d[0], q[1] + d[1]];
   if (p.tipo === "linea") return { ...p, puntos: p.puntos.map(m) };
   if (p.tipo === "circulo") return { ...p, c: m(p.c) };
@@ -111,12 +112,13 @@ const mover = (p: Primitiva, d: Vec2): Primitiva => {
  * Los cuadros, uno tras otro en las columnas; uno que no cabe entero sigue en la columna siguiente
  * con su título. `sobran`: los que no han cabido, desde la fila en que se han quedado.
  */
-export function ponerCuadros(cuadros: readonly Cuadro[], columnas: readonly (readonly [number, number, number, number])[]): { primitivas: Primitiva[]; sobran: Cuadro[] } {
+export function ponerCuadros(cuadros: readonly Cuadro[], columnas: readonly (readonly [number, number, number, number])[]): { primitivas: Primitiva[]; sobran: Cuadro[]; /** De qué cuadro es cada trozo de `primitivas` (uno partido en dos columnas son dos). */ partes: { titulo: string; desde: number; hasta: number }[] } {
   const P: Primitiva[] = [];
   let c = 0;
   let y = columnas[0] ? columnas[0][1] + columnas[0][3] - MARGEN_CUADRO : 0;
   const texto = (x: number, t: string, h: number, o: { negrita?: boolean; capa?: Capa } = {}) => P.push({ tipo: "texto", capa: o.capa ?? "texto", p: [x, y], texto: t, h, anclaV: "arriba", ...(o.negrita ? { negrita: true } : {}) });
   const sobran: Cuadro[] = [];
+  const partes: { titulo: string; desde: number; hasta: number }[] = [];
   for (const q of cuadros) {
     if (!q.filas.length) continue;
     let puesto = false;
@@ -139,6 +141,7 @@ export function ponerCuadros(cuadros: readonly Cuadro[], columnas: readonly (rea
       }
       const x = col[0] + MARGEN_CUADRO;
       if (!puesto) {
+        partes.push({ titulo: q.titulo, desde: P.length, hasta: P.length });
         texto(x, i ? `${q.titulo} (sigue)` : q.titulo, H.titulo, { negrita: true });
         y -= H.titulo + 1;
         P.push({ tipo: "linea", capa: "marcoFino", puntos: [[x, y], [x + w, y]] });
@@ -161,10 +164,11 @@ export function ponerCuadros(cuadros: readonly Cuadro[], columnas: readonly (rea
         f.celdas.forEach((t, j) => texto(x + j * paso, t, H.texto, { negrita: !!f.cabecera || j === 0 }));
       }
       y = y0 - alto;
+      partes[partes.length - 1]!.hasta = P.length;
     }
     y -= 3;
   }
-  return { primitivas: P, sobran };
+  return { primitivas: P, sobran, partes };
 }
 
 // ─── El marco y el cajetín ──────────────────────────────────────────────────────────────────

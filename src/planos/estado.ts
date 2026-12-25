@@ -53,6 +53,7 @@ export function motivosBorrador(f: ModeloFisico, armado: ArmadoProyecto | undefi
     return x ? [x.planta] : [];
   };
   const vigas = new Set((f.vigas ?? []).map((v) => v.id));
+  const panos = new Set((f.panos ?? []).map((p) => p.id));
   const barras = new Set((f.barras ?? []).map((b) => b.id));
   const malas = new Map<string, string>();
   const mal = new Map<string, { fallan: Set<string>; pendientes: Set<string> }>();
@@ -64,7 +65,7 @@ export function motivosBorrador(f: ModeloFisico, armado: ArmadoProyecto | undefi
       const nombradas = todas.filter((id) => x.parte.split(/ → | · /).includes(id));
       // Sin cumplir y sin nada pendiente, falla; si no, está sin armar o sin comprobar
       const falla = x.origen !== "sin-armado" && x.pendientes.length === 0;
-      const claves = tipo === "vigas" && vigas.has(x.pieza) ? [claveViga(x.pieza)] : tipo === "vigas" && barras.has(x.pieza) ? [claveBarra(x.pieza)] : tipo === "punzonamiento" ? nombradas.map((id) => clavePunzonamiento(x.pieza, id)) : CLAVES[tipo] ? [CLAVES[tipo](x.pieza)] : [];
+      const claves = tipo === "vigas" && vigas.has(x.pieza) ? [claveViga(x.pieza)] : tipo === "vigas" && panos.has(x.pieza) ? [claveLosa(x.pieza)] : tipo === "vigas" && barras.has(x.pieza) ? [claveBarra(x.pieza)] : tipo === "punzonamiento" ? nombradas.map((id) => clavePunzonamiento(x.pieza, id)) : CLAVES[tipo] ? [CLAVES[tipo](x.pieza)] : [];
       for (const c of claves) if (malas.get(c) !== FALLA) malas.set(c, falla ? FALLA : PENDIENTE);
       for (const id of nombradas.length ? nombradas : todas.length ? todas : ["*"]) {
         const m = mal.get(id) ?? { fallan: new Set<string>(), pendientes: new Set<string>() };

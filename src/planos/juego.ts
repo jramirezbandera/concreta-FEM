@@ -14,13 +14,13 @@ import { comprobarPunzonamientos } from "../comprobaciones/punzonamiento.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { Consultas } from "../compilador/consultas.ts";
 import { esFabrica, textoFabrica } from "../compilador/fabrica.ts";
-import { materialDePano } from "../compilador/vigueta.ts";
 import type { Material, ModeloFisico } from "../compilador/fisico.ts";
 import { mPorMm, type Caja, type Dibujo, type Lamina, type Primitiva, type Vec2, type Ventana } from "./dibujo.ts";
 import { ESCALAS, hoja, marcoYCajetin, ponerCuadros, rectangulo, type Cuadro, type Disposicion, type FilaCuadro, type Formato, type Papel } from "./formato.ts";
 import type { PlanosProyecto } from "./datos.ts";
 import { motivosPiezas, motivosVigas, type MotivosBorrador } from "./estado.ts";
 import { laminasForjados, SIMBOLO_PENDIENTE, TEXTO_PENDIENTE } from "./laminasForjados.ts";
+import { laminasViguetas, panosArmables } from "./viguetas.ts";
 import { aplicarAjustes, MARCA_NUMERO } from "./ajustes.ts";
 import type { CajetinPropio } from "./cajetin.ts";
 import { tablasGenerales } from "./generales.ts";
@@ -37,6 +37,7 @@ import { BARRA_MAXIMA } from "../comprobaciones/despieceVigas.ts";
 import { agruparPorticos, ESCALA_PORTICOS, ESCALA_SECCIONES, numerarPorticos, textoBarra, vigasPorMuro, type GrupoPorticos, type PorticoNumerado, porticoLamina } from "./porticos.ts";
 import { ponerTablas, type Tabla } from "./tablas.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
+import { materialDePano } from "../compilador/vigueta.ts";
 import { aspas, PASO_FABRICA, RAYADO_ACABA, conSigno, pilaresDePlanta, plantaConObra, replanteo, textoPendiente, type Replanteo, type Simbolo } from "./replanteo.ts";
 
 export interface ProyectoPlanos {
@@ -122,18 +123,24 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   // Si se quitan láminas, los números se ponen al final (`aplicarAjustes`)
   const numeroLamina = (n: number) => `${p.planos?.quitadas?.length ? MARCA_NUMERO : ""}${numeroDe(n)}`;
   const ambitos = new Map<Dibujo, string>();
-  const nueva = (l: Pick<Lamina, "id" | "tipo" | "planta" | "plantas" | "titulo" | "ventanas" | "porticos" | "avisos"> & { escala: string; borrador: string[] }, d: Disposicion, cuadros: Cuadro[]): Cuadro[] => {
+  const nueva = (l: Pick<Lamina, "id" | "tipo" | "planta" | "plantas" | "titulo" | "ventanas" | "porticos" | "avisos" | "grupo"> & { escala: string; borrador: string[] }, d: Disposicion, cuadros: Cuadro[]): Cuadro[] => {
     const h = hoja(pliego, d);
     const numero = numeroLamina(laminas.length + 1);
     const c = ponerCuadros(cuadros, h.columnas);
-    const papel: Primitiva[] = [...marcoYCajetin(h, { ...p.planos, obra, titulo: l.titulo, numero, escala: l.escala, formato, borrador: l.borrador.length > 0, nota: NOTA_VALIDACION }, o.cajetin), ...c.primitivas];
-    laminas.push({ ...l, numero, formato, ancho: h.ancho, alto: h.alto, papel });
+    const marco = marcoYCajetin(h, { ...p.planos, obra, titulo: l.titulo, numero, escala: l.escala, formato, borrador: l.borrador.length > 0, nota: NOTA_VALIDACION }, o.cajetin);
+    const repetidos = new Map<string, number>();
+    const suyos = c.partes.map(({ titulo, desde, hasta }) => {
+      const n = (repetidos.get(titulo) ?? 0) + 1;
+      repetidos.set(titulo, n);
+      return { clave: `${l.id}|${titulo}${n > 1 ? `|${n}` : ""}`, desde: marco.length + desde, hasta: marco.length + hasta };
+    });
+    laminas.push({ ...l, numero, formato, ancho: h.ancho, alto: h.alto, papel: [...marco, ...c.primitivas], cuadros: suyos });
     return c.sobran;
   };
 
   // ─── Los pórticos se reparten antes: el replanteo dice en qué lámina está cada uno ───
   const armados = numerados.filter((x) => x.armado);
-  const reparto = repartirPorticos(agruparPorticos(armados), pliego, (gs, partidos) => cuadrosPorticos(p, gs, partidos), p.obra?.armado?.recubrimiento ?? DATOS_ARMADO.recubrimiento, (id) => nombrePlanta(f, id));
+  const reparto = repartirPorticos(agruparPorticos(armados), pliego, (gs, partidos) => cuadrosPorticos(p, gs, partidos), p.obra?.armado?.recubrimiento ?? DATOS_ARMADO.recubrimiento, (id) => nombrePlanta(f, id), { grupo: "porticos", id: (planta, n) => `porticos-${planta}-${n}`, vistas: p.planos?.vistas });
   /** En qué hojas de pórticos (su índice) está cada pórtico. */
   const enHojas = new Map<PorticoNumerado, number[]>();
   reparto.hojas.forEach((h, i) => h.grupos.forEach((g) => [g.primero, ...g.iguales].forEach((x) => enHojas.set(x, [...(enHojas.get(x) ?? []), i]))));
@@ -172,7 +179,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
       sobran = cuadros;
       zonas.forEach((c, i) => {
         const [w, h] = [(c[2] - c[0]) / k, (c[3] - c[1]) / k];
-        const v: Ventana = { dibujo: r.dibujo, rect: [X + (W - w) / 2, Y + (H - h) / 2, w, h], centro: [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2] };
+        const v: Ventana = { dibujo: r.dibujo, rect: [X + (W - w) / 2, Y + (H - h) / 2, w, h], centro: [(c[0] + c[2]) / 2, (c[1] + c[3]) / 2], fija: true };
         // Los cuadros empiezan en la primera zona y siguen en las demás
         sobran = nueva({ ...l, id: `${l.id}-${i + 1}`, titulo: `${l.titulo} (zona ${i + 1} de ${zonas.length})`, ventanas: [v], escala: `1:${escala}`, avisos: i ? [] : r.avisos }, z.dd, [planoGuia(r, zonas, i, (n) => numeroLamina(primera + n)), ...sobran]);
       });
@@ -185,7 +192,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   // ─── El armado de los forjados ───
   const conPunzonamiento = new Set(Object.keys(p.armado?.punzonamiento ?? {}));
   const punz = o.consultas && conPunzonamiento.size ? comprobarPunzonamientos(o.consultas, p.armado?.forjados, p.armado?.punzonamiento, p.obra?.armado, { ids: [...conPunzonamiento], ...(p.armado?.placas ? { placas: p.armado.placas } : {}) }) : null;
-  const forjados = new Map(plantas.map((q) => [q.id, laminasForjados({ f, armado: p.armado, obra: p.obra, planta: q.id, nombre: nombrePlanta(f, q.id), escala, despiece: !!p.planos?.despiece, material: (id) => textoMaterial(f.materiales.find((m) => m.id === id)) }, punz?.valido ? punz.valor.pilares : [])]));
+  const forjados = new Map(plantas.map((q) => [q.id, laminasForjados({ f, armado: p.armado, obra: p.obra, planta: q.id, nombre: nombrePlanta(f, q.id), escala, despiece: !!p.planos?.despiece, material: (id) => textoMaterial(f.materiales.find((m) => m.id === id)) }, punz?.valido ? punz.valor.pilares : []).concat(o.consultas ? laminasViguetas({ f, q: o.consultas, armado: p.armado, obra: p.obra, planta: q.id, nombre: nombrePlanta(f, q.id), escala, despiece: !!p.planos?.despiece, material: (id) => textoMaterial(f.materiales.find((m) => m.id === id)) }) : [])]));
   /** Los números de las láminas de cada una (de la vuelta anterior: las del principio aún no se saben). */
   let suNumero = new Map<string, string>();
   const cuadroForjados = (planta: string): Cuadro[] => {
@@ -205,7 +212,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
 
   // ─── Los detalles constructivos: los últimos ───
   const detalles = listaDetalles(p);
-  const deDetalles = laminasDetalles(detalles, pliego);
+  const deDetalles = laminasDetalles(detalles, pliego, p.planos?.vistas);
 
   // ─── Los datos generales y el índice: van delante, y se escriben al final, con todas las demás numeradas ───
   const generales = tablasGenerales(p, (id) => nombrePlanta(f, id));
@@ -292,7 +299,7 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
       ...quiebros.map((g) => `Pórtico ${g.primero.numero} de ${nombrePlanta(f, g.primero.planta)}: una de sus vigas cambia de dirección en planta. Se dibuja estirada, con sus barras rectas: revise su armado en el quiebro.`),
     ];
     const sobran = nueva(
-      { id: `porticos-${h.plantas[0]}-${n.indexOf(h) + 1}`, tipo: "porticos", planta: h.plantas[0]!, plantas: deHoja, titulo: `Pórticos: ${lasPlantas}${n.length > 1 ? ` (${n.indexOf(h) + 1} de ${n.length})` : ""}`, ventanas: h.ventanas, porticos: h.grupos.map((g) => porticoLamina(g, (id) => nombrePlanta(f, id))), escala: `1:${ESCALA_PORTICOS}, 1:${ESCALA_SECCIONES}`, borrador: motivosVigas(o.borrador, [...new Set(suyos.flatMap((x) => x.portico.vigas.map((v) => v.id)))]), avisos: avisosH },
+      { id: h.id, grupo: "porticos", tipo: "porticos", planta: h.plantas[0]!, plantas: deHoja, titulo: `Pórticos: ${lasPlantas}${n.length > 1 ? ` (${n.indexOf(h) + 1} de ${n.length})` : ""}`, ventanas: h.ventanas, porticos: h.grupos.map((g) => porticoLamina(g, (id) => nombrePlanta(f, id))), escala: `1:${ESCALA_PORTICOS}, 1:${ESCALA_SECCIONES}`, borrador: motivosVigas(o.borrador, [...new Set(suyos.flatMap((x) => x.portico.vigas.map((v) => v.id)))]), avisos: avisosH },
       "columna",
       h.cuadros,
     );
@@ -308,8 +315,10 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   if (reparto.fuera.length) avisos.push(`Pórticos con un vano más largo que la hoja, sin dibujar. ${lista(reparto.fuera.flatMap((g) => [g.primero, ...g.iguales]))}.`);
   const sinArmar = (f.losas ?? []).filter((l) => !p.armado?.forjados?.[l.id]).map((l) => l.id);
   if (sinArmar.length) avisos.push(`Forjados sin armado, sin dibujar: ${sinArmar.join(", ")}.`);
-  const deVigueta = (f.panos ?? []).filter((x) => materialDePano(f, x)?.tipo === "hormigon").map((x) => x.id);
-  if (deVigueta.length) avisos.push(`Los forjados de viguetas y de chapa colaborante no llevan todavía plano de armado: el de ${deVigueta.join(", ")} está en Comprobación.`);
+  const panos = panosArmables(f, p.armado);
+  if (panos.sinArmado.length) avisos.push(`Forjados de viguetas o de chapa sin armado, sin dibujar: ${panos.sinArmado.join(", ")}.`);
+  if (panos.sinVigueta.length) avisos.push(`Forjados de hormigón sin sus viguetas definidas, sin plano de armado: ${panos.sinVigueta.join(", ")}.`);
+  if (panos.armados.length && !o.consultas) avisos.push("Los negativos de los forjados de viguetas y de chapa salen con el modelo calculado.");
   if (conPunzonamiento.size && !o.consultas) avisos.push("Los cercos de punzonamiento salen con el modelo calculado.");
   if (punz && !punz.valido) avisos.push("Los cercos de punzonamiento no se dibujan: su comprobación da un error.");
   avisos.push(...(cimentacion?.avisos ?? []), ...muros.avisos, ...(pilares?.avisos ?? []), ...escaleras.avisos, ...alzados.avisos, ...deDetalles.avisos);
@@ -318,7 +327,8 @@ export function juegoPlanos(p: ProyectoPlanos, o: OpcionesJuego = {}): Juego {
   if (raros.length) avisos.push(`No hay ningún detalle constructivo con ese nombre: ${raros.join(", ")}.`);
   if (!o.consultas && (f.vigas ?? []).length) avisos.push("Los pórticos salen con el modelo calculado.");
   if (!o.consultas && (f.pilares ?? []).length) avisos.push("El cuadro de pilares sale con el modelo calculado.");
-  const ajustadas = aplicarAjustes(laminas, p.planos, ambitos, numeroDe);
+  avisos.push(...reparto.avisos);
+  const ajustadas = aplicarAjustes(laminas, p.planos, ambitos, numeroDe, [hg.cajetin[0], hg.cajetin[1], hg.cajetin[0] + hg.cajetin[2], hg.cajetin[1] + hg.cajetin[3]]);
   const enLamina = new Map(ajustadas.laminas.filter((l) => l.tipo === "detalles" || l.tipo === "alzados").flatMap((l) => l.ventanas.map((v) => [v.dibujo.id, { id: l.id, numero: l.numero }] as const)));
   const suAlzado = (x: AlzadoListado) => enLamina.get(`alzado-${x.linea ? "linea-" : ""}${x.id}`);
   return { ...ajustadas, alzados: alzados.alzados.map((x) => ({ ...x, ...(suAlzado(x) ? { lamina: suAlzado(x)! } : {}) })), detalles: detalles.map((x) => ({ ...x, ...(enLamina.has(idDibujo(x.id)) ? { lamina: enLamina.get(idDibujo(x.id))! } : {}) })), formato, escala, automatico: !Fdado && !Edada, avisos: avisos.map((a) => a.replaceAll(MARCA_NUMERO, "")) };

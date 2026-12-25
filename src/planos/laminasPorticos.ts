@@ -7,7 +7,8 @@
 import type { Ventana } from "./dibujo.ts";
 import { cajaPrimitivas, mPorMm } from "./dibujo.ts";
 import { hoja, ponerCuadros, type Cuadro, type Papel } from "./formato.ts";
-import { dibujoPortico, dibujoSecciones, letraSeccion, partirPortico, seccionesDe, type GrupoPorticos, type ParteDibujo, type SeccionPlano } from "./porticos.ts";
+import { claveVista, destinos, sitioLibre, type Vistas } from "./hojas.ts";
+import { dibujoPortico, dibujoSecciones, idPortico, letraSeccion, partirPortico, seccionesDe, type GrupoPorticos, type ParteDibujo, type SeccionPlano } from "./porticos.ts";
 
 /** Entre dos pórticos, y del dibujo al marco, mm. */
 const CALLE = 9;
@@ -35,6 +36,7 @@ interface HojaPorticos {
 }
 
 export interface LaminaPorticos {
+  id: string;
   plantas: string[];
   ventanas: Ventana[];
   grupos: GrupoPorticos[];
@@ -45,9 +47,17 @@ export interface RepartoPorticos {
   hojas: LaminaPorticos[];
   /** Los que no se han podido dibujar (un vano más largo que la hoja). */
   fuera: GrupoPorticos[];
+  avisos: string[];
 }
 
-export function repartirPorticos(grupos: readonly GrupoPorticos[], formato: Papel, cuadros: (grupos: readonly GrupoPorticos[], partidos: boolean) => Cuadro[], recubrimiento: number, nombre: (planta: string) => string): RepartoPorticos {
+/** Las vistas que el usuario ha pasado a otra lámina, y cómo se llaman éstas: por su primera planta y su número entre las de ella. */
+export interface PasePorticos {
+  grupo: string;
+  id: (planta: string, n: number) => string;
+  vistas: Vistas;
+}
+
+export function repartirPorticos(grupos: readonly GrupoPorticos[], formato: Papel, cuadros: (grupos: readonly GrupoPorticos[], partidos: boolean) => Cuadro[], recubrimiento: number, nombre: (planta: string) => string, pase: PasePorticos): RepartoPorticos {
   const h = hoja(formato, "columna");
   const [X, Y] = [h.dibujo[0] + AIRE, h.dibujo[1] + AIRE];
   const [W, Hh] = [h.dibujo[2] - 2 * AIRE, h.dibujo[3] - 2 * AIRE];
@@ -127,9 +137,38 @@ export function repartirPorticos(grupos: readonly GrupoPorticos[], formato: Pape
     hojas.push(...suyas);
   }
 
+  // Cada hoja, con su nombre; y las vistas que el usuario pasa a otra
+  const veces = new Map<string, number>();
+  const conId = hojas.map((h) => {
+    const n = (veces.get(h.plantas[0]!) ?? 0) + 1;
+    veces.set(h.plantas[0]!, n);
+    return { id: pase.id(h.plantas[0]!, n), h };
+  });
+  const avisos: string[] = [];
+  if (pase.vistas) {
+    const a = destinos(pase.grupo, pase.vistas, conId, (): HojaPorticos => ({ plantas: [], estantes: [], puestas: [], secciones: new Map() }));
+    for (const { id, h } of [...conId])
+      for (const p of [...h.puestas]) {
+        const d = a(claveVista(pase.grupo, idPortico(p.g, p.parte)));
+        if (!d || d.id === id) continue;
+        const s = d.h.puestas.length && !cabenSecciones(d.h, p) ? null : sitioLibre(d.h.puestas, p.ancho, p.alto, W, Hh, CALLE);
+        if (!s) {
+          avisos.push(`${p.g.primero.titulo ?? `El pórtico ${p.g.primero.numero} de ${nombre(p.g.primero.planta)}`} no cabe en la lámina a la que se ha pasado, y se queda en la suya.`);
+          continue;
+        }
+        h.puestas.splice(h.puestas.indexOf(p), 1);
+        d.h.puestas.push({ ...p, ...s });
+        for (const x of [h, d.h]) {
+          x.secciones = new Map(x.puestas.flatMap((y) => y.secciones.map((z) => [z.clave, z] as const)));
+          x.plantas = [...new Set(x.puestas.map((y) => y.g.primero.planta))];
+        }
+      }
+  }
+
   return {
     fuera,
-    hojas: hojas.map((ho, i): LaminaPorticos => {
+    avisos,
+    hojas: conId.filter((x) => x.h.puestas.length).map(({ id, h: ho }, i): LaminaPorticos => {
       const claves = [...ho.secciones.keys()];
       const letra = (c: string) => letraSeccion(claves.indexOf(c));
       const ventanas = ho.puestas.map((p): Ventana => {
@@ -148,7 +187,7 @@ export function repartirPorticos(grupos: readonly GrupoPorticos[], formato: Pape
         const alto = Math.min(s.alto, y - cy - 1);
         ventanas.push({ dibujo: s.dibujo, rect: [cx + 2, y - alto - 1, cw - 4, alto + 2], centro: [((cw - 6) / 2) * k, (-alto / 2) * k] });
       }
-      return { plantas: ho.plantas, ventanas, grupos: suyos, cuadros: cs };
+      return { id, plantas: ho.plantas, ventanas, grupos: suyos, cuadros: cs };
     }),
   };
 }

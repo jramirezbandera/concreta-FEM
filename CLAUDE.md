@@ -1870,8 +1870,13 @@
   - **`obra.armado.cantosZapatas`:** cuántos (0, cada una el suyo) o una lista en metros. En Comprobación · Zapatas, «Aplicar a todas» las vuelve a dimensionar de una vez.
   - **El canto fijado a mano en una zapata se respeta.** Las corridas y los encepados no entran.
   - **Por confirmar por el usuario:** los tres por defecto. Los bancos de Chrome no se han pasado.
+- **2026-12-25: los huecos que quedaban en los planos** (pedido por el usuario; `docs/fem3d/planos.md` §19 a §21). El cálculo, las comprobaciones y lo propuesto no cambian.
+  - **Los forjados de viguetas y de chapa** tienen su lámina, con cada negativo y su largo (`src/comprobaciones/despieceViguetas.ts`).
+  - **Las vistas, los cuadros y las cotas se mueven** en Documentos, y una vista se pasa a otra lámina (`planos.movidos`, `planos.vistas`). **Una lámina nueva con vistas sueltas** pasa por `recolocar` (`src/planos/hojas.ts`) y lleva su `grupo`; si no, sus vistas no se pueden pasar.
+  - **El banco de detalles, de 42 a 65:** viguetas, madera, punzonamiento, piscinas y reformas. Los dos últimos no salen nunca solos.
+  - **Por confirmar por el usuario:** PL-Va…PL-Vc (el largo de los negativos) y los detalles nuevos. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
-  - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
+  - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario; y lo que queda de PL8 (plantas de cubierta y tabla de perfiles), PL6 y PL7;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
   - **pendiente (el usuario, 2026-12-23): repartir la propuesta de armado entre varios workers,** sólo en sobremesa (`optimizacion.md` §4). Antes de hacerlo, medir lo que gana y la memoria en el edificio de 7 plantas;
   - **decidido el 2026-10-14:** se acepta el coste de F3 (la esquina fina se queda) y se aparca la rigidez de F2-9 hasta volver a tocar el mallador (`fase-f2.md` §4);

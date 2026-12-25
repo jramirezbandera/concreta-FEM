@@ -55,11 +55,16 @@ const rotuloCampo = (t: string) => (t === "Ø" ? "Diámetro" : `${t[0]!.toUpperC
 
 type OrigenArmado = Extract<OrigenPlano, { tipo: "armado" }>;
 
+/** La pestaña de Comprobación de cada uno: la de los forjados de viguetas es la de las vigas. */
+const TIPO_DE: Record<OrigenArmado["de"], TipoComprobacion> = { pilares: "pilares", zapatas: "zapatas", muros: "muros", escaleras: "escaleras", encepados: "encepados", viguetas: "vigas", chapas: "vigas" };
+const EN_COMPROBACION: ReadonlySet<OrigenArmado["de"]> = new Set(["pilares", "muros", "escaleras", "viguetas", "chapas"]);
 /** Cómo se elige una parte en las vistas. */
 const ID_COMPROBACION: Record<OrigenArmado["de"], (p: ParteArmada) => string> = {
   pilares: (p) => p.pieza,
   muros: (p) => p.pieza,
   escaleras: (p) => p.pieza,
+  viguetas: (p) => p.pieza,
+  chapas: (p) => p.pieza,
   zapatas: (p) => (p.clave.startsWith("ZK:") ? idZapataCorrida(p.pieza) : p.clave.startsWith("ZC:") ? idCombinada(p.pieza) : idZapata(p.pieza)),
   encepados: (p) => (p.clave.startsWith("EC:") ? idEncepadoCorrido(p.pieza) : idEncepado(p.pieza)),
 };
@@ -297,10 +302,11 @@ function parteDe(armado: ArmadoProyecto | undefined, de: OrigenArmado, p: ParteO
   const base = { pieza: p.pieza, clave: p.clave, ...(p.planta !== undefined ? { planta: p.planta } : {}) };
   const con = (extra: { tipo: string; id?: string; de?: string; a?: string } | null, tipo: ArmadoParte["tipo"], nombre: string, mas: object = {}) => {
     const parte: ParteArmada = extra ? { ...base, armado: extra } : base;
-    const a = leerArmado(armado, de.de, parte);
+    const a = leerArmado(armado, TIPO_DE[de.de], parte);
     return a ? { parte, armadoParte: { tipo, armado: a, ...mas } as ArmadoParte, nombre } : null;
   };
   if (de.de === "pilares") return con(null, "pilares", `Pilar ${p.pieza}`);
+  if (de.de === "viguetas" || de.de === "chapas") return con({ tipo: de.de }, de.de, `Forjado ${p.pieza}`);
   if (de.de === "muros") return con(null, "muros", `Muro ${p.pieza}`);
   if (de.de === "escaleras") return con(null, "escaleras", `Escalera ${p.pieza}`, { ...(armado?.escaleras?.[p.pieza]?.rellano ? { lados: true } : {}), ...(armado?.escaleras?.[p.pieza]?.viga ? { viga: true } : {}) });
   if (de.de === "encepados") return p.clave.startsWith("EC:") ? con({ tipo: "encepadoCorrido" }, "encepadoCorrido", `Encepado del muro ${p.pieza}`, { muro: p.pieza }) : con({ tipo: "encepado" }, "encepado", `Encepado de ${p.pieza}`);
@@ -328,14 +334,14 @@ function DeArmado({ de, sitio, planta, conQue, onCerrar }: Comun & { de: OrigenA
   const [elegido, setElegido] = useState<string | null>(null);
   const g = grupos.find((x) => x.titulo === elegido) ?? grupos[Math.max(0, inicial)];
   // En las zapatas, la comprobación de una viga con encepados está en la de los encepados
-  const tipo: TipoComprobacion = de.de === "zapatas" && primera?.parte.clave.startsWith("VC:") && armado?.encepados?.[armado.vigasCimentacion![primera.parte.pieza]!.de] ? "encepados" : de.de;
+  const tipo: TipoComprobacion = de.de === "zapatas" && primera?.parte.clave.startsWith("VC:") && armado?.encepados?.[armado.vigasCimentacion![primera.parte.pieza]!.de] ? "encepados" : TIPO_DE[de.de];
   const estado = useEstado(tipo, primera?.parte.clave ?? "", conQue);
   const suyo = primera?.armadoParte.armado as Record<string, unknown> | undefined;
   const nombre = primera?.nombre ?? "";
   const en = solo ? partes.slice(0, 1) : partes;
   const aTodas = (cambia: (a: object) => object, etiqueta: string) => {
     let a = armado;
-    for (const p of en) a = ponerArmado(a, de.de, p.parte, cambia(p.armadoParte.armado as object));
+    for (const p of en) a = ponerArmado(a, TIPO_DE[de.de], p.parte, cambia(p.armadoParte.armado as object));
     return escribir(a ?? {}, etiqueta);
   };
   const lista = useMemo(() => (g ? [g] : []), [g]);
@@ -387,8 +393,8 @@ function DeArmado({ de, sitio, planta, conQue, onCerrar }: Comun & { de: OrigenA
             Sólo en {primera.parte.pieza}, no en {otras === 1 ? "su igual" : `sus ${otras} iguales`}
           </label>
         )}
-        <Camino id={primera.parte.clave.startsWith("VC:") ? idVigaCimentacion(primera.parte.pieza) : ID_COMPROBACION[de.de](primera.parte)} planta={deplanta ?? planta} a={de.de === "pilares" || de.de === "muros" || de.de === "escaleras" ? "comprobacion" : "modelo"}>
-          {de.de === "pilares" || de.de === "muros" || de.de === "escaleras" ? "Ver en Comprobación" : "Ver en Modelo"}
+        <Camino id={primera.parte.clave.startsWith("VC:") ? idVigaCimentacion(primera.parte.pieza) : ID_COMPROBACION[de.de](primera.parte)} planta={deplanta ?? planta} a={EN_COMPROBACION.has(de.de) ? "comprobacion" : "modelo"}>
+          {EN_COMPROBACION.has(de.de) ? "Ver en Comprobación" : "Ver en Modelo"}
         </Camino>
       </footer>
     </Caja>

@@ -5,7 +5,7 @@ import { textoGrado } from "./materiales.ts";
 import { detalleEscalera, ESCALAS_ESCALERA, escalerasPlano, type EscaleraPlano } from "./escaleras.ts";
 import { claveEscalera } from "./estado.ts";
 import type { Cuadro, FilaCuadro, Papel } from "./formato.ts";
-import { colocarDetalles, colocarEnHojas } from "./hojas.ts";
+import { colocarDetalles, colocarEnHojas, recolocar } from "./hojas.ts";
 import type { ProyectoPlanos } from "./juego.ts";
 import { cuadroAcero, type LaminaSuelta } from "./laminasPilares.ts";
 
@@ -17,13 +17,14 @@ export function laminasEscaleras(p: ProyectoPlanos, formato: Papel, material: (i
   if (!escaleras.length) return { laminas: [], avisos };
   const { escala, detalles, reparto } = colocarDetalles(escaleras, ESCALAS_ESCALERA, (x, k) => detalleEscalera(x, k, nombre, !!p.planos?.despiece), formato, Math.max(1, escaleras.length));
   for (const i of reparto.fuera) avisos.push(`La escalera ${escaleras[i]!.nombre} no cabe en la hoja: usa un formato mayor.`);
-  const laminas = reparto.hojas.map((h, i): LaminaSuelta => {
+  const laminas = recolocar(reparto.hojas, detalles, "escaleras", p.planos?.vistas, formato, avisos, (i) => `La escalera ${escaleras[i]!.nombre}`).map(({ id, h }): LaminaSuelta => {
     const suyas = [...new Set(h.map((x) => escaleras[x.i]!))];
     const ids = suyas.map((x) => x.nombre);
     const kg = new Map<number, number>();
     for (const x of suyas) for (const b of x.piso.posiciones) kg.set(b.diametro, (kg.get(b.diametro) ?? 0) + b.n * b.largo * pesoBarra(b.diametro));
     return {
-      id: `escaleras-${i + 1}`,
+      id,
+      grupo: "escaleras",
       tipo: "escaleras",
       titulo: `Escaleras: ${ids.join(", ")}`,
       escala: `1:${escala}`,

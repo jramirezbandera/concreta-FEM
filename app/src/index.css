@@ -2116,6 +2116,9 @@ select.sel { font-family: var(--font-sans); }
 .resaltes .sobre { opacity: .22; }
 .resaltes .rotulo { fill: #2563eb; fill-opacity: .18; stroke: #2563eb; stroke-width: 1.5; }
 .resaltes .elegido { opacity: .4; }
+.resaltes .bloque { vector-effect: non-scaling-stroke; fill: #2563eb; fill-opacity: 0; stroke: #2563eb; stroke-opacity: .45; stroke-width: 1; stroke-dasharray: 5 4; }
+.resaltes .bloque[data-estado="sobre"] { fill-opacity: .06; stroke-opacity: 1; }
+.resaltes .bloque[data-estado="elegido"] { fill-opacity: .1; stroke-opacity: 1; stroke-width: 2; stroke-dasharray: none; }
 .editor-barra p.editor-barra-que { padding: 8px 12px; color: var(--color-text-primary); }
 .aviso-lamina { position: absolute; left: 50%; bottom: 16px; z-index: 5; transform: translateX(-50%); margin: 0; padding: 6px 12px; border-radius: 8px; border: 1px solid var(--color-border-main); background: var(--color-bg-primary); font-size: 12px; color: var(--color-text-primary); animation: aparecer .01s .3s both; }
 .punto-borrador { width: 8px; height: 8px; border-radius: 999px; background: var(--color-state-warn); }

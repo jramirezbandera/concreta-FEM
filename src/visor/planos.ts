@@ -6,7 +6,7 @@
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
 import { ejeSeccion } from "../agente/render/modelo.ts";
-import { rotulosLamina, type RotuloLamina } from "../planos/ajustes.ts";
+import { bloquesLamina, rotulosLamina, type BloqueLamina, type RotuloLamina } from "../planos/ajustes.ts";
 import type { CajetinPropio } from "../planos/cajetin.ts";
 import type { PlantaTrazable } from "../planos/alzados.ts";
 import type { PlanosProyecto } from "../planos/datos.ts";
@@ -34,6 +34,8 @@ export interface PedidoPlanos {
 export interface LaminaListada {
   id: string;
   tipo: Lamina["tipo"];
+  /** Entre las que llevan el mismo se pueden pasar sus vistas. */
+  grupo?: string;
   planta?: string;
   plantas?: string[];
   numero: string;
@@ -59,7 +61,7 @@ export interface DatosPlanos {
   /** Los alzados: los ejes que tocan en la obra, los que van y las líneas del usuario. */
   alzados: Juego["alzados"];
   /** La que se mira, dibujada: la pedida o, si ya no está, la primera. Va con la lista para no esperar detrás del cálculo. */
-  vista: { id: string; svg: string; /** Lo que se puede pinchar en ella. */ zonas: ZonaPlano[]; /** Sus pórticos. */ porticos: PorticoLamina[]; /** Los que se pueden mover. */ rotulos: RotuloLamina[]; /** Sus plantas, si se puede marcar en ella por dónde va un alzado. */ plantas: PlantaTrazable[] } | null;
+  vista: { id: string; svg: string; /** Lo que se puede pinchar en ella. */ zonas: ZonaPlano[]; /** Sus pórticos. */ porticos: PorticoLamina[]; /** Los rótulos y las cotas que se pueden mover. */ rotulos: RotuloLamina[]; /** Y las vistas y los cuadros. */ bloques: BloqueLamina[]; /** Sus plantas, si se puede marcar en ella por dónde va un alzado. */ plantas: PlantaTrazable[] } | null;
 }
 
 export interface FicheroPlanos {
@@ -84,7 +86,7 @@ function juegoDe(s: Sesion, p: PedidoPlanos): Juego {
 export function datosPlanos(s: Sesion, p: PedidoPlanos & { ver?: string }): DatosPlanos {
   const j = juegoDe(s, p);
   const l = j.laminas.find((x) => x.id === p.ver) ?? j.laminas[0];
-  return { laminas: j.laminas.map(({ ventanas: _v, papel: _p, porticos: _q, ...l }) => l), formato: j.formato, escala: j.escala, automatico: j.automatico, avisos: j.avisos, quitadas: j.quitadas, detalles: j.detalles, alzados: j.alzados, vista: l ? { id: l.id, svg: svgLamina(l), zonas: zonasLamina(l), porticos: l.porticos ?? [], rotulos: rotulosLamina(l), plantas: plantasTrazables(s, l) } : null };
+  return { laminas: j.laminas.map(({ ventanas: _v, papel: _p, porticos: _q, cuadros: _c, ...l }) => l), formato: j.formato, escala: j.escala, automatico: j.automatico, avisos: j.avisos, quitadas: j.quitadas, detalles: j.detalles, alzados: j.alzados, vista: l ? { id: l.id, svg: svgLamina(l), zonas: zonasLamina(l), porticos: l.porticos ?? [], rotulos: rotulosLamina(l), bloques: bloquesLamina(l), plantas: plantasTrazables(s, l) } : null };
 }
 
 /** Las plantas de una lámina de replanteo, con los ejes de sus pilares. */

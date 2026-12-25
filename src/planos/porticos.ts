@@ -304,6 +304,9 @@ export interface DibujoPortico {
   alto: number;
 }
 
+/** El nombre del dibujo de un pórtico, o de una de sus partes. */
+export const idPortico = (g: GrupoPorticos, parte: Pick<ParteDibujo, "i" | "de">) => `portico-${g.primero.planta}-${g.primero.numero}${parte.de > 1 ? `-${parte.i}` : ""}`;
+
 /** El alzado de un pórtico (o de una parte): `letra` da la de la sección de cada vano. */
 export function dibujoPortico(g: GrupoPorticos, parte: ParteDibujo, letra: (clave: string) => string, nombre: (planta: string) => string): DibujoPortico {
   const { portico: p, despiece: d, numero, planta } = g.primero;
@@ -571,7 +574,7 @@ export function dibujoPortico(g: GrupoPorticos, parte: ParteDibujo, letra: (clav
   texto(`${g.primero.titulo ?? `Pórtico ${numero} · ${nombre(planta)}`}${parte.de > 1 ? ` (parte ${parte.i} de ${parte.de})` : ""}`, 0, yT + 0.4, H.titulo, { negrita: true });
 
   const caja = cajaPrimitivas(P, k);
-  return { dibujo: { id: `portico-${planta}-${numero}${parte.de > 1 ? `-${parte.i}` : ""}`, primitivas: P, escala: ESCALA_PORTICOS, caja, x0: wa }, ancho: (caja[2] - caja[0]) / k, alto: (caja[3] - caja[1]) / k };
+  return { dibujo: { id: idPortico(g, parte), primitivas: P, escala: ESCALA_PORTICOS, caja, x0: wa }, ancho: (caja[2] - caja[0]) / k, alto: (caja[3] - caja[1]) / k };
 }
 
 /** Las secciones que marca un pórtico (o una parte), en el orden de sus vanos y sin repetir. */

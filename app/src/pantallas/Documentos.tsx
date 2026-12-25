@@ -10,8 +10,8 @@
  *   rehace (§11, `EditorPlano`).
  */
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { FileDown, Maximize, Move, Plus, ZoomIn, ZoomOut } from "lucide-react";
-import { moverRotulo, type RotuloLamina } from "../../../src/planos/ajustes.ts";
+import { FileDown, LayoutDashboard, Maximize, Move, Plus, ZoomIn, ZoomOut } from "lucide-react";
+import { dentroDe, destinosVista, moverCota, moverRotulo, pasarVista, type BloqueLamina, type RotuloLamina } from "../../../src/planos/ajustes.ts";
 import { anadirLinea, cambiarAlzado, enLamina, puntoTrazado, type PlantaTrazable } from "../../../src/planos/alzados.ts";
 import { cambiarDetalle } from "../../../src/planos/detalles/catalogo.ts";
 import { CAMPOS_CAJETIN, type PlanosProyecto } from "../../../src/planos/datos.ts";
@@ -71,8 +71,8 @@ export function agruparLaminas<T extends Pick<LaminaListada, "tipo" | "titulo">>
     else if (l.tipo === "pilares") en("Pilares", l, l.titulo);
     else if (l.tipo === "porticos") en("Pórticos", l, l.titulo.replace(/^Pórticos: /, ""));
     else {
-      const m = /^(.*): ((?:refuerzos|cercos|punzonamiento).*)$/.exec(l.titulo);
-      en(m ? `Forjado de ${m[1]}` : "Forjados", l, m ? mayuscula(m[2]!.replace(/^refuerzos /, "")) : l.titulo);
+      const m = /^(.*): ((?:refuerzos|cercos|punzonamiento|forjados de).*)$/.exec(l.titulo);
+      en(m ? `Forjado de ${m[1]}` : "Forjados", l, m ? mayuscula(m[2]!.replace(/^refuerzos |^forjados de /, "")) : l.titulo);
     }
   }
   return r;
@@ -107,7 +107,7 @@ function Resalte({ zonas, clave, clase }: { zonas: readonly ZonaPlano[]; clave: 
  * La lámina, con la rueda para acercarla y arrastrando para moverla. Se encuadra sola al cambiar de
  * lámina. Lo que se puede cambiar se marca al pasar por encima, y un clic lo elige.
  */
-function Hoja({ lamina, svg, mando, zonas, rotulos, elegido, onElegir, onMover, trazar }: { /** Se marca por dónde va un alzado: en qué plantas, y lo que se hace con sus dos puntos. */ trazar: { plantas: readonly PlantaTrazable[]; onFin: (linea: [[number, number], [number, number]] | null) => void } | null; lamina: LaminaListada; svg: string; mando: React.RefObject<{ encajar: () => void; acercar: (f: number) => void } | null>; zonas: readonly ZonaPlano[]; /** La clave de lo elegido. */ elegido: string | null; onElegir: (p: Pinchado | null) => void; /** Los que se pueden mover; null, si se está eligiendo. */ rotulos: readonly RotuloLamina[] | null; /** Cuánto, mm con la y hacia abajo; null, a su sitio. */ onMover: (clave: string, d: [number, number] | null) => void }) {
+function Hoja({ lamina, svg, mando, zonas, rotulos, elegido, onElegir, onMover, trazar, bloques }: { /** Se marca por dónde va un alzado: en qué plantas, y lo que se hace con sus dos puntos. */ trazar: { plantas: readonly PlantaTrazable[]; onFin: (linea: [[number, number], [number, number]] | null) => void } | null; lamina: LaminaListada; svg: string; mando: React.RefObject<{ encajar: () => void; acercar: (f: number) => void } | null>; zonas: readonly ZonaPlano[]; /** La clave de lo elegido. */ elegido: string | null; onElegir: (p: Pinchado | null) => void; /** Los que se pueden mover; null, si se está eligiendo. */ rotulos: readonly RotuloLamina[] | null; /** Cuánto, mm con la y hacia abajo; null, a su sitio. */ onMover: (r: RotuloLamina, d: [number, number] | null) => void; /** Las vistas y los cuadros, si se están moviendo; y el elegido. */ bloques: { todos: readonly BloqueLamina[]; elegido: string | null; elegir: (clave: string | null) => void } | null }) {
   const caja = useRef<HTMLDivElement>(null);
   const encima = useRef<SVGSVGElement>(null);
   const [sobre, setSobre] = useState<string | null>(null);
@@ -118,7 +118,18 @@ function Hoja({ lamina, svg, mando, zonas, rotulos, elegido, onElegir, onMover, 
   /** El primer punto de la línea que se marca, y dónde está el puntero (del modelo). */
   const [traza, setTraza] = useState<{ desde: [number, number] | null; en: [number, number] | null }>({ desde: null, en: null });
   if (!trazar && (traza.desde || traza.en)) setTraza({ desde: null, en: null });
-  const rotuloEn = (x: number, y: number) => rotulos?.find((r) => r.cajas.some((c) => enCaja(c, x, y))) ?? null;
+  const rotuloEn = (x: number, y: number): RotuloLamina | null => {
+    // Un cuadro o una vista se cogen por cualquier punto; si uno está encima de otro, el más pequeño
+    const b = bloques?.todos.filter((q) => x >= q.caja[0] && x <= q.caja[2] && y >= q.caja[1] && y <= q.caja[3]).sort((p, q) => area(p) - area(q))[0];
+    return b ? deBloque(b) : (rotulos?.find((r) => r.cajas.some((c) => enCaja(c, x, y))) ?? null);
+  };
+  /** Lo que se puede mover, sin salirse de la hoja. */
+  const cabe = (clave: string, d: [number, number]): [number, number] => {
+    const b = bloques?.todos.find((q) => q.clave === clave);
+    if (!b) return d;
+    const [dx, dy] = dentroDe(b.limite, b.caja, d);
+    return [dx, dy];
+  };
   /** px por mm de papel, y el mm de papel que cae en la esquina de arriba a la izquierda. */
   const v = useRef({ e: 1, x: 0, y: 0, suya: false });
   const { ancho, alto } = lamina;
@@ -183,7 +194,7 @@ function Hoja({ lamina, svg, mando, zonas, rotulos, elegido, onElegir, onMover, 
     const a = v.current;
     const x = a.x + px / a.e;
     const y = a.y + py / a.e;
-    return { px, py, x, y, r, punto: trazar ? puntoTrazado(trazar.plantas, x, y, RADIO / a.e, traza.desde ?? undefined) : null, zona: rotulos || trazar ? null : zonaEn(zonas, x, y, RADIO / a.e), rotulo: rotuloEn(x, y) };
+    return { px, py, x, y, r, punto: trazar ? puntoTrazado(trazar.plantas, x, y, RADIO / a.e, traza.desde ?? undefined) : null, zona: rotulos || bloques || trazar ? null : zonaEn(zonas, x, y, RADIO / a.e), rotulo: rotuloEn(x, y) };
   };
   return (
     <div
@@ -191,7 +202,7 @@ function Hoja({ lamina, svg, mando, zonas, rotulos, elegido, onElegir, onMover, 
       className="hoja-plano"
       data-sobre={sobre !== null || undefined}
       data-trazar={trazar !== null || undefined}
-      data-mover={rotulos !== null || undefined}
+      data-mover={rotulos !== null || bloques !== null || undefined}
       role="img"
       aria-label={`Lámina ${lamina.numero}, ${lamina.titulo}`}
       tabIndex={0}
@@ -199,12 +210,18 @@ function Hoja({ lamina, svg, mando, zonas, rotulos, elegido, onElegir, onMover, 
         if (ev.key === "+") acercar(1.25);
         else if (ev.key === "-") acercar(0.8);
         else if (ev.key === "0") encajar();
-        else if (ev.key === "Escape") (setArrastrado(null), onElegir(null), trazar?.onFin(null));
+        else if (ev.key === "Escape") (setArrastrado(null), onElegir(null), bloques?.elegir(null), trazar?.onFin(null));
+        else if (FLECHAS[ev.key] && bloques?.elegido) {
+          const b = bloques.todos.find((q) => q.clave === bloques.elegido);
+          const paso = ev.shiftKey ? 10 : 1;
+          ev.preventDefault();
+          if (b) onMover(deBloque(b), cabe(b.clave, [FLECHAS[ev.key]![0] * paso, FLECHAS[ev.key]![1] * paso]));
+        }
       }}
       onDoubleClick={(ev) => {
         const { zona, rotulo } = bajo(ev);
         if (trazar) return;
-        if (rotulo) onMover(rotulo.clave, null);
+        if (rotulo) onMover(rotulo, null);
         else if (!zona) encajar();
       }}
       onPointerDown={(ev) => {
@@ -220,11 +237,13 @@ function Hoja({ lamina, svg, mando, zonas, rotulos, elegido, onElegir, onMover, 
         movido.current = null;
         if (arrastrado) {
           setArrastrado(null);
-          if (Math.hypot(...arrastrado.d) * v.current.e >= ARRASTRE) onMover(arrastrado.r.clave, arrastrado.d);
+          if (bloques) bloques.elegir(arrastrado.r.clave);
+          if (Math.hypot(...arrastrado.d) * v.current.e >= ARRASTRE) onMover(arrastrado.r, arrastrado.d);
           return;
         }
         if (!quieto || ev.button !== 0) return;
         const { px, py, x, r, zona, punto } = bajo(ev);
+        if (bloques) return bloques.elegir(null);
         if (trazar) {
           if (!punto) return;
           if (!traza.desde) return setTraza({ desde: punto, en: punto });
@@ -242,7 +261,7 @@ function Hoja({ lamina, svg, mando, zonas, rotulos, elegido, onElegir, onMover, 
         }
         if (arrastrado) {
           const { x, y } = bajo(ev);
-          return setArrastrado({ ...arrastrado, d: [x - arrastrado.x, y - arrastrado.y] });
+          return setArrastrado({ ...arrastrado, d: cabe(arrastrado.r.clave, [x - arrastrado.x, y - arrastrado.y]) });
         }
         movido.current = (movido.current ?? 0) + Math.abs(ev.movementX) + Math.abs(ev.movementY);
         // (el temblor de un clic no mueve la lámina)
@@ -257,12 +276,17 @@ function Hoja({ lamina, svg, mando, zonas, rotulos, elegido, onElegir, onMover, 
       <svg ref={encima} className="resaltes" aria-hidden>
         {sobre !== null && sobre !== elegido && <Resalte zonas={zonas} clave={sobre} clase="sobre" />}
         {rotulos && [rotulos.find((r) => r.clave === sobre && r.clave !== arrastrado?.r.clave), arrastrado?.r].map((r) => r && <path key={r.clave} className="rotulo" transform={r === arrastrado?.r ? `translate(${arrastrado.d[0]} ${arrastrado.d[1]})` : undefined} d={r.cajas.map((c) => `M${c[0]} ${c[1]}L${c[2]} ${c[3]}L${c[4]} ${c[5]}L${c[6]} ${c[7]}Z`).join("")} />)}
+        {bloques?.todos.map((b) => <rect key={b.clave} className="bloque" data-estado={b.clave === bloques.elegido ? "elegido" : b.clave === sobre ? "sobre" : undefined} transform={arrastrado?.r.clave === b.clave ? `translate(${arrastrado.d[0]} ${arrastrado.d[1]})` : undefined} x={b.caja[0] - 1} y={b.caja[1] - 1} width={b.caja[2] - b.caja[0] + 2} height={b.caja[3] - b.caja[1] + 2} />)}
         {trazar && traza.en && <Trazo plantas={trazar.plantas} desde={traza.desde} en={traza.en} />}
         {elegido !== null && <Resalte zonas={zonas} clave={elegido} clase="elegido" />}
       </svg>
     </div>
   );
 }
+
+const FLECHAS: Readonly<Record<string, [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+const area = (b: BloqueLamina) => (b.caja[2] - b.caja[0]) * (b.caja[3] - b.caja[1]);
+const deBloque = (b: BloqueLamina): RotuloLamina => ({ clave: b.clave, cajas: [[b.caja[0], b.caja[1], b.caja[2], b.caja[1], b.caja[2], b.caja[3], b.caja[0], b.caja[3]]] });
 
 /** La línea que se marca, en todas las plantas de la lámina, con una cruz en cada punto. */
 function Trazo({ plantas, desde, en }: { plantas: readonly PlantaTrazable[]; desde: [number, number] | null; en: [number, number] }) {
@@ -291,6 +315,40 @@ function Texto({ valor, etiqueta, placeholder, onCambio }: { valor: string; etiq
         else if (ev.key === "Escape") setT(valor);
       }}
     />
+  );
+}
+
+/** Lo que se puede hacer con la vista elegida al moverlas. */
+function PanelVistas({ laminas, lamina, bloque, pasada, noCabe, onPasar }: { laminas: readonly LaminaListada[]; lamina: LaminaListada; bloque: BloqueLamina | null; /** Está aquí porque se pasó de otra. */ pasada: boolean; /** La última lámina en la que no ha cabido. */ noCabe: string | null; onPasar: (vista: string, a: string | null) => void }) {
+  const d = destinosVista(laminas, lamina);
+  if (!bloque) return <p className="nota">Arrastre una vista o un cuadro. Con uno elegido, las flechas lo mueven 1 mm, y con Mayús, 10.</p>;
+  if (bloque.tipo === "cuadro") return <p className="nota">Un cuadro se mueve por su lámina. Doble clic, a su sitio.</p>;
+  if (!bloque.vista || !d) return <p className="nota">Esta vista se mueve sólo por su lámina. Doble clic, a su sitio.</p>;
+  return (
+    <>
+      <div className="v5-campos px-3.5 py-2">
+        <Campo nombre="Pasar la vista a" ayuda="Con ella cambian los cuadros y el título de las dos láminas.">
+          <select className="sel" aria-label="Pasar la vista a otra lámina" value="" onChange={(ev) => ev.target.value && onPasar(bloque.vista!, ev.target.value === "suya" ? null : ev.target.value)}>
+            <option value="">Elija una lámina</option>
+            {pasada && <option value="suya">La que le toca</option>}
+            {d.ids.map((id) => {
+              const l = laminas.find((x) => x.id === id)!;
+              return (
+                <option key={id} value={id}>
+                  {l.numero} · {l.titulo}
+                </option>
+              );
+            })}
+            <option value={d.nueva}>Una lámina nueva</option>
+          </select>
+        </Campo>
+      </div>
+      {noCabe && (
+        <div className="msj warn" role="status">
+          {`No cabe en ${noCabe}: sigue aquí. Elija otra o una lámina nueva.`}
+        </div>
+      )}
+    </>
   );
 }
 
@@ -325,7 +383,9 @@ export function EspacioDocumentos() {
   const [elegida, setElegida] = useState<string | null>(ultimaLamina);
   useEffect(() => void (ultimaLamina = elegida), [elegida]);
   const [pinchado, setPinchado] = useState<Pinchado | null>(null);
-  const [moviendo, setMoviendo] = useState(false);
+  const [moviendo, setMoviendo] = useState<"rotulos" | "vistas" | null>(null);
+  const [bloque, setBloque] = useState<string | null>(null);
+  const [noCabe, setNoCabe] = useState<{ vista: string; en: string } | null>(null);
   const [trazando, setTrazando] = useState(false);
   const r = usePedido(proyecto.cliente, { tipo: "planos", calculado: !!e?.calculado, ...(elegida ? { ver: elegida } : {}), ...datos });
   const laminas = r.datos?.laminas ?? [];
@@ -362,7 +422,34 @@ export function EspacioDocumentos() {
     setError(x.ok ? null : x.errores.map((d) => d.mensaje).join(" "));
   };
 
-  const movidosAqui = (vista?.rotulos ?? []).map((x) => x.clave).filter((k) => p?.planos?.movidos?.[k]);
+  /** Una vista, a otra lámina (null, a la suya), si cabe en ella. */
+  const pasar = async (vista1: string, a: string | null) => {
+    if (!proyecto.cliente || !ed) return;
+    const c = pasarVista(ed.proyecto.planos, vista1, a);
+    setNoCabe(null);
+    if (a) {
+      try {
+        const x = await proyecto.cliente.pedir({ tipo: "planos", calculado: !!e?.calculado, ver: a, ...datos, planos: { ...ed.proyecto.planos, ...c } });
+        const suya = x.ok ? (x.valor as { vista: { bloques: BloqueLamina[] } | null }).vista : null;
+        if (suya && !suya.bloques.some((b) => b.vista === vista1)) return setNoCabe({ vista: vista1, en: laminas.find((l) => l.id === a)?.numero ?? "esa lámina" });
+      } catch {
+        // El proyecto ha cambiado entretanto: la vista se queda donde estaba
+        return;
+      }
+    }
+    poner(c);
+    // Se sigue mirando la vista: en la lámina a la que va
+    if (a) setElegida(a);
+  };
+
+  const movidosAqui = [...(vista?.rotulos ?? []), ...(vista?.bloques ?? [])].map((x) => x.clave).filter((k) => p?.planos?.movidos?.[k]);
+  const suBloque = moviendo === "vistas" ? (vista?.bloques.find((x) => x.clave === bloque) ?? null) : null;
+  const mover = (que: "rotulos" | "vistas") => {
+    setPinchado(null);
+    setTrazando(false);
+    setBloque(null);
+    setMoviendo(moviendo === que ? null : que);
+  };
   const borradores = laminas.filter((l) => l.borrador.length).length;
   const espera = !comprobado ? "Se está comprobando el armado, para saber qué láminas son un borrador" : undefined;
   const boton = (formato: "pdf" | "dxf", una: boolean) => (
@@ -397,7 +484,8 @@ export function EspacioDocumentos() {
             <Herramienta icono={Maximize} nombre="Entera" onClick={() => mando.current?.encajar()} disabled={!lamina} title="La lámina entera (doble clic, 0)" />
           </GrupoBarra>
           <GrupoBarra nombre="Retocar">
-            <Herramienta icono={Move} nombre="Mover rótulos" activa={moviendo} onClick={() => (setPinchado(null), setTrazando(false), setMoviendo(!moviendo))} disabled={!ed || !lamina} title="Mover rótulos: se arrastran a otro sitio y ahí se quedan al rehacer los planos. Con doble clic vuelven al suyo" />
+            <Herramienta icono={Move} nombre="Mover rótulos" corto="Rótulos y cotas" activa={moviendo === "rotulos"} onClick={() => mover("rotulos")} disabled={!ed || !lamina} title="Mover rótulos y cotas: se arrastran y ahí se quedan al rehacer los planos. Doble clic, a su sitio" />
+            <Herramienta icono={LayoutDashboard} nombre="Mover vistas y cuadros" corto="Vistas" activa={moviendo === "vistas"} onClick={() => mover("vistas")} disabled={!ed || !lamina} title="Mover vistas y cuadros: se arrastran por la hoja, y una vista se puede pasar a otra lámina. Doble clic, a su sitio" />
           </GrupoBarra>
         </>
       }
@@ -450,7 +538,7 @@ export function EspacioDocumentos() {
           <>
             <Hoja
               trazar={ed && trazando ? { plantas: vista.plantas, onFin: (l) => (setTrazando(false), l && poner({ alzados: anadirLinea(p?.planos?.alzados, ...l) })) } : null}
-              lamina={lamina} svg={vista.svg} mando={mando} zonas={ed ? vista.zonas : []} rotulos={ed && moviendo ? vista.rotulos : null} onMover={(clave, d) => poner({ movidos: moverRotulo(p?.planos?.movidos, clave, d) })} elegido={pinchado?.zona.clave ?? null} onElegir={setPinchado} />
+              lamina={lamina} svg={vista.svg} mando={mando} zonas={ed ? vista.zonas : []} rotulos={ed && moviendo === "rotulos" ? vista.rotulos : null} bloques={ed && moviendo === "vistas" ? { todos: vista.bloques, elegido: bloque, elegir: setBloque } : null} onMover={(r, d) => poner({ movidos: r.cota ? moverCota(p?.planos?.movidos, r, d) : moverRotulo(p?.planos?.movidos, r.clave, d) })} elegido={pinchado?.zona.clave ?? null} onElegir={setPinchado} />
             {pinchado && <EditorPlano key={`${pinchado.zona.clave} ${pinchado.sitio.x} ${pinchado.sitio.y}`} de={pinchado.zona.de} porticos={vista.porticos} sitio={pinchado.sitio} planta={lamina.planta} conQue={armado} onCerrar={() => setPinchado(null)} />}
             {trazando && !r.cargando && (
               <p className="aviso-lamina" role="status">
@@ -485,7 +573,7 @@ export function EspacioDocumentos() {
                 </button>
                 {movidosAqui.length > 0 && (
                   <button type="button" className="btn" onClick={() => poner({ movidos: Object.fromEntries(Object.entries(p?.planos?.movidos ?? {}).filter(([k]) => !movidosAqui.includes(k))) })}>
-                    Rótulos a su sitio ({movidosAqui.length})
+                    Lo movido, a su sitio ({movidosAqui.length})
                   </button>
                 )}
               </div>
@@ -495,7 +583,17 @@ export function EspacioDocumentos() {
                 {error}
               </p>
             )}
-            {ed && lamina && lamina.tipo !== "replanteo" && lamina.tipo !== "generales" && lamina.tipo !== "detalles" && lamina.tipo !== "alzados" && <p className="nota">Un clic en una barra o en unos cercos los cambia en la obra, y la lámina se rehace. Lo que cambie queda con candado: «Proponer» lo respeta.</p>}
+            {ed && lamina && moviendo === "vistas" && (
+              <PanelVistas
+                laminas={laminas}
+                lamina={lamina}
+                bloque={suBloque}
+                pasada={!!suBloque?.vista && p?.planos?.vistas?.[suBloque.vista] !== undefined}
+                noCabe={noCabe && noCabe.vista === suBloque?.vista ? noCabe.en : null}
+                onPasar={(x, a) => void pasar(x, a)}
+              />
+            )}
+            {ed && lamina && !moviendo && lamina.tipo !== "replanteo" && lamina.tipo !== "generales" && lamina.tipo !== "detalles" && lamina.tipo !== "alzados" && <p className="nota">Un clic en una barra o en unos cercos los cambia en la obra, y la lámina se rehace. Lo que cambie queda con candado: «Proponer» lo respeta.</p>}
             {!comprobado && <p className="nota">Comprobando el armado…</p>}
             {lamina && lamina.borrador.length > 0 && (
               <div className="msj warn">
@@ -534,7 +632,7 @@ export function EspacioDocumentos() {
                     ? {
                         onTrazar: () => {
                           setPinchado(null);
-                          setMoviendo(false);
+                          setMoviendo(null);
                           setTrazando(!trazando);
                           // En una planta: la que se mira o, si es otra cosa, la primera
                           if (!trazando && lamina?.tipo !== "replanteo") setElegida(laminas.find((l) => l.tipo === "replanteo")!.id);

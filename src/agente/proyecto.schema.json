@@ -5714,7 +5714,14 @@
             "minItems": 2,
             "maxItems": 2
           },
-          "description": "Los rótulos movidos a mano: cuánto, en mm de papel [derecha, arriba]."
+          "description": "Lo movido a mano (rótulos, cotas, vistas y cuadros): cuánto, en mm de papel [derecha, arriba]."
+        },
+        "vistas": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "Las vistas (un pórtico, un alzado, un detalle…) pasadas a otra lámina de su clase: por su nombre, el id de la lámina. Con `+1` al final, una lámina nueva."
         },
         "detalles": {
           "type": "object",

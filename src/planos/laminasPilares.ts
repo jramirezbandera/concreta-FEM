@@ -22,6 +22,8 @@ export interface LaminaSuelta {
   piezas: string[];
   /** Su columna tiene más que cuadros (las secciones de las vigas): no se le pasan los de la anterior. */
   llena?: true;
+  /** Sus vistas se pueden pasar a las otras láminas con el mismo (`Lamina.grupo`). */
+  grupo?: string;
 }
 
 const dato = (nombre: string, valor: string): FilaCuadro => ({ tipo: "dato", nombre, valor });

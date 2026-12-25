@@ -12,6 +12,7 @@ import { iniciarNucleo } from "../../../src/nucleo/index.ts";
 import { sha256 } from "../../../src/compilador/huella.ts";
 import type { Proyecto } from "../../../src/agente/proyecto.ts";
 import { aplicar, type Operacion } from "../../../src/editor/operaciones.ts";
+import { DETALLES } from "../../../src/planos/detalles/catalogo.ts";
 import { dxfLaminas } from "../../../src/planos/dxf.ts";
 import { negritaTtf, regularTtf } from "../../../src/planos/fuentes/arimoTtf.ts";
 import { juegoPlanos } from "../../../src/planos/juego.ts";
@@ -409,6 +410,69 @@ describe("PL · la pestaña Documentos", () => {
     await waitFor(() => expect(sitio()[0]).toBeCloseTo(x, 1));
     expect(ultimo.planos).toBeUndefined();
     captura.mockRestore();
+  });
+
+  it("un cuadro se arrastra o se mueve con las flechas, y una vista se pasa a una lámina nueva y vuelve", async () => {
+    Element.prototype.setPointerCapture ??= () => {};
+    const captura = vi.spyOn(Element.prototype as { hasPointerCapture: (n: number) => boolean }, "hasPointerCapture");
+    render(<Pantalla cl={cliente()} />);
+    await waitFor(() => expect(document.querySelectorAll(".fila-lamina").length).toBeGreaterThan(2));
+    const antes = document.querySelectorAll(".fila-lamina").length;
+    // La última es de detalles constructivos
+    fireEvent.click(document.querySelectorAll(".fila-lamina")[antes - 1]!);
+    const hoja = await screen.findByRole("img", { name: /Detalles constructivos/ });
+    fireEvent.click(screen.getByRole("button", { name: /Mover vistas y cuadros/ }));
+    const bloques = () => [...hoja.querySelectorAll<SVGRectElement>("rect.bloque")];
+    await waitFor(() => expect(bloques().length).toBeGreaterThan(2));
+    const de = (b: SVGRectElement) => ["x", "y", "width", "height"].map((k) => Number(b.getAttribute(k))) as [number, number, number, number];
+    const pulsar = (x: number, y: number, dx = 0, dy = 0) => {
+      captura.mockReturnValue(true);
+      fireEvent.pointerDown(hoja, { clientX: x, clientY: y, button: 0, pointerId: 1 });
+      if (dx || dy) fireEvent.pointerMove(hoja, { clientX: x + dx, clientY: y + dy, pointerId: 1 });
+      fireEvent.pointerUp(hoja, { clientX: x + dx, clientY: y + dy, button: 0, pointerId: 1 });
+      captura.mockReturnValue(false);
+    };
+    // El último es un cuadro: se arrastra hacia la izquierda, y las flechas lo llevan de milímetro en milímetro
+    const cuadro = de(bloques().at(-1)!);
+    pulsar(cuadro[0] + 5, cuadro[1] + 3, -20, 8);
+    await waitFor(() => expect(Object.entries(ultimo.planos?.movidos ?? {})).toEqual([[expect.stringMatching(/^cuadro\|/), [-20, -8]]]));
+    fireEvent.keyDown(hoja, { key: "ArrowUp" });
+    await waitFor(() => expect(Object.values(ultimo.planos!.movidos!)).toEqual([[-20, -7]]));
+    fireEvent.click(screen.getByRole("button", { name: /Lo movido, a su sitio \(1\)/ }));
+    await waitFor(() => expect(ultimo.planos).toBeUndefined());
+    // La primera es una vista: a una lámina nueva, que es la que se mira
+    const vista = de(bloques()[0]!);
+    pulsar(vista[0] + 3, vista[1] + 3);
+    fireEvent.change(await screen.findByLabelText("Pasar la vista a otra lámina"), { target: { value: "detalles+1" } });
+    await waitFor(() => expect(document.querySelectorAll(".fila-lamina").length).toBe(antes + 1));
+    expect(Object.values(ultimo.planos!.vistas!)).toEqual(["detalles+1"]);
+    await waitFor(() => expect(bloques().filter((b) => de(b)[0] < 400).length).toBeGreaterThan(0));
+    const suya = de(bloques()[0]!);
+    pulsar(suya[0] + 3, suya[1] + 3);
+    fireEvent.change(await screen.findByLabelText("Pasar la vista a otra lámina"), { target: { value: "suya" } });
+    await waitFor(() => expect(document.querySelectorAll(".fila-lamina").length).toBe(antes));
+    expect(ultimo.planos).toBeUndefined();
+    captura.mockRestore();
+  });
+
+  it("una vista que no cabe en la lámina elegida se queda donde está, y se dice", async () => {
+    Element.prototype.setPointerCapture ??= () => {};
+    // Con todos los detalles puestos hay varias láminas llenas
+    const inicial = { ...PROYECTO, planos: { detalles: { anadidos: DETALLES.map((x) => x.id) } } };
+    render(<Pantalla cl={cliente()} inicial={inicial} />);
+    const filas = () => [...document.querySelectorAll(".fila-lamina")];
+    await waitFor(() => expect(filas().length).toBeGreaterThan(8));
+    fireEvent.click(filas().at(-2)!);
+    const hoja = await screen.findByRole("img", { name: /Detalles constructivos/ });
+    fireEvent.click(screen.getByRole("button", { name: /Mover vistas y cuadros/ }));
+    await waitFor(() => expect(hoja.querySelectorAll("rect.bloque").length).toBeGreaterThan(2));
+    const b = hoja.querySelector("rect.bloque")!;
+    const [x, y] = [Number(b.getAttribute("x")) + 3, Number(b.getAttribute("y")) + 3];
+    fireEvent.pointerDown(hoja, { clientX: x, clientY: y, button: 0, pointerId: 1 });
+    fireEvent.pointerUp(hoja, { clientX: x, clientY: y, button: 0, pointerId: 1 });
+    fireEvent.change(await screen.findByLabelText("Pasar la vista a otra lámina"), { target: { value: "detalles-1" } });
+    expect((await screen.findByText(/^No cabe en E-\d+: sigue aquí/)).textContent).toMatch(/Elija otra/);
+    expect(ultimo).toEqual(inicial);
   });
 
   it("el cajetín propio se carga de un DXF, se queda en el navegador y se quita", async () => {

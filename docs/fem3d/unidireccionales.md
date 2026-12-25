@@ -116,7 +116,7 @@ continuo; sin ella, vuelca con la luz. Lo que se escriba en `armado.acero.<paño
   `comprobacion/viguetas-sin-comprobar`, y no cuenta como fallo. Es lo de UN3 y UN4.
 - La malla de la capa, el macizado junto a los apoyos y el enlace con la viga.
 - El fuego de las de hormigón y las metálicas: sale «sin comprobar» si se pide una R, salvo un sistema ensayado.
-- El despiece y los planos.
+- (Los planos de su armado: hechos el 2026-12-25, `planos.md` §19.)
 - Una vigueta prefabricada concreta: manda la ficha del fabricante.
 
 **Sobre vigas flexibles** las viguetas de hormigón, continuas y rígidas, hacen de emparrillado. Medido en un edificio
@@ -183,8 +183,8 @@ El armado, en `armado.chapas.<paño>` = `{ puntales, malla: { diametro, separaci
 
 - **El reparto de las cargas concentradas** (§9.4.3): un tabique a lo largo de los nervios va entero a la franja que tiene
   debajo. Del lado seguro, a veces mucho: en el edificio de prueba, uno de 7 kN/m la deja en tres veces lo que resiste.
-- El fuego, los conectores con la viga (la viga no trabaja como mixta), el anclaje de extremo, los planos y el hueco en
-  la chapa.
+- El fuego, los conectores con la viga (la viga no trabaja como mixta), el anclaje de extremo y el hueco en
+  la chapa. (Los planos: hechos el 2026-12-25, `planos.md` §19.)
 - En el 3D, una losa del canto total, sin los nervios.
 
 ## 7. Decisiones de Claude, por confirmar por el usuario

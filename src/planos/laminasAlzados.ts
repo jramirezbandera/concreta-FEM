@@ -4,7 +4,7 @@ import { dibujoAlzado, listaAlzados, PROFUNDIDAD, type AlzadoDibujado, type Alza
 import type { Primitiva, Vec2 } from "./dibujo.ts";
 import { claveBarra, claveMuro, clavePilar, claveViga } from "./estado.ts";
 import { rectangulo, type Cuadro, type FilaCuadro, type Papel } from "./formato.ts";
-import { colocarEnHojas, huecoDibujo } from "./hojas.ts";
+import { colocarEnHojas, huecoDibujo, recolocar } from "./hojas.ts";
 import { enEstantes, type Puesto } from "./estantes.ts";
 import type { ProyectoPlanos } from "./juego.ts";
 import type { LaminaSuelta } from "./laminasPilares.ts";
@@ -35,11 +35,12 @@ export function laminasAlzados(p: ProyectoPlanos, q: Consultas | undefined, form
   const vacios = puestos.filter((x) => !dibujos.some((d) => d.listado === x));
   if (vacios.length) avisos.push(`Alzados sin nada que dibujar en su plano: ${vacios.map((x) => x.nombre.toLowerCase()).join(", ")}.`);
   for (const i of reparto.fuera) avisos.push(`El alzado del ${dibujos[i]!.listado.nombre.toLowerCase()} no cabe en la hoja a 1:${escala}: usa un formato mayor.`);
-  const laminas = reparto.hojas.map((h, i): LaminaSuelta => {
+  const laminas = recolocar(reparto.hojas, dibujos, "alzados", p.planos?.vistas, formato, avisos, (i) => `El alzado del ${dibujos[i]!.listado.nombre.toLowerCase()}`, CALLE).map(({ id, h }): LaminaSuelta => {
     const suyos = h.map((x) => dibujos[x.i]!);
     const de = (c: keyof AlzadoDibujado["piezas"]) => [...new Set(suyos.flatMap((x) => [...x.piezas[c]]))];
     return {
-      id: `alzados-${i + 1}`,
+      id,
+      grupo: "alzados",
       tipo: "alzados",
       titulo: `Alzados: ${titulo(suyos.map((x) => x.listado))}`,
       escala: `1:${escala}`,
