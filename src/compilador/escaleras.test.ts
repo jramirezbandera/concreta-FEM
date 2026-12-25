@@ -358,7 +358,9 @@ describe("lo que no se puede y lo que avisa", () => {
     const codigos = (e: Escalera, mas: Partial<ModeloFisico> = {}) => buena(edificio([e], HUECO_U, mas)).avisos;
     expect(codigos(U)).toEqual([]);
     const corta = codigos({ ...U, tabicas: [7, 9], inicio: [1, 1.5] });
-    expect(corta[0]?.mensaje).toMatch(/18,8 cm/);
+    expect(corta.find((x) => x.codigo === "escalera/sua")?.mensaje).toMatch(/18,8 cm/);
+    // El primer tramo, más corto, deja fuera del hueco un trozo del segundo
+    expect(corta.map((x) => x.codigo)).toContain("escalera/sin-hueco");
     expect(codigos({ ...U, restringida: true })).toEqual([]);
     const sismo = { acciones: { sismo: {} } } as Partial<ModeloFisico>;
     expect(codigos(U, sismo)).toEqual([]);

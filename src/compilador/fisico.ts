@@ -621,7 +621,10 @@ export interface PanoUnidireccional {
    * en el lado más cercano a su primer vértice, a un intereje, y siguen hasta el otro (C4-a.1).
    */
   contorno: readonly Vec2[];
-  /** Huecos: polígonos simples dentro del contorno, sin tocarse entre sí ni tocarlo. */
+  /**
+   * Huecos: polígonos simples dentro del contorno y sin tocarse entre sí. Sus lados van por los ejes de las vigas
+   * que recogen las viguetas cortadas (brochales) y pueden ir por el contorno, donde ya hay una.
+   */
   huecos?: readonly (readonly Vec2[])[];
   /** Dirección de las viguetas en planta, en grados desde +X. */
   direccion: number;

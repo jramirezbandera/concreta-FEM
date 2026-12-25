@@ -13,6 +13,7 @@ import type { ObraProyecto } from "../agente/obra.ts";
 import { materialPorId, materialPropuesto, MATERIALES_TIPICOS } from "./gestores.ts";
 import type { Operacion } from "./operaciones.ts";
 import type { Objeto } from "./referencias.ts";
+import { abrirConBrochales, aEscuadra, brochalesDe } from "./brochales.ts";
 import { idNuevo } from "./tablas.ts";
 import { operacionVigasBorde, proponerVigasBorde } from "./vigasBorde.ts";
 
@@ -265,9 +266,21 @@ function aEjesDeMuros(m: ModeloFisico, planta: string, huella: readonly Vec2[]):
   });
 }
 
-/** El hueco de la escalera en los forjados de una planta: las operaciones, o por qué no se abre (null, si ya está abierto o no hay forjado). */
-function abrirHueco(m: ModeloFisico, planta: string, huella: readonly Vec2[], zunchos: boolean): { ops: Operacion[]; nota?: string } | { aviso: string } | null {
+/** Los bordes de la escalera que apoyan en el del hueco de una planta: el de la que llega y el de la que sale. */
+function bordesEn(m: ModeloFisico, e: Escalera, planta: string): [Vec2, Vec2][] {
+  const ns = nivelesEscalera(m, e);
+  const sigue = ns[ns.findIndex((x) => x.id === planta) + 1];
+  return [plantaEscalera(escaleraDelPiso(e, planta)).llegada, ...(sigue ? [plantaEscalera(escaleraDelPiso(e, sigue.id)).arranque] : [])];
+}
+
+/**
+ * El hueco de la escalera en los forjados de una planta: las operaciones, o por qué no se abre (null, si ya está abierto o no hay forjado).
+ * En una losa, justo el suyo, con zunchos; en un forjado de viguetas, por los ejes de sus brochales (`brochales.ts`). `seccion`, la
+ * de los brochales que ya tenía.
+ */
+function abrirHueco(m: ModeloFisico, planta: string, e: Escalera, zunchos: boolean, seccion?: string): { ops: Operacion[]; notas: string[]; vigas: number } | { aviso: string } | null {
   const T = 0.02;
+  const huella = huellaEn(e, planta);
   const tocan = [...(m.losas ?? []).map((f) => ({ f: f as Losa | PanoUnidireccional, coleccion: "losas" as const })), ...(m.panos ?? []).map((f) => ({ f: f as Losa | PanoUnidireccional, coleccion: "panos" as const }))].filter(({ f }) => f.planta === planta);
   const centro: Vec2 = [huella.reduce((s, p) => s + p[0], 0) / huella.length, huella.reduce((s, p) => s + p[1], 0) / huella.length];
   const dentro = (p: Vec2, an: readonly Vec2[]) => puntoEnPoligono(p, an as Vec2[]) || distanciaABorde(p, an as Vec2[]) <= T;
@@ -279,6 +292,10 @@ function abrirHueco(m: ModeloFisico, planta: string, huella: readonly Vec2[], zu
   const { f, coleccion } = suyo;
   const huecos = (f.huecos ?? []) as Vec2[][];
   if (huecos.some((h) => huella.every((p) => dentro(p, h)))) return null;
+  if (coleccion === "panos" && zunchos && aEscuadra(huella)) {
+    const r = abrirConBrochales(m, f as PanoUnidireccional, huella, bordesEn(m, e, planta), seccion);
+    return "error" in r ? { aviso: `En ${planta} no se ha abierto el hueco: ${r.error}. Dibújelo con Hueco.` } : { ops: r.ops, notas: r.avisos, vigas: r.brochales.length };
+  }
   if (huella.some((p) => distanciaABorde(p, f.contorno as Vec2[]) <= T) || huecos.some((h) => huella.some((p) => dentro(p, h)) || h.some((p) => dentro(p, huella)))) return { aviso: `En ${planta} no se ha abierto el hueco: tocaría el borde del forjado u otro hueco. Dibújelo con Hueco.` };
   const nuevo = { ...f, huecos: [...huecos, aEjesDeMuros(m, planta, huella)] };
   const ops: Operacion[] = [{ op: "cambiar", coleccion, id: f.id, objeto: nuevo as unknown as Objeto }];
@@ -288,7 +305,7 @@ function abrirHueco(m: ModeloFisico, planta: string, huella: readonly Vec2[], zu
     const z = "error" in p ? null : operacionVigasBorde(m2, p);
     if (z) ops.push(...(z.op === "lote" ? z.operaciones : [z]));
   }
-  return { ops, ...(coleccion === "panos" ? { nota: `En ${planta} el hueco corta las viguetas de ${f.id}: dibuje las vigas que las recogen y la de la llegada de la escalera.` } : {}) };
+  return { ops, vigas: ops.filter((o) => o.op === "crear" && o.coleccion === "vigas").length, notas: coleccion === "panos" ? [`En ${planta} el hueco corta las viguetas de ${f.id}: dibuje las vigas que las recogen y la de la llegada de la escalera.`] : [] };
 }
 
 export interface EscaleraNueva {
@@ -324,23 +341,28 @@ export function crearEscalera(m: ModeloFisico, sin: Omit<Escalera, "id">, t: Pla
   }
   const ops: Operacion[] = materiales.map((x) => ({ op: "crear", coleccion: "materiales", objeto: x as unknown as Objeto }));
   let abiertos = 0;
+  let brochales = 0;
   if (t.hueco !== false) {
     const cerrados: { planta: string; aviso: string }[] = [];
     for (const n of nivelesEscalera(m, e).slice(1)) {
-      const r = abrirHueco(con(m, ops), n.id, huellaEn(e, n.id), t.zunchos !== false);
+      const r = abrirHueco(con(m, ops), n.id, e, t.zunchos !== false);
       if (r && "aviso" in r) cerrados.push({ planta: n.id, aviso: r.aviso });
       else if (r) {
         ops.push(...r.ops);
-        if (r.nota) avisos.push(r.nota);
+        avisos.push(...r.notas);
         abiertos++;
+        if (r.ops.some((o) => o.op === "cambiar" && o.coleccion === "panos")) brochales += r.vigas;
       }
     }
     avisos.push(...porPlantas(cerrados));
   }
   ops.push({ op: "crear", coleccion: "escaleras", objeto: e as unknown as Objeto });
   const c = calcularEscalera(con(m, ops), e);
-  avisos.push(...(c.ok ? c.valor.avisos : c.problemas).map((x) => x.mensaje));
-  return { id, operacion: { op: "lote", operaciones: ops }, etiqueta: `Escalera ${id}${abiertos ? ` y su hueco en ${abiertos} ${abiertos === 1 ? "forjado" : "forjados"}` : ""}`, avisos };
+  // Lo que ya se ha dicho al abrir el hueco, una vez
+  const lejos = avisos.some((x) => x.includes("acérquela hasta tocarla"));
+  const dicho = (x: { codigo: string }) => (lejos && x.codigo === "escalera/sin-apoyo") || (x.codigo === "escalera/sin-hueco" && avisos.some((y) => y.includes("no se ha abierto el hueco")));
+  avisos.push(...(c.ok ? c.valor.avisos : c.problemas).filter((x) => !dicho(x)).map((x) => x.mensaje));
+  return { id, operacion: { op: "lote", operaciones: ops }, etiqueta: `Escalera ${id}${abiertos ? ` y su hueco en ${abiertos} ${abiertos === 1 ? "forjado" : "forjados"}${brochales ? `, con ${brochales} ${brochales === 1 ? "brochal" : "brochales"}` : ""}` : ""}`, avisos };
 }
 
 // ─── El hueco sigue a su escalera ───────────────────────────────────────────────────────────────
@@ -353,8 +375,25 @@ interface HuecoPropio {
   f: Losa | PanoUnidireccional;
   /** Cuál de sus huecos es. */
   k: number;
-  /** Los zunchos que le puso la herramienta y siguen donde los puso. */
+  /** Los zunchos o los brochales que le puso la herramienta y siguen donde los puso. */
   zunchos: string[];
+}
+
+/** Lo más que puede correrse hacia fuera un lado del hueco de un forjado de viguetas: hasta el eje de lo que hay junto a él, m. */
+const CORRIDO_MAXIMO = 0.8;
+
+/** Si un hueco es el de una escalera con sus lados corridos hacia fuera, por los ejes de sus brochales. */
+function esElCorrido(h: readonly Vec2[], huella: readonly Vec2[]): boolean {
+  const n = huella.length;
+  if (h.length !== n) return false;
+  return [0, 1].some((s) => huella.some((_, g) => huella.every((a, i) => {
+    const b = huella[(i + 1) % n]!;
+    const k = (j: number) => h[s ? (g + n - (j % n)) % n : (g + j) % n]!;
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const nn: Vec2 = [(b[1] - a[1]) / L, -(b[0] - a[0]) / L];
+    const [x, y] = [k(i), k(i + 1)].map((q) => (q[0] - a[0]) * nn[0] + (q[1] - a[1]) * nn[1]) as [number, number];
+    return Math.abs(x - y) < 1e-6 && x > -0.5 && x < CORRIDO_MAXIMO;
+  })));
 }
 
 /** El hueco de una planta que es justo el de la escalera (el que abre la herramienta), con sus zunchos; null si no hay. */
@@ -364,9 +403,9 @@ function huecoPropio(m: ModeloFisico, e: Escalera, planta: string): HuecoPropio 
   for (const coleccion of ["losas", "panos"] as const)
     for (const f of (m[coleccion] ?? []) as (Losa | PanoUnidireccional)[]) {
       if (f.planta !== planta) continue;
-      const k = (f.huecos ?? []).findIndex((h) => anillos.some((a) => mismoAnillo(h as Vec2[], a)));
+      const k = (f.huecos ?? []).findIndex((h) => anillos.some((a) => mismoAnillo(h as Vec2[], a)) || (coleccion === "panos" && esElCorrido(h as Vec2[], huella)));
       if (k < 0) continue;
-      const zunchos: string[] = [];
+      const zunchos: string[] = coleccion === "panos" && aEscuadra(huella) ? brochalesDe(m, f as PanoUnidireccional, k, huella, bordesEn(m, e, planta)) : [];
       if (coleccion === "losas") {
         // Los que pondría la herramienta si no estuvieran: los que hay junto al hueco y casan con ellos
         const h = f.huecos![k] as Vec2[];
@@ -398,18 +437,21 @@ function seguirHuecos(m: ModeloFisico, n: ModeloFisico, a: Escalera, b: Escalera
     if (!h) {
       // En una planta a la que antes no llegaba, como en las demás
       if (!na.includes(p) && alguno.length) {
-        const r = abrirHueco(con(n, ops), p, huellaEn(b, p), alguno.some((x) => x.zunchos.length > 0));
+        const r = abrirHueco(con(n, ops), p, b, alguno.some((x) => x.zunchos.length > 0 || x.coleccion === "panos"));
         if (r && "aviso" in r) avisos.push(r.aviso);
         else if (r) ops.push(...r.ops);
       }
       continue;
     }
     const zunchos = h.zunchos.filter((z) => !movidos.has(z));
+    // Entre vigas o muros por todos sus lados, sin ningún brochal, pero corrido hasta ellos
+    const corrido = h.coleccion === "panos" && !mismoAnillo(h.f.huecos![h.k] as Vec2[], huellaEn(a, p));
     const antes = con(n, ops);
     const f = ((antes[h.coleccion] ?? []) as (Losa | PanoUnidireccional)[]).find((x) => x.id === h.f.id)!;
     const cerrado = { ...f, huecos: (f.huecos ?? []).filter((_, i) => i !== h.k) } as Losa | PanoUnidireccional;
     const base = con(antes, [{ op: "cambiar", coleccion: h.coleccion, id: f.id, objeto: cerrado as unknown as Objeto }, { op: "borrar", ids: zunchos }]);
-    const r = nb.includes(p) ? abrirHueco(base, p, huellaEn(b, p), zunchos.length > 0) : null;
+    const r = nb.includes(p) ? abrirHueco(base, p, b, zunchos.length > 0 || corrido, m.vigas?.find((v) => v.id === zunchos[0])?.seccion) : null;
+    if (r && "notas" in r && h.coleccion === "panos") avisos.push(...r.notas);
     if (r && "aviso" in r) {
       avisos.push(`El hueco de ${f.id} no sigue a ${b.id} en ${p}: la escalera no cae entera dentro del forjado, o toca su borde u otro hueco.`);
       continue;
@@ -464,7 +506,7 @@ export function huecosDeCopias(m: ModeloFisico, ops: readonly Operacion[], copia
     const suyos = nivelesEscalera(m, a).slice(1).flatMap((x) => huecoPropio(m, a, x.id) ?? []);
     if (!suyos.length) continue;
     for (const x of nivelesEscalera(m, b).slice(1)) {
-      const r = abrirHueco(con(m, [...ops, ...mas]), x.id, huellaEn(b, x.id), suyos.some((y) => y.zunchos.length > 0));
+      const r = abrirHueco(con(m, [...ops, ...mas]), x.id, b, suyos.some((y) => y.zunchos.length > 0 || y.coleccion === "panos"));
       if (r && "aviso" in r) avisos.push(r.aviso);
       else if (r) mas.push(...r.ops);
     }

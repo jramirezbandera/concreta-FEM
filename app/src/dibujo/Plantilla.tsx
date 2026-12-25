@@ -446,7 +446,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
                 onCambio={(modo) => setPlantillas({ ...t, hueco: { ...t.hueco, modo } })}
                 ayuda={(t.hueco?.modo ?? "rectangulo") === "rectangulo" ? "Dos esquinas opuestas, en los ejes del ortogonal." : "Clic a clic; Intro o un clic en el primero lo cierra."}
               />
-              <CampoZunchos t={t.hueco ?? {}} poner={(c) => setPlantillas({ ...t, hueco: { ...t.hueco, ...c } })} ayuda="Un zuncho en cada lado del hueco que no va sobre una viga o un muro. El forjado no se recorta: lo que cae en el ancho del zuncho y entre su cara y el borde va a la viga." />
+              <CampoZunchos t={t.hueco ?? {}} poner={(c) => setPlantillas({ ...t, hueco: { ...t.hueco, ...c } })} ayuda="Un zuncho en cada lado del hueco que no va sobre una viga o un muro. En una losa, de este ancho. En un forjado de viguetas o de chapa, brochales del material del forjado que recogen las viguetas cortadas." />
             </div>
           </Seccion>
           <Seccion titulo="En un muro" valor="para los siguientes">

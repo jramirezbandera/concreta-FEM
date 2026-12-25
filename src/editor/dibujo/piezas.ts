@@ -64,6 +64,7 @@ import { ayudaFaldon, borradorFaldon, pasoFaldon } from "./faldon.ts";
 import { ayudaInclinar, borradorInclinar, flechaSube, pasoInclinar } from "./inclinar.ts";
 import { anguloTramo, lado, ladoCercano, planoDesdeAlero, segunTramo } from "../pendiente.ts";
 import { ayudaFachada, borradorFachada, pasoFachada } from "./fachada.ts";
+import { abrirConBrochales, aEscuadra } from "../brochales.ts";
 import { huecoDesdeAlzado, muroEnAlzado } from "../muros.ts";
 import type { DatosAlzado } from "./enganches.ts";
 import { cargasComunes, cargasForjadoNuevo } from "../cargasPlanta.ts";
@@ -182,7 +183,7 @@ export interface PlantillaHueco {
   /** En un muro: alturas de sus bordes sobre el suelo de la planta de abajo, m (por defecto, 0 y 2,1). */
   z0?: number;
   z1?: number;
-  /** En una losa: las vigas de borde en los lados del hueco (por defecto, sí), de este ancho. */
+  /** Las vigas de borde en los lados del hueco (por defecto, sí), de este ancho en una losa; en un forjado de viguetas, sus brochales. */
   zunchos?: boolean;
   anchoZuncho?: number;
 }
@@ -652,13 +653,21 @@ function huecoForjado(ctx: ContextoHerramienta, id: string, anillo: Vec2[]): Pas
   const coleccion = m.losas?.some((x) => x.id === id) ? "losas" : "panos";
   const f = (coleccion === "losas" ? m.losas : m.panos)?.find((x) => x.id === id);
   if (!f) return `No está el forjado ${id}.`;
+  const t = ctx.plantillas.hueco ?? {};
+  if (coleccion === "panos" && t.zunchos !== false && aEscuadra(anillo)) {
+    // En un forjado de viguetas, con los brochales que recogen las que corta (`brochales.ts`)
+    if (!anillo.every((q) => puntoEnPoligono(q, f.contorno) || distBorde(q, f.contorno) <= 0.02)) return `El hueco tiene que quedar dentro del forjado ${id}.`;
+    const r = abrirConBrochales(m, f as PanoUnidireccional, anillo);
+    if ("error" in r) return `El hueco ${r.error}.`;
+    const p = hecho({ op: "lote", operaciones: r.ops }, `Hueco en el forjado ${id}${r.brochales.length ? `, con ${r.brochales.length} brochales` : ""}`);
+    return r.avisos.length ? { ...p, hecho: { ...p.hecho!, avisos: r.avisos } } : p;
+  }
   for (const q of anillo) {
     if (!puntoEnPoligono(q, f.contorno) || distBorde(q, f.contorno) <= 1e-9) return `El hueco tiene que quedar dentro del forjado ${id}, sin tocar su borde.`;
     if ((f.huecos ?? []).some((h) => puntoEnPoligono(q, h) || distBorde(q, h) <= 1e-9)) return `El hueco no puede tocar otro hueco del forjado ${id}.`;
   }
   const nuevo = { ...f, huecos: [...(f.huecos ?? []), anillo] };
   const op: Operacion = { op: "cambiar", coleccion, id, objeto: nuevo as unknown as Objeto };
-  const t = ctx.plantillas.hueco ?? {};
   // El hueco nuevo es el último anillo (0, el contorno)
   if (coleccion === "panos" || t.zunchos === false) return hecho(op, `Hueco en el forjado ${id}`);
   return conZunchos(ctx, op, `Hueco en el forjado ${id}`, nuevo as Losa, t.anchoZuncho, new Set([nuevo.huecos.length]));

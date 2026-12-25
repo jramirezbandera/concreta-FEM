@@ -31,7 +31,7 @@ import { huellaPilar } from "./geometria2d.ts";
 import { FRACCION_MINIMA_BANDA, type ApoyoFisico, type ApoyoLineal, type Banda, type Barra, type CargaFisica, type CasoFisico, type Escalera, type Fachada, type Faldon, type Losa, type Material, type ModeloFisico, type Muro, type OpcionesResueltas, type PanoUnidireccional, type Pilar, type Planta, type Seccion, type Vec2, type Viga } from "./fisico.ts";
 import { resolverViguetas, textoVigueta, viguetaNoValida } from "./vigueta.ts";
 import { BOVEDILLAS, CASETONES, desglosePano, pesoReticular, textoOrigenPp } from "./pesoForjado.ts";
-import { areaConSigno, areaInterseccionRegiones, defectoPoligono, distanciaEntreSegmentos, puntoEnPoligono, type Region } from "./poligonos.ts";
+import { areaConSigno, areaInterseccionRegiones, defectoPoligono, distanciaABorde, distanciaEntreSegmentos, puntoEnPoligono, type Region } from "./poligonos.ts";
 import { direccionEje1 } from "./losas.ts";
 import { flexionUniforme, multiplicadoresAbacoUniforme, multiplicadoresReticular, volumenReticular } from "./reticular.ts";
 import { compilarSeccion, materialElastico, type SeccionCompilada } from "./secciones.ts";
@@ -1498,7 +1498,10 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
   return diag.hayErrores ? null : ctx;
 }
 
-/** ¿Son válidos los huecos de un contorno? (simples, dentro de él sin tocarlo y disjuntos) */
+/**
+ * ¿Son válidos los huecos de un paño? (simples, dentro de su contorno y disjuntos). Pueden llegar hasta él: las
+ * viguetas acaban en el borde del hueco, y ahí está la viga del contorno (`escaleras.md` §16).
+ */
 function huecosValidos(id: string, contorno: readonly Vec2[], huecos: readonly (readonly Vec2[])[], mal: (id: string, que: string) => void): boolean {
   let bien = true;
   huecos.forEach((h, i) => {
@@ -1506,8 +1509,11 @@ function huecosValidos(id: string, contorno: readonly Vec2[], huecos: readonly (
     if (dh) {
       mal(id, `el hueco ${i + 1} ${dh}`);
       bien = false;
-    } else if (!h.every((q) => puntoEnPoligono(q, contorno)) || tocan(h, contorno)) {
-      mal(id, `el hueco ${i + 1} no está dentro del contorno (o lo toca)`);
+    } else if (h.some((q) => !puntoEnPoligono(q, contorno) && distanciaABorde(q, contorno) > 1e-6) || (tocan(h, contorno) && seSale(h, contorno))) {
+      mal(id, `el hueco ${i + 1} se sale del contorno`);
+      bien = false;
+    } else if (Math.abs(areaConSigno(h)) >= Math.abs(areaConSigno(contorno)) * (1 - 1e-9)) {
+      mal(id, `el hueco ${i + 1} ocupa todo el paño`);
       bien = false;
     }
   });
@@ -1518,6 +1524,12 @@ function huecosValidos(id: string, contorno: readonly Vec2[], huecos: readonly (
         bien = false;
       }
   return bien;
+}
+
+/** Si parte de un polígono, con sus vértices dentro de otro o en su borde, queda fuera de él. */
+function seSale(h: readonly Vec2[], contorno: readonly Vec2[]): boolean {
+  const A = Math.abs(areaConSigno(h));
+  return areaInterseccionRegiones({ contorno: h, huecos: [] }, { contorno, huecos: [] }) < A * (1 - 1e-6);
 }
 
 const MULTIPLICADORES = ["f11", "f22", "f12", "m11", "m22", "m12", "v13", "v23"] as const;

@@ -19,7 +19,7 @@
  */
 import { cotasPlantas } from "./cotas.ts";
 import type { BordeEscalera, CargaFisica, Escalera, ModeloFisico, Muro, Vec2 } from "./fisico.ts";
-import { distanciaABorde, distanciaASegmento, puntoEnRegion } from "./poligonos.ts";
+import { areaConSigno, areaInterseccionRegiones, distanciaABorde, distanciaASegmento, puntoEnRegion } from "./poligonos.ts";
 import { materialElastico } from "./secciones.ts";
 import { inclinacionFisico } from "./inclinacion.ts";
 import { enEsquina, lineasPorRellano, pisosEscalera, plantaEscalera, TRAMOS } from "./plantaEscalera.ts";
@@ -225,14 +225,24 @@ function casosDe(m: ModeloFisico, e: Escalera): { casos: [string, string, string
   return { casos: [peso.id, muertas, uso] };
 }
 
+interface ApoyoEnPlanta {
+  linea: [Vec2, Vec2];
+  cimentacion: boolean;
+  /** La viga que lo recibe, de qué a qué estación, m. */
+  viga?: { id: string; desde: number; hasta: number };
+}
+
 /**
  * Dónde apoya en una planta un segmento del borde de la escalera; null si no da con nada.
- * - En un forjado (losa o paño), en su borde o dentro, o en el eje de un muro: ahí mismo.
+ * - En una losa, en su borde o dentro, dentro de un paño, o en el eje de un muro: ahí mismo.
  * - Si no, en la cara de un muro, a lo largo de él: en su eje (una escalera entre pantallas).
  * - Si no, en una viga, sobre su ancho: en su eje. Es la que recibe un hueco dibujado por los ejes de sus
- *   zunchos, con la escalera hasta su cara; el par de esa media anchura no se cuenta.
+ *   zunchos o de sus brochales, con la escalera hasta su cara; el par de esa media anchura no se cuenta. Si
+ *   ahí no hay ninguna losa, la carga va a la viga (`viga`): en un forjado de viguetas la recibe ella, no él.
+ *
+ * El borde de un paño sin una viga no sujeta nada: ahí las viguetas acaban en el aire.
  */
-function apoyaEnPlanta(m: ModeloFisico, planta: string, linea: readonly [Vec2, Vec2]): { linea: [Vec2, Vec2]; cimentacion: boolean } | null {
+function apoyaEnPlanta(m: ModeloFisico, planta: string, linea: readonly [Vec2, Vec2]): ApoyoEnPlanta | null {
   const [a, b] = linea;
   const en = (t: number): Vec2 => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
   const puntos = [0.02, 0.5, 0.98].map(en);
@@ -243,6 +253,8 @@ function apoyaEnPlanta(m: ModeloFisico, planta: string, linea: readonly [Vec2, V
     for (const l of [...(m.losas ?? []), ...(m.panos ?? [])]) {
       if (l.planta !== planta || (l.plano && inc.esRampa(l.id))) continue;
       const anillos = [l.contorno, ...(l.huecos ?? [])] as Vec2[][];
+      // Un borde que va por el de un paño no apoya en él, sino en la viga que haya debajo
+      if ("intereje" in l && anillos.some((x) => distanciaABorde(puntos[1]!, x) <= HOLGURA_APOYO)) continue;
       if (!puntoEnRegion(q, { contorno: anillos[0]!, huecos: anillos.slice(1) }) && !anillos.some((x) => distanciaABorde(q, x) <= HOLGURA_APOYO)) continue;
       if ("cimentacion" in l && l.cimentacion) cimentacion = true;
       return true;
@@ -259,13 +271,18 @@ function apoyaEnPlanta(m: ModeloFisico, planta: string, linea: readonly [Vec2, V
     const eje = alEjeDe(w, linea);
     if (eje) return { linea: eje, cimentacion: false };
   }
+  // Primero la viga a cuya cara llega; si no, una a no más de la holgura
+  for (const holgura of [1e-6, HOLGURA_APOYO])
   for (const v of m.vigas ?? []) {
     if (v.planta !== planta) continue;
     const s = m.secciones.find((x) => x.id === v.seccion);
-    const medio = s && "b" in s && typeof s.b === "number" ? s.b / 2 : 0;
+    const medio = !s ? 0 : "b" in s && typeof s.b === "number" ? s.b / 2 : s.forma === "I" || s.forma === "perfil" ? s.perfil.b / 2000 : s.forma === "T" ? s.bw / 2 : s.forma === "circular" ? s.D / 2 : 0;
+    let antes = 0;
     for (let i = 1; i < v.puntos.length; i++) {
       const [A, B] = [v.puntos[i - 1]! as Vec2, v.puntos[i]! as Vec2];
-      if (!puntos.every((q) => distanciaASegmento(q, A, B) <= medio + 1e-6)) continue;
+      const s0 = antes;
+      antes += Math.hypot(B[0] - A[0], B[1] - A[1]);
+      if (!puntos.every((q) => distanciaASegmento(q, A, B) <= medio + holgura)) continue;
       const d: Vec2 = [B[0] - A[0], B[1] - A[1]];
       const eje = (q: Vec2): Vec2 => {
         const t = Math.min(1, Math.max(0, ((q[0] - A[0]) * d[0] + (q[1] - A[1]) * d[1]) / (d[0] ** 2 + d[1] ** 2)));
@@ -273,11 +290,20 @@ function apoyaEnPlanta(m: ModeloFisico, planta: string, linea: readonly [Vec2, V
       };
       const [p, q] = [eje(a), eje(b)];
       // A través de la viga no hay largo en que repartirla
-      if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.5 * Math.hypot(b[0] - a[0], b[1] - a[1])) return { linea: [p, q], cimentacion: false };
+      if (Math.hypot(q[0] - p[0], q[1] - p[1]) > 0.5 * Math.hypot(b[0] - a[0], b[1] - a[1])) {
+        const deLosa = (m.losas ?? []).some((l) => l.planta === planta && ([l.contorno, ...(l.huecos ?? [])] as Vec2[][]).some((x) => distanciaABorde([(p[0] + q[0]) / 2, (p[1] + q[1]) / 2], x) <= medio + HOLGURA_APOYO));
+        if (deLosa) return { linea: [p, q], cimentacion: false };
+        const [sp, sq] = [p, q].map((w) => s0 + Math.hypot(w[0] - A[0], w[1] - A[1])) as [number, number];
+        return { linea: [p, q], cimentacion: false, viga: { id: v.id, desde: Math.min(sp, sq), hasta: Math.max(sp, sq) } };
+      }
     }
   }
   return null;
 }
+
+/** Si un borde de la escalera va por el de un forjado de viguetas (el de un hueco suyo, por ejemplo). */
+const enBordeDePano = (m: ModeloFisico, planta: string, [a, b]: readonly [Vec2, Vec2]): boolean =>
+  (m.panos ?? []).some((p) => p.planta === planta && ([p.contorno, ...(p.huecos ?? [])] as Vec2[][]).some((x) => distanciaABorde([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], x) <= HOLGURA_APOYO));
 
 /** Si un muro va, por lo menos, de una planta a otra. */
 export function llegaMuro(m: Pick<ModeloFisico, "plantas">, w: Pick<Muro, "desde" | "hasta">, abajo: string, arriba: string): boolean {
@@ -371,10 +397,10 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
   const cargas: CargaFisica[] = [];
   const casos = cs.casos;
   /** Una carga lineal hacia abajo por caso (las nulas no se ponen); los casos que coinciden, sumados. */
-  const lineal = (id: string, planta: string, puntos: [Vec2, Vec2], porMetro: readonly number[]) => {
+  const lineal = (id: string, planta: string, puntos: [Vec2, Vec2], porMetro: readonly number[], viga?: ApoyoEnPlanta["viga"]) => {
     const q = new Map<string, number>();
     porMetro.forEach((x, i) => q.set(casos[i]!, (q.get(casos[i]!) ?? 0) + x));
-    for (const [caso, x] of q) if (Math.abs(x) > 1e-12) cargas.push({ tipo: "lineal", id: `${e.id}:${id}:${caso}`, caso, planta, puntos, q: [0, 0, -x] });
+    for (const [caso, x] of q) if (Math.abs(x) > 1e-12) cargas.push(viga ? { tipo: "viga", id: `${e.id}:${id}:${caso}`, caso, viga: viga.id, ejes: "global", q: [0, 0, -x], desde: viga.desde, hasta: viga.hasta } : { tipo: "lineal", id: `${e.id}:${id}:${caso}`, caso, planta, puntos, q: [0, 0, -x] });
   };
   const enMurete = new Map<string, { linea: [Vec2, Vec2]; rellano: number; porRellano: number[][]; mayor: number[][] }>();
   let pieTerreno: EscaleraCalculada["arranque"] = null;
@@ -480,11 +506,11 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
           const sobre = apoyaEnPlanta(m, planta.id, ap.linea);
           if (sobre) {
             const le = Math.hypot(sobre.linea[1][0] - sobre.linea[0][0], sobre.linea[1][1] - sobre.linea[0][1]);
-            return lineal(`${id}:${ap.tipo}`, planta.id, sobre.linea, le === l ? q : por(q, l / le));
+            return lineal(`${id}:${ap.tipo}`, planta.id, sobre.linea, le === l ? q : por(q, l / le), sobre.viga);
           }
           if (ap.tipo === "abajo" && planta.id === m.plantas[m.plantas.length - 1]!.id) return void (pieTerreno = { linea: ap.linea, porMetro: q });
           const [p0, p1] = ap.linea.map((p) => `(${cifra(p[0])}; ${cifra(p[1])})`);
-          problemas.push(mal("escalera/sin-apoyo", `el borde en que ${ap.tipo === "abajo" ? "arranca" : "llega"} en la planta ${planta.id}, de ${p0} a ${p1}, no da con un forjado, una viga ni un muro. Lleve hasta él el borde del hueco`, [planta.id]));
+          problemas.push(mal("escalera/sin-apoyo", `el borde en que ${ap.tipo === "abajo" ? "arranca" : "llega"} en la planta ${planta.id}, de ${p0} a ${p1}, no da con ${enBordeDePano(m, planta.id, ap.linea) ? "ninguna viga ni muro: el forjado de viguetas acaba ahí y no la sujeta. Ponga un brochal en ese borde del hueco" : "un forjado, una viga ni un muro. Lleve hasta él el borde del hueco"}`, [planta.id]));
           return;
         }
         const rel = e.rellano!;
@@ -581,7 +607,7 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
           }
           if (apoya) {
             const [l, le] = [x.linea, apoya.linea].map(([p, q]) => Math.hypot(q[0] - p[0], q[1] - p[1])) as [number, number];
-            lineal(`murete:${clave}`, pie, apoya.linea, le === l ? porMetro : porMetro.map((y) => (y * l) / le));
+            lineal(`murete:${clave}`, pie, apoya.linea, le === l ? porMetro : porMetro.map((y) => (y * l) / le), apoya.viga);
             if (!apoya.cimentacion && !avisos.some((y) => y.codigo === "escalera/murete-apeado"))
               avisos.push(mal("escalera/murete-apeado", `el murete del rellano nace sobre el forjado de ${pie}, con ${cifra(porMetro.reduce((s, y) => s + y, 0), 1)} kN/m entre peso, cargas muertas y uso. Lo normal es llevarlo a la cimentación o ponerle una viga debajo`, [pie]));
           }
@@ -591,11 +617,38 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
     }
   }
   if (problemas.length) return { ok: false, problemas };
+  avisos.push(...avisosHueco(m, subidas, mal));
   avisos.push(...avisosSUA(e, pisos, mal));
   // ES4: si se pide, entra en el cálculo del sismo (`escaleraSismo.ts`, y si no puede, lo dice la compilación)
   if (haySismo(m) && !e.deslizante && !(tieneEspectro(m) && escalerasPedidas(m)))
     avisos.push(mal("escalera/sismo", AVISO_SIN_SISMO));
   return { ok: true, valor: { escalera: e, pisos, murete, casos, cargas, arranque: pieTerreno, avisos } };
+}
+
+/** Lo que un forjado puede meterse en el sitio de una escalera sin que cuente como que la atraviesa, m². */
+const SOLAPE_FORJADO = 0.15;
+
+/** Lo que no casa entre la escalera y los forjados a los que llega: uno que la atraviesa, sin su hueco, o una llegada sin suelo delante. */
+function avisosHueco(m: ModeloFisico, subidas: readonly { arriba: string; e: Escalera }[], mal: (codigo: string, mensaje: string, ids?: string[]) => ProblemaEscalera): ProblemaEscalera[] {
+  const inc = inclinacionFisico(m);
+  const r: ProblemaEscalera[] = [];
+  for (const s of subidas) {
+    const px = plantaEscalera(s.e);
+    const suyos = [...(m.losas ?? []), ...(m.panos ?? [])].filter((l) => l.planta === s.arriba && !(l.plano && inc.esRampa(l.id))).map((l) => ({ id: l.id, region: { contorno: l.contorno as Vec2[], huecos: (l.huecos ?? []) as Vec2[][] } }));
+    if (!suyos.length) continue;
+    const huella = { contorno: px.huella, huecos: [] };
+    const cruzan = suyos.map((l) => ({ id: l.id, A: areaInterseccionRegiones(l.region, huella) })).filter((x) => x.A > SOLAPE_FORJADO);
+    if (cruzan.length) {
+      const A = cruzan.reduce((t, x) => t + x.A, 0);
+      const [uno, ids] = [cruzan.length === 1, cruzan.map((x) => x.id)];
+      r.push(mal("escalera/sin-hueco", `${ids.join(" y ")} ${uno ? "la atraviesa" : "la atraviesan"} en ${s.arriba}: ${uno ? "le" : "les"} falta el hueco en ${cifra(A, 1)} de los ${cifra(Math.abs(areaConSigno(px.huella)), 1)} m² que ocupa. El forjado se calcula como si siguiera por encima de ella`, [s.arriba, ...ids]));
+    }
+    const d = px.subidas[px.subidas.length - 1]!.d;
+    const [a, b] = px.llegada;
+    const suelo = [0.2, 0.5, 0.8].some((t) => [0.4, 0.8].some((x) => suyos.some((l) => puntoEnRegion([a[0] + t * (b[0] - a[0]) + x * d[0], a[1] + t * (b[1] - a[1]) + x * d[1]], l.region))));
+    if (!suelo) r.push(mal("escalera/llegada-sin-suelo", `al llegar a ${s.arriba} no hay forjado delante: el último peldaño da al vacío. Compruebe hacia dónde sube`, [s.arriba]));
+  }
+  return r;
 }
 
 /**

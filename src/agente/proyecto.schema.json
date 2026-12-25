@@ -5179,7 +5179,7 @@
               "$ref": "#/$defs/Vec2"
             }
           },
-          "description": "Huecos: polígonos simples dentro del contorno, sin tocarse entre sí ni tocarlo."
+          "description": "Huecos: polígonos simples dentro del contorno y sin tocarse entre sí. Sus lados van por los ejes de las vigas\nque recogen las viguetas cortadas (brochales) y pueden ir por el contorno, donde ya hay una."
         },
         "direccion": {
           "type": "number",

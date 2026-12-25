@@ -146,7 +146,7 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
           {p.hueco !== false && (
             <label className="chk">
               <input type="checkbox" checked={p.zunchos !== false} onChange={(x) => poner({ zunchos: x.target.checked ? undefined : false })} />
-              Con zunchos en el hueco
+              Con vigas en los lados del hueco
             </label>
           )}
           <label className="chk">

@@ -593,6 +593,8 @@ export function construirPanos(ctx: Contexto, topo: Topologia, puntosMuros: read
     const dentro: string[] = [];
     const mirar = (t: Tramo2D, id: string) => {
       if (Math.abs(t.u[0] * d[1] - t.u[1] * d[0]) > 0.02) return; // no es paralelo (± 1°): lo cruzan
+      // Un brochal que bordea un hueco y sigue hasta la viga ya recibe lo suyo en el hueco
+      if (r.regiones[i]!.huecos.some((p) => p.some((V, k) => { const U = p[(k + 1) % p.length]!; return dist(V, U) > epsSnap && distanciaASegmento(V, t.A, t.B) <= epsSnap && distanciaASegmento(U, t.A, t.B) <= epsSnap; }))) return;
       const M: Vec2 = [(t.A[0] + t.B[0]) / 2, (t.A[1] + t.B[1]) / 2];
       if (distanciaARegion(M, r.regiones[i]!) === 0 && anillos(r.regiones[i]!).every((p) => p.every((V, k) => distanciaASegmento(M, V, p[(k + 1) % p.length]!) > epsSnap))) dentro.push(id);
     };
