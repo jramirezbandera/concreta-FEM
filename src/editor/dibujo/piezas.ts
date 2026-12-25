@@ -47,7 +47,7 @@ import type { ApoyoFisico, ApoyoLineal, HuecoMuro, Losa, ModeloFisico, Muro, Pan
 import type { Seis } from "../../motor/modelo.ts";
 import type { Operacion } from "../operaciones.ts";
 import type { Objeto } from "../referencias.ts";
-import { CHAPA_TIPICA, idNuevo, type TipoForjado, type TipologiaVigueta } from "../tablas.ts";
+import { CHAPA_TIPICA, idNuevo, PREFIJO_MURO_FABRICA, type TipoForjado, type TipologiaVigueta } from "../tablas.ts";
 import { unitario } from "./enganches.ts";
 import { ESTADO_INICIAL, igual, plantasPilar, seccionValida, type Alinear, type Borrador, type ContextoHerramienta, type EstadoHerramienta, type Evento, type Paso, type Plantillas } from "./herramientas.ts";
 import { contornoDesde, puntoEnPoligono, recuadroEn, recuadrosPlanta } from "./recuadros.ts";
@@ -66,11 +66,13 @@ import { anguloTramo, lado, ladoCercano, planoDesdeAlero, segunTramo } from "../
 import { ayudaFachada, borradorFachada, pasoFachada } from "./fachada.ts";
 import { abrirConBrochales, aEscuadra } from "../brochales.ts";
 import { huecoDesdeAlzado, muroEnAlzado } from "../muros.ts";
+import { comoUna } from "../gestores.ts";
+import { operacionesMuroFabrica } from "./muroFabrica.ts";
 import type { DatosAlzado } from "./enganches.ts";
 import { cargasComunes, cargasForjadoNuevo } from "../cargasPlanta.ts";
 
 /** `losaCimentacion` es la herramienta Forjado con el tipo «cimentación» y su propia plantilla: para quien dibuja es una cimentación, junto a las zapatas (interfaz v5). */
-export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "apoyo", "apoyoLineal", "zapata", "encepado", "vigaCimentacion", "zapataCorrida", "zonaIncendio", "faldon", "fachada", "inclinar", "escalera"] as const;
+export const PIEZAS = ["forjado", "losaCimentacion", "hueco", "abaco", "muro", "muroFabrica", "apoyo", "apoyoLineal", "zapata", "encepado", "vigaCimentacion", "zapataCorrida", "zonaIncendio", "faldon", "fachada", "inclinar", "escalera"] as const;
 export type NombrePieza = (typeof PIEZAS)[number];
 export const esPieza = (h: string): h is NombrePieza => (PIEZAS as readonly string[]).includes(h);
 
@@ -726,8 +728,7 @@ function pasoHueco(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): 
 // ─── Muro, apoyo y apoyo lineal ─────────────────────────────────────────────────────────────────
 
 /** El eje del muro de la plantilla para lo dibujado (cerrado si `cerrada`). */
-function ejeMuro(ctx: ContextoHerramienta, ps: readonly Vec2[], cerrada: boolean): Vec2[] {
-  const t = ctx.plantillas.muro ?? {};
+function ejeMuro(t: Pick<PlantillaMuro, "espesor" | "alinear">, ps: readonly Vec2[], cerrada: boolean): Vec2[] {
   const puntos = cerrada ? [...ps, ps[0]!] : [...ps];
   const e = t.espesor ?? 0;
   // La cara izquierda en lo dibujado: el eje, a la derecha
@@ -751,8 +752,20 @@ function muroCon(ctx: ContextoHerramienta, ps: Vec2[], cerrada: boolean): Paso |
   const falta = faltaMuro(m, t);
   if (falta) return falta;
   const id = idNuevo(m, "M");
-  const w: Muro = { id, puntos: ejeMuro(ctx, ps, cerrada), desde: pl.desde, hasta: pl.hasta, espesor: t.espesor!, material: t.material!, ...(t.base && t.base !== "empotrado" ? { base: t.base } : {}) };
+  const w: Muro = { id, puntos: ejeMuro(t, ps, cerrada), desde: pl.desde, hasta: pl.hasta, espesor: t.espesor!, material: t.material!, ...(t.base && t.base !== "empotrado" ? { base: t.base } : {}) };
   return hecho(crear("muros", w), `Muro ${id}${cerrada ? " (cerrado)" : ""}`);
+}
+
+/** Un muro de carga de fábrica: el muro, su material si no está y lo de su comprobación, en un paso. */
+function muroFabricaCon(ctx: ContextoHerramienta, ps: Vec2[], cerrada: boolean): Paso | string {
+  const m = ctx.modelo;
+  const t = ctx.plantillas.muroFabrica ?? {};
+  const pl = plantasPilar(m, ctx.planta, t, "del muro");
+  if (!pl.ok) return pl.mensaje;
+  const id = idNuevo(m, PREFIJO_MURO_FABRICA);
+  const ops = operacionesMuroFabrica(m, t, { id, puntos: ejeMuro(t, ps, cerrada), desde: pl.desde, hasta: pl.hasta }, ctx.armado);
+  if (typeof ops === "string") return ops;
+  return hecho(comoUna(ops), `Muro de fábrica ${id}${cerrada ? " (cerrado)" : ""}`);
 }
 
 function pasoApoyo(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramienta): Paso {
@@ -808,6 +821,8 @@ export function pasoPieza(h: NombrePieza, e: EstadoHerramienta, ev: Evento, ctx:
       return pasoEscalera(e, ev, ctx);
     case "muro":
       return pasoPolilinea(e, ev, { min: 2, cerrable: true, que: "Un muro", terminar: (ps, cerrada) => comoPaso(e, muroCon(ctx, ps, cerrada)) });
+    case "muroFabrica":
+      return pasoPolilinea(e, ev, { min: 2, cerrable: true, que: "Un muro", terminar: (ps, cerrada) => comoPaso(e, muroFabricaCon(ctx, ps, cerrada)) });
     case "apoyo":
       return pasoApoyo(e, ev, ctx);
     case "apoyoLineal":
@@ -882,12 +897,12 @@ export function borradorPieza(h: NombrePieza, e: EstadoHerramienta, cursor: Vec2
   else if (h === "fachada") borradorFachada(ctx, r, crudo);
   else if (h === "inclinar") borradorInclinar(ctx, r, crudo);
   else if (h === "escalera") borradorEscalera(e, cursor, ctx, r, crudo);
-  else if (h === "muro") {
+  else if (h === "muro" || h === "muroFabrica") {
     const ps = borradorPolilinea(e, cursor, r, false);
-    const t = ctx.plantillas.muro ?? {};
+    const t = ctx.plantillas[h] ?? {};
     if (ps.length > 1 && t.espesor) {
       const cerrada = ps.length > 3 && igual(ps[0]!, ps[ps.length - 1]!);
-      r.anillos.push(...huellaMuro(ejeMuro(ctx, cerrada ? ps.slice(0, -1) : ps, cerrada), t.espesor));
+      r.anillos.push(...huellaMuro(ejeMuro(t, cerrada ? ps.slice(0, -1) : ps, cerrada), t.espesor));
     }
   } else if (h === "apoyoLineal") borradorPolilinea(e, cursor, r, false);
 }
@@ -932,6 +947,8 @@ export function ayudaPieza(h: NombrePieza, e: EstadoHerramienta, t: Plantillas, 
       return ayudaFachada();
     case "muro":
       return n ? `Muro: el punto siguiente (${nPuntos(e)}). Doble clic o Intro termina; un clic en el primero lo cierra; Retroceso quita el último; Esc anula.` : "Muro: el primer punto. Esc vuelve a Elegir.";
+    case "muroFabrica":
+      return n ? `Fábrica: el punto siguiente (${nPuntos(e)}). Doble clic o Intro termina; un clic en el primero lo cierra; Retroceso quita el último; Esc anula.` : "Fábrica: el primer punto del muro. Esc vuelve a Elegir.";
     case "apoyo":
       return "Apoyo: un clic donde va. Esc vuelve a Elegir.";
     case "apoyoLineal":

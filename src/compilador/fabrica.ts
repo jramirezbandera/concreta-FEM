@@ -28,6 +28,9 @@ export const MULTIPLICADORES_FABRICA: MultiplicadoresLamina = { f11: 1e-4, f12: 
 
 export const esFabrica = (m: Material | undefined): m is Extract<Material, { tipo: "fabrica" }> => m?.tipo === "fabrica";
 
+/** Lo que es, en una palabra, para rotular un muro: «ladrillo» o «bloque». */
+export const piezaFabrica = (m: Extract<Material, { tipo: "fabrica" }>): "ladrillo" | "bloque" => (m.pieza.startsWith("bloque") ? "bloque" : "ladrillo");
+
 /** «ladrillo perforado, fk 4 N/mm²». */
 export const textoFabrica = (m: Extract<Material, { tipo: "fabrica" }>): string => `${NOMBRE_PIEZA_FABRICA[m.pieza]}, fk ${String(fkFabrica(m)).replace(".", ",")} N/mm²`;
 

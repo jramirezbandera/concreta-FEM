@@ -3,6 +3,7 @@
  * HA-30 · de PB a CUB (6,20 m)». Sale del modelo, sin calcular nada.
  */
 import { cotasPlantas } from "../compilador/cotas.ts";
+import { esFabrica, textoFabrica } from "../compilador/fabrica.ts";
 import { nombreChapa } from "../compilador/vigueta.ts";
 import { geometriaFachada } from "../compilador/fachadas.ts";
 import { pisosEscalera } from "../compilador/plantaEscalera.ts";
@@ -54,9 +55,11 @@ export function resumenObjeto(m: ModeloFisico, tabla: NombreTabla, o: { id: stri
       const L = za !== null && zb !== null ? ` · ${fijo(Math.hypot(b.fin.x - b.inicio.x, b.fin.y - b.inicio.y, zb + (b.fin.dz ?? 0) - za - (b.inicio.dz ?? 0)))} m` : "";
       return `${seccion(b.seccion)}${L} · de ${b.inicio.planta}${altura(b.inicio.dz)} a ${b.fin.planta}${altura(b.fin.dz)}`;
     }
-    case "muros": {
+    case "muros":
+    case "murosFabrica": {
       const w = o as unknown as Muro;
-      return `${num(w.espesor * 100, 1)} cm · ${w.material} · ${fijo(largo(w.puntos))} m${tramos(w.puntos.length - 1)} · ${entre(w.desde, w.hasta)}`;
+      const mat = m.materiales.find((x) => x.id === w.material);
+      return `${num(w.espesor * 100, 1)} cm · ${esFabrica(mat) ? textoFabrica(mat) : w.material} · ${fijo(largo(w.puntos))} m${tramos(w.puntos.length - 1)} · ${entre(w.desde, w.hasta)}`;
     }
     case "forjados": {
       const f = o as unknown as Partial<Losa> & Partial<PanoUnidireccional> & { planta: string; contorno: Vec2[] };

@@ -37,7 +37,8 @@ import type { CasoEspectral, PartesCombinacion, Superposicion } from "../../moto
 import { area, cajaDe, numeroFijo, rayado, rotulo, type EntradaLeyenda, type Escena, type ExtremoRotulado, type Primitiva, type Vec2 } from "./escena.ts";
 import { AVISO_PICOS, bandas, CAMPO_NULO, COLOR_NULO, coloresBandas, FRACCION_PICOS, isolineas, LIMITES_NULO, limitesMapa, rangoSinPicos, triangulosCuadrilatero, type EscalaMapa, type LimitesMapa, type Triangulo } from "./isovalores.ts";
 import { capaEjes } from "./ejes.ts";
-import { anillosPilar, capaApoyos, ejeSeccion, esPerfil, fondoModelo, huellaMuro, huellaSeccion, huellasVigasPlanta, PlantaFisica, type DatosVista } from "./modelo.ts";
+import { murosDeFabrica } from "../../compilador/fabrica.ts";
+import { anillosPilar, capaApoyos, ejeSeccion, esPerfil, fondoModelo, huellaMuro, huellaSeccion, huellasVigasPlanta, juntasMuro, PlantaFisica, type DatosVista } from "./modelo.ts";
 
 export const CAMPOS = ["uz", "m11", "m22", "m12", "v13", "v23", "f11", "f22", "f12", "sigma"] as const;
 export type Campo = (typeof CAMPOS)[number];
@@ -268,7 +269,12 @@ export function trazoModelo(pl: PlantaFisica): Primitiva[] {
   const f = pl.f;
   for (const l of [...pl.enPlanta(f.losas), ...pl.enPlanta(f.panos)]) for (const a of [l.contorno, ...(l.huecos ?? [])]) P.push({ tipo: "linea", puntos: [...a, a[0]!] as Vec2[], estilo: "contorno", objeto: l.id });
   for (const [id, hs] of huellasVigasPlanta(pl)) for (const q of hs) P.push({ tipo: "linea", puntos: [...q, q[0]!], estilo: "contorno", objeto: id });
-  for (const { m } of pl.muros()) for (const q of huellaMuro(m.puntos, m.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: "muro-llega", objeto: m.id });
+  const deFabrica = murosDeFabrica(f);
+  for (const { m } of pl.muros()) {
+    const x = deFabrica.has(m.id);
+    for (const q of huellaMuro(m.puntos, m.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: x ? "fabrica-llega" : "muro-llega", objeto: m.id });
+    if (x) for (const puntos of juntasMuro(m)) P.push({ tipo: "linea", puntos, estilo: "fabrica-junta", objeto: m.id });
+  }
   for (const { p, llega, seccion } of pl.pilares()) {
     const h = huellaSeccion(p, seccion);
     const an = esPerfil(seccion) ? anillosPilar(p, seccion) : null;

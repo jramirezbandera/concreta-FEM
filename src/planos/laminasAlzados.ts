@@ -68,6 +68,8 @@ function cuadros(p: ProyectoPlanos, suyos: readonly AlzadoDibujado[], escala: nu
   const linea = (capa: Extract<Primitiva, { tipo: "linea" }>["capa"], puntos: Vec2[], cerrada = false): Primitiva => ({ tipo: "linea", capa, puntos, ...(cerrada ? { cerrada } : {}) });
   const simbolos: FilaCuadro[] = [
     ...(usa("cortada") ? [{ tipo: "simbolo" as const, dibujo: [linea("vigas", rectangulo([3.5, 0.5, 3, 4]), true), { tipo: "rayado", capa: "rayado", anillos: [rectangulo([3.5, 0.5, 3, 4])], angulo: 45, paso: 1 } as Primitiva], texto: "Pieza que cruza el plano, cortada" }] : []),
+    ...(usa("fabrica") ? [{ tipo: "simbolo" as const, dibujo: [linea("fabrica", rectangulo([0, 0.5, 10, 4]), true), ...[1.83, 3.17].map((y) => linea("juntas", [[0, y], [10, y]])), ...[[0.5, 5], [1.83, 2.5], [1.83, 7.5], [3.17, 5]].map(([y, x]) => linea("juntas", [[x!, y!], [x!, y! + 1.33]]))], texto: "Muro de ladrillo o de bloque (las juntas son un símbolo, no su despiece)" }] : []),
+    ...(usa("fabrica-cortada") ? [{ tipo: "simbolo" as const, dibujo: [linea("fabrica", rectangulo([3.5, 0.5, 3, 4]), true), { tipo: "rayado", capa: "juntas", anillos: [rectangulo([3.5, 0.5, 3, 4])], angulo: 0, paso: 1 } as Primitiva], texto: "Muro de ladrillo o de bloque que cruza el plano, cortado" }] : []),
     ...(usa("arranque") ? [{ tipo: "simbolo" as const, dibujo: [linea("simbolos", [[1, 3], [9, 3]]), ...[1, 3, 5, 7, 9].map((x) => linea("simbolos", [[x, 3], [x - 1, 2]]))], texto: "Arranque empotrado; con un triángulo, articulado" }] : []),
   ];
   const notas = [

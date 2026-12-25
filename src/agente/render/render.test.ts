@@ -740,9 +740,10 @@ describe("A4, criterio 2: determinismo", () => {
 
 // Regenerados el 2026-11-07: los ejes se dibujan alargados más allá del borde de la losa (`ejesVistos`);
 // el 2026-11-22: la dirección de una losa maciza, en cruz (las dos direcciones de armado);
-// el 2026-11-28: el rótulo del muro, «NUCLEO · muro 25», en el centro de su tramo más largo
-const SVG_CONGELADO = "ac52a900d87866cf92e2cc4fdb8d764e41b361c844392f45a666ee017aeb5610";
-const PNG_CONGELADO = "cc1c3c2548c55d7f000b8ca2386fef5b7092c55e5522f4733db2820f28f55b73";
+// el 2026-11-28: el rótulo del muro, «NUCLEO · muro 25», en el centro de su tramo más largo;
+// el 2026-12-26: «NUCLEO · hormigón 25», para distinguirlo de uno de ladrillo, y cada hueco de una pieza (`fabrica.md` §14)
+const SVG_CONGELADO = "d5d3d001a31820023f5ce2dcf35f708ae41c650b0f3de9f6c191b87289b8792b";
+const PNG_CONGELADO = "6acbb0351bb90a92b974e412167544bd93c21530dabe9e787d78fef3570bb102";
 
 describe("A4, criterio 3: tamaño de la imagen y del texto", () => {
   it(`el lado mayor no pasa de ${LADO_MAXIMO} px y ningún texto baja de 11 px, en todas las vistas`, () => {

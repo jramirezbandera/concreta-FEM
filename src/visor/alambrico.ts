@@ -13,6 +13,7 @@
  *
  * Puro: sin IO.
  */
+import { murosDeFabrica } from "../compilador/fabrica.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { desnivelesVigasFisico } from "../compilador/desniveles.ts";
 import { dibujoRampa, type CompiladoDibujo } from "../compilador/dibujoRampa.ts";
@@ -33,7 +34,8 @@ export interface Alambrico {
   objeto: Uint32Array;
   /** Índice de la planta de cada segmento (la de la cabeza en un tramo de pilar o de muro). */
   planta: Uint16Array;
-  objetos: { id: string; tipo: TipoAlambrico }[];
+  /** `fabrica`: un muro de ladrillo o de bloque, que va de otro color que los de hormigón. */
+  objetos: { id: string; tipo: TipoAlambrico; fabrica?: true }[];
   plantas: string[];
   /** Caja del modelo, en coordenadas del modelo: [xmin, ymin, zmin, xmax, ymax, zmax]. */
   caja: [number, number, number, number, number, number];
@@ -52,7 +54,7 @@ export function alambrico(f: ModeloFisico, compilado?: CompiladoDibujo | null): 
   const seg: number[] = [];
   const obj: number[] = [];
   const pl: number[] = [];
-  const objetos: { id: string; tipo: TipoAlambrico }[] = [];
+  const objetos: Alambrico["objetos"] = [];
   const caja: [number, number, number, number, number, number] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   let k = -1;
   const nuevo = (id: string, tipo: TipoAlambrico) => {
@@ -174,10 +176,12 @@ export function alambrico(f: ModeloFisico, compilado?: CompiladoDibujo | null): 
       for (const h of l.huecos ?? []) anillo(h, z, i);
     }
   }
+  const deFabrica = murosDeFabrica({ materiales: f.materiales ?? [], muros: f.muros });
   for (const m of porId(f.muros)) {
     const t = tramos(m.desde, m.hasta);
     if (!t.length) continue;
     nuevo(m.id, "muro");
+    if (deFabrica.has(m.id)) objetos[k]!.fabrica = true;
     const zb = t[0]![0];
     // Sus bordes en la base y en cada planta, y sus aristas verticales tramo a tramo
     for (let j = 1; j < m.puntos.length; j++) {

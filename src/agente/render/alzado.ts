@@ -37,6 +37,7 @@ import { cantoDePano, seccionDePano } from "../../compilador/vigueta.ts";
 import { desnivelesVigasFisico } from "../../compilador/desniveles.ts";
 import { dibujoRampa, type CompiladoDibujo } from "../../compilador/dibujoRampa.ts";
 import { murosDeFabrica } from "../../compilador/fabrica.ts";
+import { aparejo, PIEZA_DIBUJADA } from "./aparejo.ts";
 import { inclinacionFisico } from "../../compilador/inclinacion.ts";
 import { ejesDe } from "../../compilador/ejes.ts";
 import type { ModeloFisico, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
@@ -357,6 +358,8 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
     const zb = cotaDe(m.desde);
     const zc = cotaDe(m.hasta);
     if (zb === null || zc === null || zc <= zb) continue;
+    const x = deFabrica.has(m.id);
+    const contorno: Estilo = x ? "fabrica-alambrico" : "muro-alambrico";
     let s0 = 0;
     for (let i = 1; i < m.puntos.length; i++) {
       const [a, b] = [m.puntos[i - 1]!, m.puntos[i]!];
@@ -381,11 +384,14 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
           // Alámbrico: su contorno y el de sus huecos
           if (modo === "alambrico") {
             const r = anillos[0]!;
-            poner({ tipo: "linea", puntos: [...r, r[0]!], estilo: "muro-alambrico", objeto: m.id });
-          } else poner({ tipo: "poligono", anillos, estilo: deFabrica.has(m.id) ? "fabrica-alzado" : "muro-alzado", objeto: m.id });
+            poner({ tipo: "linea", puntos: [...r, r[0]!], estilo: contorno, objeto: m.id });
+          } else {
+            poner({ tipo: "poligono", anillos, estilo: x ? "fabrica-alzado" : "muro-alzado", objeto: m.id });
+            if (x) for (const puntos of aparejo(anillos)) poner({ tipo: "linea", puntos, estilo: "fabrica-junta-fina", objeto: m.id });
+          }
           // MU1: cada hueco, su objeto (`<muro>/H<n>`), para elegirlo
           for (const h of huecos) {
-            if (modo === "alambrico") poner({ tipo: "linea", puntos: [...h.r, h.r[0]!], estilo: "muro-alambrico", objeto: idHueco(m.id, h.i) });
+            if (modo === "alambrico") poner({ tipo: "linea", puntos: [...h.r, h.r[0]!], estilo: contorno, objeto: idHueco(m.id, h.i) });
             else poner({ tipo: "poligono", anillos: [h.r], estilo: "muro-hueco", objeto: idHueco(m.id, h.i) });
           }
         }
@@ -395,8 +401,11 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
         const uc = ua + t * (ub - ua);
         const e = m.espesor / 2 / seno;
         const zt = zc + inc.subida(indice.get(m.hasta)!, a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1]));
-        if (modo === "alambrico") poner({ tipo: "linea", puntos: [[uc, zb], [uc, zt]], estilo: "muro-alambrico", objeto: m.id });
-        else poner({ tipo: "poligono", anillos: [rect(uc - e, uc + e, zb, zt)], estilo: "seccion-cortada", objeto: m.id });
+        if (modo === "alambrico") poner({ tipo: "linea", puntos: [[uc, zb], [uc, zt]], estilo: contorno, objeto: m.id });
+        else {
+          poner({ tipo: "poligono", anillos: [rect(uc - e, uc + e, zb, zt)], estilo: x ? "fabrica-cortada" : "seccion-cortada", objeto: m.id });
+          if (x) for (const puntos of aparejo([rect(uc - e, uc + e, zb, zt)], { ...PIEZA_DIBUJADA, largo: 0 })) poner({ tipo: "linea", puntos, estilo: "fabrica-junta", objeto: m.id });
+        }
       }
       s0 += l;
     }
@@ -684,11 +693,12 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   entrada("zapata-provisional", "Zapata sin medidas (las propone Comprobación)");
   entrada("viga-cimentacion", "Viga de cimentación (centradora o de atado), con su canto; no entra en el cálculo");
   entrada("viga-cimentacion-provisional", "Viga de cimentación sin sección (la propone Comprobación)");
-  entrada("muro-alzado", "Muro paralelo al plano, con sus huecos");
-  entrada("fabrica-alzado", "Muro de carga de fábrica paralelo al plano, con sus huecos");
+  entrada("muro-alzado", "Muro de hormigón paralelo al plano, con sus huecos");
+  entrada("fabrica-alzado", "Muro de ladrillo o de bloque paralelo al plano, con sus juntas");
   entrada("muro-hueco", "Hueco del muro");
   entrada("viga-alzado", "Viga paralela al plano, con su canto y la cara superior en la planta");
   entrada("seccion-cortada", "Viga o muro que cruza el plano, cortado");
+  entrada("fabrica-cortada", "Muro de ladrillo o de bloque que cruza el plano, cortado");
   entrada("barra-alzado", "Barra, por su eje; si cruza el plano, un círculo");
   entrada("escalera-alzado", "Escalera, con sus peldaños");
   entrada("escalera-cortada", "Escalera cortada por el plano");
@@ -697,6 +707,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   entrada("eje-pilar", "Pilar, por el eje de su sección");
   entrada("eje-viga", "Viga paralela al plano, en la cota de su planta; si lo cruza, un cuadrado");
   entrada("muro-alambrico", "Muro paralelo al plano, su contorno; si lo cruza, su eje");
+  entrada("fabrica-alambrico", "Muro de ladrillo o de bloque, su contorno; si lo cruza, su eje");
   entrada("losa-alambrico", "Losa cortada, en la cota de su planta");
   entrada("pano-alambrico", "Paño unidireccional cortado, en la cota de su planta");
   entrada("barra-analitica", "Barra del modelo analítico: su tramo flexible");

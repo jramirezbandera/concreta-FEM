@@ -5,6 +5,7 @@
  */
 import { useState } from "react";
 import type { DatosFabricaMuro } from "../../../src/comprobaciones/fabrica/datos.ts";
+import { operacionDatosFabrica } from "../../../src/editor/dibujo/muroFabrica.ts";
 import { useVisor } from "../contexto.ts";
 import { textoApp } from "../fmt.ts";
 import { useAlCambiar } from "./useAlCambiar.ts";
@@ -24,11 +25,7 @@ export function FormFabrica({ muro }: { muro: string }) {
   });
   const escribir = (datos: DatosFabricaMuro, etiqueta: string) => {
     if (!ed) return setError("El proyecto no se puede editar.");
-    const { [muro]: _m, ...resto } = ed.proyecto.armado?.fabrica ?? {};
-    const fabrica = Object.keys(datos).length ? { ...resto, [muro]: datos } : resto;
-    const { fabrica: _f, ...armado } = ed.proyecto.armado ?? {};
-    const nuevo = { ...armado, ...(Object.keys(fabrica).length ? { fabrica } : {}) };
-    const r = ed.editar({ op: "armado", armado: Object.keys(nuevo).length ? nuevo : null }, etiqueta);
+    const r = ed.editar(operacionDatosFabrica(ed.proyecto.armado, muro, datos), etiqueta);
     setError(r.ok ? null : r.errores.map((e) => textoApp(e.mensaje)).join(" "));
   };
   const ponerEntrega = () => {

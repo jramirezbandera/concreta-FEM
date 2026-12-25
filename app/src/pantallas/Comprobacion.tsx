@@ -1537,6 +1537,8 @@ export function ModoComprobacion({
   const r = usePedido(proyecto.cliente, activo && !proponiendose ? { tipo: "comprobaciones", de: tipo, ...(armado ? { armado } : {}), datos: datosObra, obraZapatas } : null);
   const d = r.datos && r.datos.tipo === tipo ? r.datos : null;
   // (con todas las piezas de acero o de madera no hay armado que dibujar)
+  // Los muros de ladrillo no se arman ni se comprueban como los de hormigón: van aparte
+  const mezclados = tipo === "muros" && !!d && d.partes.some((p) => p.origen === "fabrica") && d.partes.some((p) => p.origen !== "fabrica");
   const sinArmado = !!d && d.partes.length > 0 && d.partes.every((p) => p.origen === "acero" || p.origen === "madera" || p.origen === "fabrica" || p.origen === "no-aplica") && tipo !== "punzonamiento";
   const en3D = vistas.vistas.slice(0, vistasDe(vistas.disposicion)).some((v) => v.tipo === "3d");
   const activa3D = vistas.vistas[vistas.activa]?.tipo === "3d";
@@ -2254,70 +2256,81 @@ export function ModoComprobacion({
         <p className="nota">{tipo === "punzonamiento" ? "Ninguna losa pasa carga a un pilar por su huella ni a la punta de un muro (los pilares van dentro del ancho de sus vigas, o no hay losas)." : `No hay ${varios} que comprobar.`}</p>
       ) : (
         <>
-          <TablaEnColumnas>
-            <table className="tb" data-tabla-comprobacion>
-              <thead>
-                <tr>
-                  <th>{tipo === "vigas" ? "Viga" : tipo === "losas" ? "Losa" : tipo === "muros" ? "Muro" : tipo === "escaleras" ? "Escalera" : cimentacion || tipo === "punzonamiento" ? "Pieza" : "Pilar"}</th>
-                  <th className="txt">{tipo === "losas" || cimentacion ? "Tipo" : tipo === "punzonamiento" ? "Planta · losa" : tipo === "vigas" ? "Vano" : tipo === "muros" || tipo === "escaleras" ? "Plantas" : "Tramo"}</th>
-                  {tipo !== "punzonamiento" && <th className="izq">{tipo === "losas" || cimentacion ? "Planta" : "Sección"}</th>}
-                  <th className="txt">{sinArmado ? "Material" : "Armado"}</th>
-                  <th>Aprov.</th>
-                  <th className="txt">Manda</th>
-                  {conIncendio && <th className="txt">Incendio</th>}
-                  <th>Estado</th>
-                </tr>
-              </thead>
-              <tbody>
-                {partes.map((p) => {
-                  const e = estadoDe(p);
-                  const { aprovechamiento, manda } = mandaDe(p);
-                  return (
-                    <tr
-                      key={p.clave}
-                      className="clic"
-                      data-on={p.clave === clave}
-                      {...filaElegible(() => elegir(p), p.clave === clave)}
-                      onDoubleClick={() => {
-                        elegir(p);
-                        pan.abrirPestana("armado");
-                      }}
-                      title="Doble clic: su armado"
-                    >
-                      <td>{p.pieza}</td>
-                      <td className="txt">{p.parte}</td>
-                      {tipo !== "punzonamiento" && <td className="izq">{(tipo === "losas" || cimentacion ? p.planta : p.seccion) ?? "—"}</td>}
-                      {/* «no se comprueba» ya lo dice su estado */}
-                      <td className="txt">{p.origen === "no-aplica" ? "—" : (p.texto ?? "—")}</td>
-                      <td className={e.tono === "fail" ? "f" : e.tono === "warn" ? "w" : undefined}>{aprov(aprovechamiento)}</td>
-                      <td className="txt manda" title={!manda && p.origen === "no-aplica" && p.pendientes[0] ? textoApp(p.pendientes[0]) : undefined}>
-                        {manda ? textoApp(manda.descripcion) : p.pendientes[0] ? (p.origen === "no-aplica" ? motivoCorto(textoApp(p.pendientes[0])) : textoApp(p.pendientes[0])) : "—"}
-                        {manda && <small>{lugarDe(manda)}</small>}
-                      </td>
-                      {conIncendio && (
-                        <td className="txt" title={p.incendio ? textoApp(p.incendio.texto) : undefined}>
-                          {p.incendio ? (
-                            <>
-                              <span className={`pill ${tonoIncendio(p.incendio)}`}>{NOMBRE_INCENDIO[p.incendio.estado]}</span>
-                              <small>
-                                R {p.incendio.exigida}
-                                {p.incendio.llega !== undefined && p.incendio.estado === "necesita-proteccion" ? (p.incendio.llega > 0 ? ` · llega a R ${p.incendio.llega}` : ` · no llega a R ${p.incendio.acero ? 30 : 15}`) : ""}
-                              </small>
-                            </>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                      )}
-                      <td>
-                        <span className={`pill ${e.tono}`}>{e.texto}</span>
-                      </td>
+          {(mezclados
+            ? [
+                { titulo: "De hormigón", fabrica: false, partes: partes.filter((p) => p.origen !== "fabrica") },
+                { titulo: "De fábrica", fabrica: true, partes: partes.filter((p) => p.origen === "fabrica") },
+              ]
+            : [{ titulo: "", fabrica: false, partes }]
+          ).map((g) => (
+            <Fragment key={g.titulo}>
+              {g.titulo && <p className="campo-grupo" data-grupo-muros>{g.titulo}</p>}
+              <TablaEnColumnas>
+                <table className="tb" data-tabla-comprobacion>
+                  <thead>
+                    <tr>
+                      <th>{tipo === "vigas" ? "Viga" : tipo === "losas" ? "Losa" : tipo === "muros" ? "Muro" : tipo === "escaleras" ? "Escalera" : cimentacion || tipo === "punzonamiento" ? "Pieza" : "Pilar"}</th>
+                      <th className="txt">{tipo === "losas" || cimentacion ? "Tipo" : tipo === "punzonamiento" ? "Planta · losa" : tipo === "vigas" ? "Vano" : tipo === "muros" || tipo === "escaleras" ? "Plantas" : "Tramo"}</th>
+                      {tipo !== "punzonamiento" && <th className="izq">{tipo === "losas" || cimentacion ? "Planta" : "Sección"}</th>}
+                      <th className="txt">{sinArmado || g.fabrica ? "Material" : "Armado"}</th>
+                      <th>Aprov.</th>
+                      <th className="txt">Manda</th>
+                      {conIncendio && <th className="txt">Incendio</th>}
+                      <th>Estado</th>
                     </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </TablaEnColumnas>
+                  </thead>
+                  <tbody>
+                    {g.partes.map((p) => {
+                      const e = estadoDe(p);
+                      const { aprovechamiento, manda } = mandaDe(p);
+                      return (
+                        <tr
+                          key={p.clave}
+                          className="clic"
+                          data-on={p.clave === clave}
+                          {...filaElegible(() => elegir(p), p.clave === clave)}
+                          onDoubleClick={() => {
+                            elegir(p);
+                            pan.abrirPestana("armado");
+                          }}
+                          title="Doble clic: su armado"
+                        >
+                          <td>{p.pieza}</td>
+                          <td className="txt">{p.parte}</td>
+                          {tipo !== "punzonamiento" && <td className="izq">{(tipo === "losas" || cimentacion ? p.planta : p.seccion) ?? "—"}</td>}
+                          {/* «no se comprueba» ya lo dice su estado */}
+                          <td className="txt">{p.origen === "no-aplica" ? "—" : (p.texto ?? "—")}</td>
+                          <td className={e.tono === "fail" ? "f" : e.tono === "warn" ? "w" : undefined}>{aprov(aprovechamiento)}</td>
+                          <td className="txt manda" title={!manda && p.origen === "no-aplica" && p.pendientes[0] ? textoApp(p.pendientes[0]) : undefined}>
+                            {manda ? textoApp(manda.descripcion) : p.pendientes[0] ? (p.origen === "no-aplica" ? motivoCorto(textoApp(p.pendientes[0])) : textoApp(p.pendientes[0])) : "—"}
+                            {manda && <small>{lugarDe(manda)}</small>}
+                          </td>
+                          {conIncendio && (
+                            <td className="txt" title={p.incendio ? textoApp(p.incendio.texto) : undefined}>
+                              {p.incendio ? (
+                                <>
+                                  <span className={`pill ${tonoIncendio(p.incendio)}`}>{NOMBRE_INCENDIO[p.incendio.estado]}</span>
+                                  <small>
+                                    R {p.incendio.exigida}
+                                    {p.incendio.llega !== undefined && p.incendio.estado === "necesita-proteccion" ? (p.incendio.llega > 0 ? ` · llega a R ${p.incendio.llega}` : ` · no llega a R ${p.incendio.acero ? 30 : 15}`) : ""}
+                                  </small>
+                                </>
+                              ) : (
+                                "—"
+                              )}
+                            </td>
+                          )}
+                          <td>
+                            <span className={`pill ${e.tono}`}>{e.texto}</span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </TablaEnColumnas>
+            </Fragment>
+          ))}
           <p className="nota">
             <label className="mr-3 inline-flex items-center gap-1.5">
               <input type="checkbox" checked={peores} onChange={(x) => setPeores(x.target.checked)} /> Los peores, primero

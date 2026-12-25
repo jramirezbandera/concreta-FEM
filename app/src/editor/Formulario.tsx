@@ -16,10 +16,9 @@ import { conHuecos } from "../../../src/editor/escaleras.ts";
 import { moverPilar } from "../../../src/editor/estirar.ts";
 import { croquisForjado, croquisViga, estadoCampos, type EstadoCampo } from "../../../src/editor/ficha.ts";
 import { comoUna } from "../../../src/editor/gestores.ts";
-import { indiceIds } from "../../../src/editor/referencias.ts";
 import { leerPlanos } from "../../../src/editor/aguas.ts";
 import { columnasComunes, operacionVarios, type ColumnaComun } from "../../../src/editor/varios.ts";
-import { desglosePesoFila, DEF_TABLAS, conActual, contexto, filaConValor, objetosTabla, tablaDeColeccion, tipologiaFila, type Columna, type NombreTabla } from "../../../src/editor/tablas.ts";
+import { desglosePesoFila, DEF_TABLAS, conActual, contexto, filaConValor, objetosTabla, tablaDeObjeto, tipologiaFila, type Columna, type NombreTabla } from "../../../src/editor/tablas.ts";
 import type { Fila } from "../../../src/editor/celdas.ts";
 import type { Contexto } from "../../../src/editor/tablas.ts";
 import { Ayuda } from "../componentes/Ayuda.tsx";
@@ -36,10 +35,11 @@ import { ValorCarga } from "./FichaCarga.tsx";
 import { ArmadoBaseForjado, FijarAbacos, PesoForjado, RigidezAligeradoPanel, TerrenoForjado } from "./FichaForjado.tsx";
 import { TramosPilarPanel } from "./FichaPilar.tsx";
 import { AlzadoMuroPanel } from "./FichaMuro.tsx";
+import { FormFabrica } from "./FormFabrica.tsx";
 import { ElegirAccion } from "./ElegirAccion.tsx";
 import { breve, esMedio, esTercio } from "./presentacion.ts";
 import { FIJO, SelectorPuntoFijo } from "./PuntoFijo.tsx";
-import { BaseVinculo, CoartadosFicha, UnionesEsquema } from "./Vinculos.tsx";
+import { BaseFabrica, BaseVinculo, CoartadosFicha, UnionesEsquema } from "./Vinculos.tsx";
 import type { PuntoFijo } from "../../../src/compilador/fisico.ts";
 import { abrirGestor, ARTICULO, esDelGestor, OpcionesGestor, pedidoCampo } from "./referencia.tsx";
 import { esSimbolo, fmt } from "../fmt.ts";
@@ -161,6 +161,13 @@ const GRUPOS: Partial<Record<NombreTabla, readonly (readonly [string, readonly s
     ["Tramos y huecos", ["huecos"]],
     [COORDENADAS, ["puntos"]],
   ],
+  murosFabrica: [
+    [GENERAL, ["id", "nombre"]],
+    ["Plantas y sección", ["desde", "hasta", "espesor", "material"]],
+    ["Arranque", ["base"]],
+    ["Tramos y huecos", ["huecos"]],
+    [COORDENADAS, ["puntos"]],
+  ],
   casos: [
     ["El caso", ["id", "nombre", "pesoPropio"]],
     ["Para las combinaciones", ["tipo", "psi", "familia", "duracion"]],
@@ -250,6 +257,15 @@ const CROQUIS: Partial<Record<NombreTabla, Record<string, ComponentType<PropsCro
   apoyosLineales: { "Lo que sujeta": CoartadosFicha },
   // MU1: la planta del muro con sus tramos, el alzado del elegido con sus huecos y los empujes en sección
   muros: { "Tramos y huecos": ({ id }) => <AlzadoMuroPanel id={id} />, Base: (p) => <BaseVinculo tabla="muros" {...p} /> },
+  murosFabrica: {
+    "Tramos y huecos": ({ id }) => <AlzadoMuroPanel id={id} />,
+    "Arranque": (p) => (
+      <>
+        <BaseFabrica {...p} />
+        <FormFabrica muro={p.id} />
+      </>
+    ),
+  },
   cargas: { Valor: ValorCarga },
   // V5: la acción de un caso, como tarjetas
   casos: { "Para las combinaciones": ({ fila, escribir, activo }) => <ElegirAccion fila={fila} escribir={escribir} activo={activo} /> },
@@ -269,7 +285,7 @@ function PuntoFijoFicha({ fila, ctx, escribir, errores }: PropsCroquis) {
 }
 
 /** Los campos que no se enseñan como campo: los lleva el croquis de su grupo (los multiplicadores; el valor de una carga). */
-const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { faldones: new Set(["abierta", "obstruccion", ...CPE]), fachadas: new Set(["trabaja", "huecos", ...CPE]), forjados: new Set(["multiplicadores", "plano"]), pilares: new Set(["tramos", "fijo", "base"]), vigas: new Set(["posicion", "insercion"]), apoyos: new Set(["coartados"]), apoyosLineales: new Set(["coartados"]), muros: new Set(["huecos", "base"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
+const EN_CROQUIS: Partial<Record<NombreTabla, ReadonlySet<string>>> = { faldones: new Set(["abierta", "obstruccion", ...CPE]), fachadas: new Set(["trabaja", "huecos", ...CPE]), forjados: new Set(["multiplicadores", "plano"]), pilares: new Set(["tramos", "fijo", "base"]), vigas: new Set(["posicion", "insercion"]), apoyos: new Set(["coartados"]), apoyosLineales: new Set(["coartados"]), muros: new Set(["huecos", "base"]), murosFabrica: new Set(["huecos", "base"]), cargas: new Set(["q", "qb", "F", "M"]), casos: new Set(["tipo"]) };
 
 /** UI2-11: el nombre de obra del campo, si la columna lo tiene («Libre en la base» por «lib. base»). */
 const nombreCampo = (c: Columna) => c.nombre ?? c.titulo;
@@ -334,9 +350,8 @@ function Grupos<T>({ tabla, cosas, clave, campo, croquis, abrir, atencion, plega
 }
 
 /** La tabla del editor de un objeto (null si no está en el proyecto: un eje propuesto). */
-export function tablaDe(m: Parameters<typeof indiceIds>[0], id: string): NombreTabla | null {
-  const c = indiceIds(m).get(id)?.coleccion;
-  return c ? tablaDeColeccion(c) : null;
+export function tablaDe(m: Parameters<typeof tablaDeObjeto>[0], id: string): NombreTabla | null {
+  return tablaDeObjeto(m, id);
 }
 
 /**

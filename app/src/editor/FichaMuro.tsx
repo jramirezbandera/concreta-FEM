@@ -13,6 +13,7 @@
  * - **La ficha de un hueco** (`FichaHuecos`): ancho, alto, posición y alféizar; varios, «Borrar».
  */
 import { Plus, Trash2 } from "lucide-react";
+import { esFabrica } from "../../../src/compilador/fabrica.ts";
 import { useRef, useState, type PointerEvent as EventoPuntero } from "react";
 import type { HuecoMuro, ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { DATOS_TERRENO } from "../../../src/agente/obra.ts";
@@ -272,7 +273,8 @@ export function AlzadoMuroPanel({ id }: { id: string }) {
         </button>
       </div>
       {error && <p className="msj fail">{error}</p>}
-      <EmpujesMuro a={a} />
+      {/* Un muro de fábrica no admite empujes: sólo lleva cargas verticales */}
+      {!esFabrica(m.materiales.find((x) => x.id === a.muro.material)) && <EmpujesMuro a={a} />}
     </>
   );
 }

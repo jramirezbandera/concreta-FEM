@@ -46,6 +46,7 @@
  *
  * Puro: sin IO.
  */
+import { aparejo } from "../agente/render/aparejo.ts";
 import { contornoDibujo, geometriaZapata, idZapata } from "../editor/zapatas.ts";
 import type { VigaCimentacion, Zapata, ZapataCombinada } from "../comprobaciones/armado.ts";
 import { geometriaCombinada, idCombinada } from "../editor/combinadas.ts";
@@ -128,6 +129,13 @@ export interface Solido {
   aristas: Float32Array;
   objetoArista: Uint32Array;
   plantaArista: Uint16Array;
+  /**
+   * Las hiladas y las juntas de los muros de fábrica, sobre sus caras, como las aristas (dos extremos, su
+   * objeto y su planta). Aparte de ellas: son un símbolo (`aparejo.ts`), se pintan más tenues y no enganchan.
+   */
+  juntas: Float32Array;
+  objetoJunta: Uint32Array;
+  plantaJunta: Uint16Array;
   objetos: { id: string; tipo: TipoSolido; material: MaterialSolido | null; seccion: string | null }[];
   plantas: string[];
   /** Caja de lo dibujado, en coordenadas del modelo: [xmin, ymin, zmin, xmax, ymax, zmax]. */
@@ -1887,6 +1895,28 @@ export function fueraDeNudos(a: Vec3, b: Vec3, nudos: readonly NudoViga[]): [Vec
   return libres.filter(([x, y]) => (y - x) * largo > 1e-6).map(([x, y]) => [P(x), P(y)]);
 }
 
+/** El aparejo sobre las caras verticales de una pieza de fábrica: cada cara, en su plano (a lo largo, cota). */
+export function juntasDe(caras: readonly Cara[]): [Vec3, Vec3][] {
+  const r: [Vec3, Vec3][] = [];
+  for (const { p } of caras) {
+    // La dirección horizontal de la cara: el lado que más se aparta en planta. Si algún punto se sale de esa recta, no es vertical
+    let d: Vec2 | null = null;
+    let l = 0;
+    for (const q of p) {
+      const x: Vec2 = [q[0] - p[0]![0], q[1] - p[0]![1]];
+      const h = Math.hypot(x[0], x[1]);
+      if (h > l) [l, d] = [h, [x[0] / h, x[1] / h]];
+    }
+    if (!d || l < 1e-6) continue;
+    const u = d[0] < -1e-9 || (Math.abs(d[0]) <= 1e-9 && d[1] < 0) ? ([-d[0], -d[1]] as Vec2) : d;
+    const n = u[0] * p[0]![1] - u[1] * p[0]![0];
+    if (p.some((q) => Math.abs(u[0] * q[1] - u[1] * q[0] - n) > 1e-6)) continue;
+    const en = (s: number, z: number): Vec3 => [s * u[0] - n * u[1], s * u[1] + n * u[0], z];
+    for (const [a, b] of aparejo([p.map((q): Vec2 => [q[0] * u[0] + q[1] * u[1], q[2]])])) r.push([en(a[0], a[1]), en(b[0], b[1])]);
+  }
+  return r;
+}
+
 export function solidoDePiezas(f: ModeloFisico, origen: [number, number, number], piezas: readonly PiezaSolida[], notas: readonly string[]): Solido {
   const objetos: Solido["objetos"] = [];
   const indice = new Map<string, number>();
@@ -1899,6 +1929,9 @@ export function solidoDePiezas(f: ModeloFisico, origen: [number, number, number]
   const ar: number[] = [];
   const oa: number[] = [];
   const pa: number[] = [];
+  const ju: number[] = [];
+  const oj: number[] = [];
+  const pj: number[] = [];
   const caja: Solido["caja"] = [Infinity, Infinity, Infinity, -Infinity, -Infinity, -Infinity];
   let t = 0;
   for (const p of piezas) {
@@ -1922,6 +1955,12 @@ export function solidoDePiezas(f: ModeloFisico, origen: [number, number, number]
         t++;
       }
     }
+    if (p.material === "fabrica")
+      for (const [a, b] of juntasDe(p.caras)) {
+        for (const v of [a, b]) for (let i = 0; i < 3; i++) ju.push(v[i]! - origen[i]!);
+        oj.push(k);
+        pj.push(p.planta);
+      }
     const aristas = p.nudos ? aristasDe(p.caras).flatMap(([a, b]) => fueraDeNudos(a, b, p.nudos!)) : aristasDe(p.caras);
     for (const [a, b] of [...aristas, ...(p.marcas ?? [])]) {
       for (const v of [a, b]) for (let i = 0; i < 3; i++) ar.push(v[i]! - origen[i]!);
@@ -1939,6 +1978,9 @@ export function solidoDePiezas(f: ModeloFisico, origen: [number, number, number]
     aristas: Float32Array.from(ar),
     objetoArista: Uint32Array.from(oa),
     plantaArista: Uint16Array.from(pa),
+    juntas: Float32Array.from(ju),
+    objetoJunta: Uint32Array.from(oj),
+    plantaJunta: Uint16Array.from(pj),
     objetos,
     plantas: (f.plantas ?? []).map((x) => x.id),
     caja: vacio ? [0, 0, 0, 1, 1, 1] : caja,

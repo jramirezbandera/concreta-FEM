@@ -27,7 +27,7 @@ export type FormaSeccion = Seccion["forma"];
 export type UsoSeccion = "pilar" | "viga" | "vigueta";
 
 /** La familia de material que pide cada forma por defecto. */
-export type FamiliaMaterial = "hormigon" | "acero" | "madera";
+export type FamiliaMaterial = "hormigon" | "acero" | "madera" | "fabrica";
 export const FAMILIA_FORMA: Record<FormaSeccion, FamiliaMaterial | null> = { rectangular: "hormigon", circular: "hormigon", T: "hormigon", I: "acero", perfil: "acero", general: null };
 
 /**
@@ -43,7 +43,7 @@ export const MATERIALES_TIPICOS: readonly Material[] = [
   { id: "LP-fk4", tipo: "fabrica", pieza: "perforado", fb: 10, fm: 5 },
   { id: "BA-fk3", tipo: "fabrica", pieza: "bloque-aligerado", fb: 10, fm: 5 },
 ];
-const TIPICO_FAMILIA: Record<FamiliaMaterial, string> = { hormigon: "HA-30", acero: "S275", madera: "C24" };
+const TIPICO_FAMILIA: Record<FamiliaMaterial, string> = { hormigon: "HA-30", acero: "S275", madera: "C24", fabrica: "LP-fk4" };
 
 /** Lo que se propone al crear una sección para un uso, en m. */
 export function seccionPropuesta(forma: FormaSeccion, uso: UsoSeccion | null, material: string): DatosSeccion {

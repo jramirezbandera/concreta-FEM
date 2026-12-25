@@ -97,6 +97,27 @@ export function BaseVinculo({ tabla, fila, ctx, escribir, errores }: { tabla: No
   );
 }
 
+/**
+ * De dónde nace un muro de fábrica: del cimiento o de otra pieza. Sin «empotrada» ni «articulada», porque
+ * no lleva momento a su base (FA-a): las dos son lo mismo en él.
+ */
+export function BaseFabrica({ fila, escribir, errores }: { fila: Fila; escribir: (clave: string, valor: string) => void; errores: Readonly<Record<string, string>> }) {
+  const apeado = (fila.base ?? "").trim() === "ninguno";
+  return (
+    <div className="v5-vinculo">
+      <Grupo rol="radiogroup" etiqueta="Arranque" className="v5-simbolos">
+        <Opcion activa={!apeado} clave="base" onClick={() => apeado && escribir("base", "")} simbolo={<Simbolo que="articulado" />}>
+          En el cimiento
+        </Opcion>
+        <Opcion activa={apeado} clave="base" onClick={() => escribir("base", "ninguno")} simbolo={<Simbolo que="ninguno" />}>
+          Sobre otra pieza
+        </Opcion>
+      </Grupo>
+      {errores.base ? <p className="error">{errores.base}</p> : <p className="v5-ayuda">{apeado ? "Nace sobre un forjado, una viga u otro muro, que recibe su peso y sus cargas." : "Baja a la cimentación sin momento."}</p>}
+    </div>
+  );
+}
+
 const PRESETS: readonly (readonly [keyof typeof COARTADOS, string, "empotrado" | "articulado" | "uz"])[] = [
   ["empotrado", "Empotrado", "empotrado"],
   ["articulado", "Articulado", "articulado"],

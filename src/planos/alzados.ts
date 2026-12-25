@@ -13,6 +13,7 @@
  */
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { ObraProyecto } from "../agente/obra.ts";
+import { aparejo } from "../agente/render/aparejo.ts";
 import { conSigno, rotuloCota } from "../agente/render/ejes.ts";
 import type { Primitiva as PrimitivaEscena } from "../agente/render/escena.ts";
 import { esPerfil } from "../agente/render/modelo.ts";
@@ -20,6 +21,7 @@ import { cantoSeccion, planoDeEje, PROFUNDIDAD_ALZADO, vistaAlzado, type PlanoAl
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { CompiladoDibujo } from "../compilador/dibujoRampa.ts";
 import { ejesDe } from "../compilador/ejes.ts";
+import { esFabrica, piezaFabrica } from "../compilador/fabrica.ts";
 import type { ModeloFisico, Seccion } from "../compilador/fisico.ts";
 import { puntoEnPoligono } from "../compilador/poligonos.ts";
 import { encepadosDibujo } from "../editor/encepados.ts";
@@ -141,7 +143,7 @@ function planoDe(f: ModeloFisico, x: AlzadoListado): PlanoAlzado | null {
 
 // ─── El dibujo ──────────────────────────────────────────────────────────────────────────────
 
-export type SimboloAlzado = "cortada" | "barra" | "arranque" | "forjado" | "zapata";
+export type SimboloAlzado = "cortada" | "fabrica" | "fabrica-cortada" | "barra" | "arranque" | "forjado" | "zapata";
 
 export interface AlzadoDibujado {
   dibujo: Dibujo;
@@ -291,7 +293,7 @@ export function dibujoAlzado(f: ModeloFisico, x: AlzadoListado, escala: number, 
   const sinMedidas = escena.flatMap((q) => (q.tipo === "linea" && q.estilo === "vigueta" && dePilar.has(q.objeto ?? "") ? [{ p: dePilar.get(q.objeto!)!, puntos: q.puntos.map((v): Vec2 => [v[0], v[1]]) }] : []));
   const tapaPilares = [...tramos.values()].flat().map((t) => t.q);
   const muros = pol(["muro-alzado", "fabrica-alzado"]);
-  const murosCortados = pol(["seccion-cortada"]).filter((q) => deMuro.has(q.objeto ?? ""));
+  const murosCortados = pol(["seccion-cortada", "fabrica-cortada"]).filter((q) => deMuro.has(q.objeto ?? ""));
   const tapaMuros = [...muros, ...murosCortados].map(anillo);
   const zapatas = pol(["zapata", "viga-cimentacion", "micropilote"]);
   const vigas = pol(["viga-alzado"]).flatMap((q) => (deViga.has(q.objeto ?? "") ? [{ v: deViga.get(q.objeto!)!, a: anillo(q) }] : []));
@@ -376,15 +378,22 @@ export function dibujoAlzado(f: ModeloFisico, x: AlzadoListado, escala: number, 
   for (const m of muros) {
     marcar(m.objeto, () => {
       piezas.muros.add(m.objeto ?? "");
-      for (const a of m.anillos) vista("muros", a.map((v): Vec2 => [v[0], v[1]]), tapaPilares, true);
+      const fabrica = m.estilo === "fabrica-alzado";
+      const anillos = m.anillos.map((a) => a.map((v): Vec2 => [v[0], v[1]]));
+      for (const a of anillos) vista(fabrica ? "fabrica" : "muros", a, tapaPilares, true);
+      if (!fabrica) return;
+      simbolos.add("fabrica");
+      // Sin contar para los rótulos: caben encima de las juntas
+      for (const [a, b] of aparejo(anillos)) for (const t of fueraDe([a, b], false, tapaPilares, (q) => tapaPilares.some((z) => dentro(q, z)))) linea("juntas", t, false, 0);
     });
   }
   for (const m of murosCortados) {
     marcar(m.objeto, () => {
       piezas.muros.add(m.objeto ?? "");
-      simbolos.add("cortada");
-      vista("muros", anillo(m), tapaPilares, true);
-      P.push({ tipo: "rayado", capa: "rayado", anillos: [anillo(m)], angulo: 45, paso: 1.5 });
+      const fabrica = m.estilo === "fabrica-cortada";
+      simbolos.add(fabrica ? "fabrica-cortada" : "cortada");
+      vista(fabrica ? "fabrica" : "muros", anillo(m), tapaPilares, true);
+      P.push({ tipo: "rayado", capa: fabrica ? "juntas" : "rayado", anillos: [anillo(m)], angulo: fabrica ? 0 : 45, paso: 1.5 });
     });
   }
   for (const c of cortes) {
@@ -552,8 +561,11 @@ export function dibujoAlzado(f: ModeloFisico, x: AlzadoListado, escala: number, 
   }
   for (const m of muros) {
     const [x0, y0, x1, y1] = cajaDe(anillo(m));
-    const e = (f.muros ?? []).find((w) => w.id === m.objeto)?.espesor;
-    if (m.objeto && !rotuladas.has(m.objeto)) marcar(m.objeto, () => poner(aLoLargo([x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2], y1 - y0, `${m.objeto}${e ? ` e=${rotuloCm(e)}` : ""}`), `del muro ${m.objeto}`));
+    const muro = (f.muros ?? []).find((w) => w.id === m.objeto);
+    const e = muro?.espesor;
+    const mat = f.materiales.find((y) => y.id === muro?.material);
+    const pieza = esFabrica(mat) ? ` ${piezaFabrica(mat)}` : "";
+    if (m.objeto && !rotuladas.has(m.objeto)) marcar(m.objeto, () => poner(aLoLargo([x0, (y0 + y1) / 2], [x1, (y0 + y1) / 2], y1 - y0, `${m.objeto}${pieza}${e ? ` e=${rotuloCm(e)}` : ""}`), `del muro ${m.objeto}`));
     if (m.objeto) rotuladas.add(m.objeto);
   }
   for (const c of cortes) {
@@ -568,10 +580,10 @@ export function dibujoAlzado(f: ModeloFisico, x: AlzadoListado, escala: number, 
     marcar(c.id, () => poner(sitios, `de ${c.id}`));
   }
 
-  // Los ejes, con el hueco de los textos que caen encima
+  // Los ejes y las juntas de la fábrica, con el hueco de los textos que caen encima
   const cajas = [...puestos, ...cotasP.flatMap((c) => (c.tipo === "cota" ? [col.caja(partesCota(c, k).texto)] : []))];
   const conHuecos = P.flatMap((q): Primitiva[] => {
-    if (q.tipo !== "linea" || q.capa !== "ejes") return [q];
+    if (q.tipo !== "linea" || (q.capa !== "ejes" && q.capa !== "juntas")) return [q];
     const b = cajaDe(q.puntos);
     const tapan = cajas.filter((t) => ((c) => c[0] <= b[2] && c[2] >= b[0] && c[1] <= b[3] && c[3] >= b[1])(cajaDe(t)));
     return tapan.length ? fueraDe(q.puntos, false, tapan, (v) => tapan.some((t) => puntoEnPoligono(v, t))).map((puntos) => ({ ...q, puntos })) : [q];

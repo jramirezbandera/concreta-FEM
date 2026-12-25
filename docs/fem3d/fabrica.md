@@ -231,3 +231,28 @@ La zapata de los muros de fábrica, su dibujo y sus planos. El cálculo no cambi
 **No hace:** el armado de las centradoras de una corrida no se cambia desde la app (se propone), los dinteles no se dibujan ni se calculan, y no hay detalles constructivos de fábrica.
 
 **Validación:** `src/comprobaciones/fabrica/zapataFabrica.test.ts` y `app/src/test/fichaCorridaFabrica.test.tsx`. A mano, un edificio de tres plantas con una medianera y un muro interior de ladrillo, y el plano del edificio de 80 pilares con muros de ladrillo. Los bancos de Chrome no se han pasado.
+
+## 14. «Fábrica», aparte de «Muro» (2026-12-26)
+
+De la prueba de uso: un muro de ladrillo se metía con la herramienta «Muro» eligiendo un material de fábrica, y «los muros parece que son muros de hormigón». Decidido por el usuario: herramienta aparte, y que no se confundan tampoco en el dibujo. El cálculo no cambia, y las obras guardadas se abren igual.
+
+**Cómo se mete:**
+
+- **La herramienta «Fábrica»,** junto a «Muro», que queda para el hormigón. El panel pide lo que se elige en obra: la pieza, el espesor (½ pie, 1 pie…), la resistencia y el mortero, con la fk de la tabla 4.4 a la vista. El material se crea solo, o se usa el igual que ya haya.
+- **La entrega de los forjados y si da a fachada o al interior** se dicen ya al dibujarlo. Antes sólo salían en Comprobación.
+- **Arranca** en el cimiento o sobre otra pieza. No se pregunta si empotrado o articulado: en el cálculo es lo mismo (FA-a).
+- **Los nombres,** MF1, MF2…; los de hormigón siguen siendo M1… «Renumerar» lleva las dos cuentas.
+- **Su lista, su tabla y su ficha,** aparte. La ficha no ofrece empujes de tierras, que un muro de fábrica no admite. En Comprobación siguen en la pestaña «Muros», cada clase con su título.
+
+**En el fichero es un muro más** (`muros`, con su material). La tabla `murosFabrica` del editor enseña los de fábrica y `muros`, los demás (`DefTabla.suyo`). **Quien busque la tabla de un objeto la pide con `tablaDeObjeto(m, id)`,** no por su colección.
+
+**Cómo se dibuja.** Al color se suman las juntas, que se distinguen en blanco y negro (`src/agente/render/aparejo.ts`). Son un símbolo: piezas de 50 × 25 cm sea cual sea la de verdad.
+
+- **En planta,** las juntas a través del muro y su rótulo, «MF1 · ladrillo 24» (y «M1 · hormigón 25»), también bajo los mapas de resultados.
+- **En el alzado,** las hiladas de frente; cortado y en alámbrico, de color ladrillo (antes, como el hormigón).
+- **En el 3D,** las hiladas sobre sus caras en sólido, y el color en alámbrico y en analítico. Las juntas no enganchan al medir.
+- **En los planos,** sus capas propias (`EST-FABRICA`, `EST-FABRICA-ACABA` y `EST-FABRICA-JUNTAS`), el rótulo «MF1 ladrillo e=24» al lado del muro y las hiladas en los alzados, con su símbolo.
+
+**De paso, en los planos:** los «Datos de la planta» no nombraban los muros que la atraviesan, sólo los que empiezan o acaban en ella. Y el hueco de un muro se dibujaba en planta en ocho trozos, que parecían ladrillos.
+
+**Validación:** `src/editor/dibujo/muroFabrica.test.ts` y `src/agente/render/aparejo.test.ts`.

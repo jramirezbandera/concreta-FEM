@@ -49,6 +49,7 @@ import { idNuevo } from "../tablas.ts";
 import { colocar, cotasEn, LADOS, ladosEn, nombreCota, referenciaEn, referenciasDe, type CotaTemporal, type Fijo, type Lado } from "./cotas.ts";
 import { unitario, type Enganche, type IndiceEnganches, type PuntoModelo } from "./enganches.ts";
 import { ayudaCarga, faltaCarga, borradorCarga, esCarga, pasoCarga, type NombreCarga, type PlantillaCargas } from "./cargas.ts";
+import { faltaMuroFabrica, type PlantillaMuroFabrica } from "./muroFabrica.ts";
 import { ayudaPieza, borradorPieza, esPieza, faltaForjado, faltaMuro, pasoPieza, plantillaLosaCimentacion, type NombrePieza, type PlantillaApoyo, type PlantillaForjado, type PlantillaHueco, type PlantillaMuro } from "./piezas.ts";
 import { ayudaEditar, borradorEditar, esEditar, pasoEditar, type NombreEditar, type PlantillaEditar } from "./editar.ts";
 import { ayudaPlantillaDxf, borradorPlantillaDxf, esPlantillaDxf, pasoPlantillaDxf, type NombrePlantillaDxf, type PlantillaHerramientaDxf } from "./herramientaPlantilla.ts";
@@ -95,6 +96,8 @@ export interface Plantillas {
   losaCimentacion?: PlantillaForjado;
   hueco?: PlantillaHueco;
   muro?: PlantillaMuro;
+  /** El muro de carga de fábrica (`muroFabrica.ts`), aparte del de hormigón. */
+  muroFabrica?: PlantillaMuroFabrica;
   apoyo?: PlantillaApoyo;
   apoyoLineal?: PlantillaApoyo;
   /** V2c-2 (`cargas.ts`): el caso activo y lo de cada tipo de carga. */
@@ -676,6 +679,7 @@ export function faltaPlantilla(h: NombreHerramienta, m: ModeloFisico, t: Plantil
   if (h === "forjado") return faltaForjado(m, t.forjado ?? {});
   if (h === "losaCimentacion") return faltaForjado(m, plantillaLosaCimentacion(t.losaCimentacion));
   if (h === "muro") return faltaMuro(m, t.muro ?? {});
+  if (h === "muroFabrica") return faltaMuroFabrica(m, t.muroFabrica ?? {});
   if (esCarga(h)) return faltaCarga(h, m, t.cargas ?? {});
   return null;
 }

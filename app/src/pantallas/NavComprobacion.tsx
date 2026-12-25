@@ -5,7 +5,7 @@
  * en la tabla y el doble clic abre su armado. Sin pestaña, los cuatro tipos: sus tablas no se piden
  * hasta elegir uno (en un edificio grande, pedirlas todas cuesta minutos).
  */
-import { useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef } from "react";
 import { cuentasEstado, textoCuentas, type EstadoParte } from "./estadoParte.ts";
 import type { ParteComprobada, TipoComprobacion } from "../../../src/visor/comprobaciones.ts";
 import { mandaDe } from "../../../src/visor/incendioParte.ts";
@@ -61,40 +61,46 @@ export function NavComprobacion({
       </Seccion>
     );
 
+  // Con muros de hormigón y de ladrillo, los de hormigón primero y cada clase con su título
+  const conFabrica = partes.some((p) => p.origen === "fabrica") && partes.some((p) => p.origen !== "fabrica");
+  const enOrden = conFabrica ? [...partes.filter((p) => p.origen !== "fabrica"), ...partes.filter((p) => p.origen === "fabrica")] : partes;
   // Como el resumen de Propiedades: lo que no cumple y, aparte, lo que no se ha podido comprobar
   const pide = textoCuentas(cuentasEstado(partes));
   const valor = cargando && !partes.length ? "…" : pide ? `${partes.length} · ${pide}` : partes.length;
   return (
     <Seccion titulo={tipos.find((t) => t.id === tipo)?.nombre ?? ""} valor={valor}>
       <div ref={lista} role="listbox" aria-label={`Los ${nombres[1]}, con su aprovechamiento`}>
-        {partes.map((p) => {
+        {enOrden.map((p, i) => {
           const e = estado(p);
           const a = mandaDe(p).aprovechamiento;
+          const titulo = conFabrica && (i === 0 || (p.origen === "fabrica") !== (enOrden[i - 1]!.origen === "fabrica"));
           return (
-            <button
-              key={p.clave}
-              type="button"
-              role="option"
-              aria-selected={p.clave === clave}
-              className="lista-fila nav-comp-fila"
-              data-on={p.clave === clave}
-              data-clave={p.clave}
-              data-tono={e.tono}
-              title={`${p.pieza} · ${p.parte}: ${e.texto}${a !== null ? `, ${fmt(a, 2)}` : ""}. Doble clic: su armado`}
-              onClick={() => elegir(p)}
-              onDoubleClick={() => {
-                elegir(p);
-                abrirArmado();
-              }}
-            >
-              <span className="min-w-0 truncate">
-                <span className="mono">{p.pieza}</span> <span className="nav-comp-parte">{corta(p.parte)}</span>
-              </span>
-              <span className="nav-comp-barra" aria-hidden>
-                {a !== null && <i style={{ width: `${Math.min(1, Math.max(0, a)) * 100}%` }} />}
-              </span>
-              <span className="nav-comp-aprov">{a !== null ? fmt(a, 2) : "—"}</span>
-            </button>
+            <Fragment key={p.clave}>
+              {titulo && <div className="campo-grupo" role="presentation">{p.origen === "fabrica" ? "De fábrica" : "De hormigón"}</div>}
+              <button
+                type="button"
+                role="option"
+                aria-selected={p.clave === clave}
+                className="lista-fila nav-comp-fila"
+                data-on={p.clave === clave}
+                data-clave={p.clave}
+                data-tono={e.tono}
+                title={`${p.pieza} · ${p.parte}: ${e.texto}${a !== null ? `, ${fmt(a, 2)}` : ""}. Doble clic: su armado`}
+                onClick={() => elegir(p)}
+                onDoubleClick={() => {
+                  elegir(p);
+                  abrirArmado();
+                }}
+              >
+                <span className="min-w-0 truncate">
+                  <span className="mono">{p.pieza}</span> <span className="nav-comp-parte">{corta(p.parte)}</span>
+                </span>
+                <span className="nav-comp-barra" aria-hidden>
+                  {a !== null && <i style={{ width: `${Math.min(1, Math.max(0, a)) * 100}%` }} />}
+                </span>
+                <span className="nav-comp-aprov">{a !== null ? fmt(a, 2) : "—"}</span>
+              </button>
+            </Fragment>
           );
         })}
       </div>

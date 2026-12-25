@@ -94,6 +94,14 @@ export const IcMuro = icono(
     <path d="M1 21.5h22" />
   </>,
 );
+/** Muro de carga de fábrica: el mismo paño, con su aparejo de ladrillo. */
+export const IcFabrica = icono(
+  <>
+    <path d="M3 5h18v14H3z" />
+    <path d="M3 9.7h18M3 14.3h18" />
+    <path d="M9 5v4.7M16 5v4.7M6 9.7v4.6M12.5 9.7v4.6M18.5 9.7v4.6M9 14.3V19M16 14.3V19" />
+  </>,
+);
 export const IcForjado = icono(
   <>
     <path d="M3 13l5-6h13l-5 6z" />

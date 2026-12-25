@@ -8,6 +8,7 @@
  *   (`src/editor/cargasPieza.ts`).
  * - **Nada elegido:** las cargas del caso activo en la planta, por tipo, y lo que recibe cada planta.
  */
+import { murosDeFabrica } from "../../../src/compilador/fabrica.ts";
 import { Pencil, Plus, X } from "lucide-react";
 import { Fragment, useMemo, useState } from "react";
 import type { CargaFisica, ModeloFisico } from "../../../src/compilador/fisico.ts";
@@ -24,7 +25,7 @@ import { cpeNeto } from "../../../src/compilador/vientoCaras.ts";
 import { Decisiones } from "../editor/Decisiones.tsx";
 import { CasoDeCara } from "../editor/VientoCara.tsx";
 import { usePedido } from "../sesion/usePedido.ts";
-import { IcBarra, IcCasos, IcFaldon, IcForjado, IcMuro, IcPilar, IcViga } from "../armazon/iconos.tsx";
+import { IcBarra, IcCasos, IcFaldon, IcForjado, IcFabrica, IcMuro, IcPilar, IcViga } from "../armazon/iconos.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { useVisor } from "../contexto.ts";
 import { CampoCarga, NumeroCampo, Segmentado } from "../dibujo/Plantilla.tsx";
@@ -79,10 +80,11 @@ export function PropiedadesCargas({ id, caso, plantillas: t, setPlantillas, edit
   const m = proyecto.edicion!.proyecto.modelo;
   const d = useMemo(() => cargasPieza(m, id), [m, id]);
   if (!d) return null;
+  const fabrica = d.tipo === "muro" && murosDeFabrica(m).has(id);
   const nombreCaso = (c: string) => e.casos.find((x) => x.id === c)?.nombre;
   return (
     <>
-      <Cabecera icono={ICONO[d.tipo]} tipo={`${NOMBRE[d.tipo]} · sus cargas`} titulo={id} mono detalle={geometria(m, d)}>
+      <Cabecera icono={fabrica ? IcFabrica : ICONO[d.tipo]} tipo={`${fabrica ? "Muro de fábrica" : NOMBRE[d.tipo]} · sus cargas`} titulo={id} mono detalle={geometria(m, d)}>
         {/* R-27: un icono, para que la cabecera no se parta en cuatro líneas ni corte el id */}
         <button type="button" className="ib" style={{ width: 28, height: 28 }} onClick={() => irA("modelo")} aria-label="Editar en Modelo" title="Editar en Modelo: su geometría, su sección y su pp">
           <Pencil size={15} />

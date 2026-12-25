@@ -47,7 +47,8 @@ import { escaleraEnPlanta } from "../compilador/plantaEscalera.ts";
 import { asasEscalera, conHuecos, huecosDeCopias, moverAsaEscalera, type AsaEscalera } from "./escaleras.ts";
 import { asasAbaco, cambiarAbacos, leerIdAbaco, moverAsaAbaco, type ResultadoAbacos } from "./abacos.ts";
 import { conValor, indiceIds, lista, type Coleccion, type Objeto } from "./referencias.ts";
-import { idCarga, idNuevo } from "./tablas.ts";
+import { murosDeFabrica } from "../compilador/fabrica.ts";
+import { idCarga, idNuevo, PREFIJO_MURO_FABRICA } from "./tablas.ts";
 import { planoCopiado } from "./edicion.ts";
 
 export type Transformacion =
@@ -645,8 +646,9 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
   const subida = (p: string): string | null => orden[orden.indexOf(p) - sube] ?? null;
   const idx = indiceIds(m);
   const ocupados = new Set<string>();
-  const nuevoId = (c: Coleccion) => {
-    const id = idNuevo(m, PREFIJO[c] ?? "X", ocupados);
+  const deFabrica = murosDeFabrica(m);
+  const nuevoId = (c: Coleccion, de: string) => {
+    const id = idNuevo(m, c === "muros" && deFabrica.has(de) ? PREFIJO_MURO_FABRICA : (PREFIJO[c] ?? "X"), ocupados);
     ocupados.add(id);
     return id;
   };
@@ -673,7 +675,7 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
     let id: string;
     if (c === "ejes") {
       const nombre = nombreEje(m, n.desde as Vec2, n.hasta as Vec2, nombresEjes);
-      id = !idx.has(nombre) && !ocupados.has(nombre) ? nombre : nuevoId(c);
+      id = !idx.has(nombre) && !ocupados.has(nombre) ? nombre : nuevoId(c, x.id);
       ocupados.add(id);
       const { nombre: _n, ...resto } = n;
       n = { ...resto, ...(id !== nombre ? { nombre } : {}) } as Objeto;
@@ -681,7 +683,7 @@ function copiar(m: ModeloFisico, tr: Transformador, todas: { c: Coleccion; o: Ob
       // Con el prefijo de su caso (UI-2)
       id = idCarga(m, (x as unknown as CargaFisica).caso, ocupados);
       ocupados.add(id);
-    } else id = nuevoId(c);
+    } else id = nuevoId(c, x.id);
     n = { ...n, id, ...(planta !== null && "planta" in n ? { planta } : {}) };
     if (c === "faldones" || c === "fachadas") {
       const suyas = (x.apoya as string[]).map((b) => ((k) => k?.get(planta ?? "") ?? k?.get(""))(copias.get(b)));

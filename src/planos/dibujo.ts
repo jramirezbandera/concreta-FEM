@@ -48,6 +48,10 @@ export const CAPAS = {
   pilaresDebajo: { nombre: "EST-PILARES-DEBAJO", color: 2, pluma: 0.2, linea: "trazos" },
   muros: { nombre: "EST-MUROS", color: 3, pluma: 0.3 },
   murosFin: { nombre: "EST-MUROS-ACABAN", color: 3, pluma: 0.3 },
+  /** Los de ladrillo o de bloque, en sus capas: así se apagan o se cambian sin tocar los de hormigón. */
+  fabrica: { nombre: "EST-FABRICA", color: 3, pluma: 0.3 },
+  fabricaFin: { nombre: "EST-FABRICA-ACABA", color: 3, pluma: 0.3 },
+  juntas: { nombre: "EST-FABRICA-JUNTAS", color: 7, pluma: 0.13 },
   vigas: { nombre: "EST-VIGAS", color: 2, pluma: 0.2 },
   barras: { nombre: "EST-BARRAS", color: 2, pluma: 0.2 },
   barrasDebajo: { nombre: "EST-BARRAS-DEBAJO", color: 2, pluma: 0.2, linea: "trazos" },

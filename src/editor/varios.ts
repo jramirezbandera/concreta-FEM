@@ -9,8 +9,7 @@
 import type { ModeloFisico } from "../compilador/fisico.ts";
 import type { Fila } from "./celdas.ts";
 import { operacionFila, type ErrorFila, type Traduccion } from "./edicion.ts";
-import { indiceIds } from "./referencias.ts";
-import { contexto, DEF_TABLAS, filaConValor, objetosTabla, tablaDeColeccion, type Columna, type NombreTabla } from "./tablas.ts";
+import { contexto, DEF_TABLAS, filaConValor, objetosTabla, tablaDeObjeto, type Columna, type NombreTabla } from "./tablas.ts";
 
 /** Una columna de los elegidos: `valor`, el de todos, o null si no es el mismo. */
 export interface ColumnaComun {
@@ -20,11 +19,9 @@ export interface ColumnaComun {
 
 /** Los elegidos repartidos por su tabla, en el orden de las tablas (lo que no está en ninguna, fuera). */
 export function porTabla(m: ModeloFisico, ids: readonly string[]): Map<NombreTabla, string[]> {
-  const idx = indiceIds(m);
   const r = new Map<NombreTabla, string[]>();
   for (const id of ids) {
-    const c = idx.get(id)?.coleccion;
-    const t = c ? tablaDeColeccion(c) : null;
+    const t = tablaDeObjeto(m, id);
     if (t) r.set(t, [...(r.get(t) ?? []), id]);
   }
   return r;

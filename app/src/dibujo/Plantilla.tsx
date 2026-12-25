@@ -22,7 +22,7 @@ import { casoCargasMuertas } from "../../../src/editor/casos.ts";
 import { nieveObra } from "../../../src/compilador/nieve.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
 import { leerChapa } from "../../../src/editor/chapas.ts";
-import { CHAPA_TIPICA, leerBalasto, VIGUETA_TIPICA, type NombreTabla } from "../../../src/editor/tablas.ts";
+import { CHAPA_TIPICA, DEF_TABLAS, leerBalasto, VIGUETA_TIPICA, type NombreTabla } from "../../../src/editor/tablas.ts";
 import { materialDePano, seccionDePano } from "../../../src/compilador/vigueta.ts";
 import { LONGITUD_MAXIMA } from "../../../src/editor/celdas.ts";
 import { esEditar, type NombreEditar, type PlantillaEditar } from "../../../src/editor/dibujo/editar.ts";
@@ -31,10 +31,12 @@ import { seccionBarra, type PlantillaBarra } from "../../../src/editor/dibujo/ba
 import { LADO_ABACO } from "../../../src/editor/dibujo/abaco.ts";
 import { cargaEnFaldones } from "../../../src/editor/cargasPieza.ts";
 import { leerLuces, operacionReticula } from "../../../src/editor/dibujo/reticula.ts";
-import { IcAbacos, IcEncepado, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcCubierta, IcEscalera, IcHueco, IcInclinar, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
+import { IcAbacos, IcEncepado, IcZapata, IcVigaCimentacion, IcApoyo, IcApoyoLineal, IcBarra, IcEjes, IcEmpuje, IcEnBarra, IcCubierta, IcEscalera, IcHueco, IcInclinar, IcLineal, IcLosa, IcLosaCimentacion, IcZapataCorrida, IcFabrica, IcMuro, IcPilar, IcPuntual, IcSuperficie, IcViga, type Icono } from "../armazon/iconos.tsx";
 import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
+import { esFabrica, murosDeFabrica } from "../../../src/compilador/fabrica.ts";
+import { fabricaEfectiva } from "../../../src/editor/dibujo/muroFabrica.ts";
 import { seccionDeMadera } from "../../../src/editor/madera.ts";
 import { OPCIONES_R } from "../../../src/editor/maderaDatos.ts";
 import { R_ZONA_DEFECTO } from "../../../src/editor/dibujo/zonaIncendio.ts";
@@ -51,6 +53,7 @@ import type { ControladorDibujo, Instantanea } from "./controlador.ts";
 import { Grupo } from "../componentes/Grupo.tsx";
 import { PlantillaCubierta } from "./PlantillaCubierta.tsx";
 import { PlantillaEscaleraForm } from "./PlantillaEscalera.tsx";
+import { PlantillaMuroFabricaForm } from "./PlantillaMuroFabrica.tsx";
 import { PlantillaInclinarPanel } from "./PlantillaInclinar.tsx";
 import { PlantillaForjadoPanel } from "./PlantillaForjado.tsx";
 import { Vacio } from "../componentes/Vacio.tsx";
@@ -84,6 +87,7 @@ const TITULO: Record<Herramienta, string> = {
   encepado: "Encepado",
   zonaIncendio: "Zona de incendio",
   muro: "Muro",
+  muroFabrica: "Muro de fábrica",
   apoyo: "Apoyo",
   apoyoLineal: "Apoyo lineal",
   puntual: "Carga puntual",
@@ -92,7 +96,7 @@ const TITULO: Record<Herramienta, string> = {
   barra: "Carga por elemento",
   empuje: "Empuje",
 };
-const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, faldon: IcCubierta, fachada: IcCubierta, escalera: IcEscalera, abaco: IcAbacos, inclinar: IcInclinar, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, encepado: IcEncepado, zonaIncendio: Flame, muro: IcMuro, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
+const ICONO = { ejes: IcEjes, pilar: IcPilar, viga: IcViga, barraNiveles: IcBarra, forjado: IcLosa, losaCimentacion: IcLosaCimentacion, hueco: IcHueco, faldon: IcCubierta, fachada: IcCubierta, escalera: IcEscalera, abaco: IcAbacos, inclinar: IcInclinar, zapata: IcZapata, vigaCimentacion: IcVigaCimentacion, zapataCorrida: IcZapataCorrida, encepado: IcEncepado, zonaIncendio: Flame, muro: IcMuro, muroFabrica: IcFabrica, apoyo: IcApoyo, apoyoLineal: IcApoyoLineal, puntual: IcPuntual, lineal: IcLineal, superficie: IcSuperficie, barra: IcEnBarra, empuje: IcEmpuje } as const;
 const TABLA: Record<Herramienta, NombreTabla> = {
   ejes: "ejes",
   pilar: "pilares",
@@ -112,6 +116,7 @@ const TABLA: Record<Herramienta, NombreTabla> = {
   encepado: "pilares",
   zonaIncendio: "plantas",
   muro: "muros",
+  muroFabrica: "murosFabrica",
   apoyo: "apoyos",
   apoyoLineal: "apoyosLineales",
   puntual: "cargas",
@@ -211,9 +216,11 @@ function forjadoEfectivo(m: ModeloFisico, t: PlantillaForjado, obra?: ObraProyec
 export function plantillasEfectivas(m: ModeloFisico | null, t: Plantillas, caso?: string, obra?: ObraProyecto): Plantillas {
   if (!m) return t;
   const valida = (s: string | undefined) => (s && m.secciones.some((x) => x.id === s) ? s : undefined);
-  const muro = m.muros?.at(-1);
-  const deObra = obra?.materiales?.muros;
-  const materialMuro = t.muro?.material && m.materiales.some((x) => x.id === t.muro!.material) ? t.muro.material : deObra && m.materiales.some((x) => x.id === deObra) ? deObra : materialPorDefecto(m, m.muros ?? []);
+  // Los de fábrica, con su herramienta: ni su espesor ni su material son los de uno de hormigón
+  const deFabrica = murosDeFabrica(m);
+  const muros = (m.muros ?? []).filter((w) => !deFabrica.has(w.id));
+  const deMuro = (id: string | undefined) => m.materiales.find((x) => x.id === id && !esFabrica(x))?.id;
+  const materialMuro = deMuro(t.muro?.material) ?? deMuro(obra?.materiales?.muros) ?? deMuro(materialPorDefecto(m, muros));
   return {
     ...t,
     pilar: { ...t.pilar, seccion: valida(t.pilar.seccion) ?? seccionPorDefecto(m, "pilares") },
@@ -224,7 +231,8 @@ export function plantillasEfectivas(m: ModeloFisico | null, t: Plantillas, caso?
     // El de una ligera lo propone `datosEscalera`, que no se queda con uno que no es de su tipo
     escalera: { ...t.escalera, material: t.escalera?.material && m.materiales.some((x) => x.id === t.escalera!.material) ? t.escalera.material : materialPropuesto(m, "hormigon", obra?.materiales?.forjados) },
     hueco: { ...t.hueco, z0: t.hueco?.z0 ?? HUECO_MURO.z0, z1: t.hueco?.z1 ?? HUECO_MURO.z1 },
-    muro: { ...t.muro, espesor: t.muro?.espesor ?? muro?.espesor ?? 0.25, material: materialMuro },
+    muro: { ...t.muro, espesor: t.muro?.espesor ?? muros.at(-1)?.espesor ?? 0.25, material: materialMuro },
+    muroFabrica: fabricaEfectiva(m, t.muroFabrica ?? {}),
     apoyo: { coartados: t.apoyo?.coartados ?? COARTADOS.empotrado },
     apoyoLineal: { coartados: t.apoyoLineal?.coartados ?? COARTADOS.uz },
     cargas: { ...t.cargas, ...(caso ? { caso } : {}) },
@@ -325,7 +333,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
       onKeyDown={(x) => (x.key === "Enter" || x.key === "Escape") && x.target instanceof HTMLInputElement && x.target.blur()}
     >
       <Cabecera icono={Icono} tipo={h === "inclinar" ? "Editar un forjado" : `Dibujar${planta ? ` en ${planta}` : ""}`} titulo={TITULO[h]}>
-        <button type="button" className="btn" title={`Abrir la tabla de ${TABLA[h]}`} onClick={() => abrirTabla(TABLA[h])}>
+        <button type="button" className="btn" title={`Abrir la tabla de ${DEF_TABLAS[TABLA[h]].titulo.toLowerCase()}`} onClick={() => abrirTabla(TABLA[h])}>
           <Table2 size={14} />
           Tabla
         </button>
@@ -537,6 +545,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
         </Seccion>
       )}
 
+      {h === "muroFabrica" && <PlantillaMuroFabricaForm modelo={m} planta={planta} t={t.muroFabrica ?? {}} poner={(c) => setPlantillas({ ...t, muroFabrica: { ...t.muroFabrica, ...c } })} />}
       {h === "muro" && (
         <Seccion titulo="Plantilla" valor="para los siguientes">
           <div className="py-1">
@@ -873,7 +882,7 @@ export function Segmentado<T extends string>({ etiqueta, valor, opciones, onCamb
 }
 
 /** El material de la plantilla, con «Nuevo material…» y «Editar…» (GE). */
-export function CampoMaterial({ modelo: m, valor, para, familia, editar, onCambio }: { modelo: ModeloFisico; valor: string | undefined; para: string; /** Sólo los de esa familia (y el propuesto, si aún no está en el proyecto). */ familia?: "hormigon" | "madera" | "acero"; editar: Props["editar"]; onCambio: (s: string) => void }) {
+export function CampoMaterial({ modelo: m, valor, para, familia, editar, onCambio }: { modelo: ModeloFisico; valor: string | undefined; para: string; /** Sólo los de esa familia (y el propuesto, si aún no está en el proyecto). Sin ella, todos menos la fábrica, que sólo es de sus muros. */ familia?: "hormigon" | "madera" | "acero"; editar: Props["editar"]; onCambio: (s: string) => void }) {
   const abrir = (eleccion: string) =>
     abrirGestor({
       coleccion: "materiales",
@@ -895,7 +904,7 @@ export function CampoMaterial({ modelo: m, valor, para, familia, editar, onCambi
       <select className="sel" value={valor ?? ""} aria-label="Material" data-error={!valor} onChange={(x) => (esDelGestor(x.target.value) ? abrir(x.target.value) : onCambio(x.target.value))}>
         {!valor && <option value="">(ninguno)</option>}
         {familia && valor && !m.materiales.some((x) => x.id === valor) && <option value={valor}>{`${valor} (nuevo)`}</option>}
-        {m.materiales.filter((x) => !familia || x.tipo === familia).map((x) => (
+        {m.materiales.filter((x) => (familia ? x.tipo === familia : !esFabrica(x))).map((x) => (
           <option key={x.id} value={x.id}>
             {x.id}
           </option>

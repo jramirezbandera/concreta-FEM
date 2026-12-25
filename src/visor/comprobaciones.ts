@@ -1882,7 +1882,8 @@ export function* pasosArmar(s: Sesion, p: PedidoArmar): Generator<ProgresoTarea,
     const mias = partes.filter((x) => x.origen === "propuesto" || x.origen === "sin-armado");
     const sin = mias.filter((x) => x.origen === "sin-armado");
     const conservadas = partes.filter((x) => x.origen === "proyecto").length;
-    resumen[tipo] = { partes: partes.length, propuestas: mias.length - sin.length, sinPropuesta: sin.length, ...(conservadas ? { conservadas } : {}) };
+    // (un muro de fábrica no lleva armado: no cuenta)
+    resumen[tipo] = { partes: partes.filter((x) => tipo !== "muros" || x.origen !== "fabrica").length, propuestas: mias.length - sin.length, sinPropuesta: sin.length, ...(conservadas ? { conservadas } : {}) };
     for (const x of sin) sinPropuesta.push({ tipo, clave: x.clave, motivo: x.pendientes[0] ?? "sin propuesta" });
   };
   // Los tipos que se arman, en su orden (el punzonamiento, con el armado de las losas ya propuesto)

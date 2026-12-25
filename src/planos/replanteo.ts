@@ -19,7 +19,7 @@ import { textoZapata, textoZapataCombinada } from "../comprobaciones/armado.ts";
 import { seccionDePano } from "../compilador/vigueta.ts";
 import { casetonesLosa } from "../compilador/abacos.ts";
 import { ejesDe } from "../compilador/ejes.ts";
-import { murosDeFabrica } from "../compilador/fabrica.ts";
+import { esFabrica, murosDeFabrica, piezaFabrica } from "../compilador/fabrica.ts";
 import type { EjeReplanteo, ModeloFisico, Muro, Pilar, Seccion } from "../compilador/fisico.ts";
 import { inclinacionFisico } from "../compilador/inclinacion.ts";
 import { puntoEnPoligono, puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
@@ -341,6 +341,11 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
 
   // ─── Muros ───
   const deFabrica = murosDeFabrica(modelo);
+  /** «ladrillo » o «bloque », delante de su espesor; nada en uno de hormigón. */
+  const pieza = (m: Muro): string => {
+    const x = modelo.materiales.find((y) => y.id === m.material);
+    return esFabrica(x) ? `${piezaFabrica(x)} ` : "";
+  };
   for (const { m, encima } of muros) {
     marcar({ tipo: "pieza", id: m.id }, () => {
       simbolos.add(deFabrica.has(m.id) ? (encima ? "fabrica" : "fabrica-acaba") : encima ? "muro" : "muro-acaba");
@@ -363,7 +368,8 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
         return [a, b, c, d] as Vec2[];
       });
       const otros = [...[...huellasM].flatMap(([id, x]) => (id === m.id ? [] : x)), ...[...anillosP.values()].flatMap((a) => (a?.[0] ? [a[0]] : []))].map(tapa);
-      const capa: Capa = encima ? "muros" : "murosFin";
+      const fabrica = deFabrica.has(m.id);
+      const capa: Capa = fabrica ? (encima ? "fabrica" : "fabricaFin") : encima ? "muros" : "murosFin";
       qs.forEach((q, i) => {
         for (let j = 0; j < q.length; j++) {
           const [a, b] = [q[j]!, q[(j + 1) % q.length]!];
@@ -374,7 +380,7 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
         const suyos = vanos.filter((v) => puntoEnPoligono([(v[0]![0] + v[2]![0]) / 2, (v[0]![1] + v[2]![1]) / 2], q));
         // La fábrica, a través del muro, como las juntas de sus piezas
         const juntas = { angulo: direcciones[i]! + 90, paso: encima ? PASO_FABRICA : 2 * PASO_FABRICA };
-        P.push({ tipo: "rayado", capa: "rayado", anillos: [q, ...suyos], ...(deFabrica.has(m.id) ? juntas : encima ? { angulo: 45, paso: 1.5 } : RAYADO_ACABA) });
+        P.push({ tipo: "rayado", capa: fabrica ? "juntas" : "rayado", anillos: [q, ...suyos], ...(fabrica ? juntas : encima ? { angulo: 45, paso: 1.5 } : RAYADO_ACABA) });
       });
       for (const v of vanos) {
         linea(capa, [v[0]!, v[1]!]);
@@ -843,8 +849,8 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
       textos.push({ tipo: "circulo", capa: "simbolos", c: punto, r: 0.7 * k });
     }
   }
-  /** Un rótulo a lo largo de una pieza de ancho b: dentro, si cabe, o a un lado. */
-  const aLoLargo = (puntos: readonly Vec2[], b: number, texto: string, que: string, numero?: number) => {
+  /** Un rótulo a lo largo de una pieza de ancho b: dentro, si cabe (y `dentro`), o a un lado. */
+  const aLoLargo = (puntos: readonly Vec2[], b: number, texto: string, que: string, numero?: number, dentro = true) => {
     const tramos = puntos.slice(1).map((q, i) => ({ a: puntos[i]!, b: q, l: Math.hypot(q[0] - puntos[i]![0], q[1] - puntos[i]![1]) })).filter((t) => t.l > 0).sort((x, y) => y.l - x.l);
     const sitios: Sitio[] = [];
     const h = LETRA.pieza;
@@ -869,7 +875,7 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
           ],
           coste,
         });
-        if (b / k > hn + 0.6) sitios.push(uno(0, base));
+        if (dentro && b / k > hn + 0.6) sitios.push(uno(0, base));
         const fuera = b / 2 + (hn / 2 + 0.9) * k;
         sitios.push(uno(fuera, base + 0.3), uno(-fuera, base + 0.4));
         // Más lejos, con una guía hasta la pieza
@@ -891,7 +897,8 @@ export function replanteo(modelo: ModeloFisico, armado: ArmadoProyecto | undefin
     const s = f.secciones.find((x) => x.id === v.seccion);
     marcar({ tipo: "pieza", id: v.id }, () => aLoLargo(v.puntos as Vec2[], anchoViga(s), `${v.id} ${textoSeccion(s)}${v.posicion === "peraltada" ? " peraltada" : ""}`, `de la viga ${v.id}`, porticoDe.get(v.id)));
   }
-  for (const { m } of encima ? [] : muros) marcar({ tipo: "pieza", id: m.id }, () => aLoLargo(m.puntos as Vec2[], m.espesor, `${m.id} e=${cm(m.espesor)}`, `del muro ${m.id}`));
+  // El de uno de fábrica, a su lado: encima de las juntas no se lee
+  for (const { m } of encima ? [] : muros) marcar({ tipo: "pieza", id: m.id }, () => aLoLargo(m.puntos as Vec2[], m.espesor, `${m.id} ${pieza(m)}e=${cm(m.espesor)}`, `del muro ${m.id}`, undefined, !deFabrica.has(m.id)));
   for (const x of encima ? [] : barras.inclinadas) if (!x.aparte) marcar({ tipo: "pieza", id: x.barras[0]!.id }, () => aLoLargo([x.a, x.b], 0, nombreBarras(x), `de la barra ${x.barras[0]!.id}`));
   for (const { c, texto } of rotulosZ) {
     const [x0, y0, x1, y1] = cajaDe(c);

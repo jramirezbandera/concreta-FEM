@@ -14,7 +14,7 @@ import { cotasPlantas } from "../compilador/cotas.ts";
 import { escribirTsv, leerTsv, type ErrorCelda, type Fila } from "./celdas.ts";
 import { aplicar, nombreColeccion, type Aplicacion, type Operacion } from "./operaciones.ts";
 import { indiceIds, lista, type Coleccion, type Objeto } from "./referencias.ts";
-import { contexto, DEF_TABLAS, idNuevo, objetosTabla, TABLAS, type NombreTabla } from "./tablas.ts";
+import { contexto, DEF_TABLAS, idNuevo, objetoDeTabla, objetosTabla, TABLAS, type NombreTabla } from "./tablas.ts";
 
 export interface ErrorFila {
   /** Fila del bloque pegado, desde 1 (sin contar la cabecera), o null en una sola fila. */
@@ -49,7 +49,7 @@ const deCeldas = (fila: number | null, id: string | undefined, es: readonly Erro
 export function operacionFila(m: ModeloFisico, tabla: NombreTabla, id: string | null, fila: Fila, ocupados: ReadonlySet<string> = new Set(), numero: number | null = null): Traduccion {
   const def = DEF_TABLAS[tabla];
   const ctx = contexto(m);
-  const base = id === null ? undefined : objetosTabla(m, tabla).find((o) => o.id === id);
+  const base = id === null ? undefined : objetoDeTabla(m, tabla, id);
   if (id !== null && !base) return { ok: false, errores: [{ fila: numero, id, mensaje: `No hay ningún objeto «${id}» en ${def.titulo.toLowerCase()}.` }] };
   const f = id === null && (fila.id ?? "").trim() === "" ? { ...fila, id: idNuevo(m, def.prefijoDe?.(fila) ?? def.prefijo, ocupados) } : fila;
   const l = def.objeto(f, ctx, base);
@@ -140,7 +140,7 @@ export function pegar(m: ModeloFisico, tabla: NombreTabla, texto: string, desde 
       if (ya && !def.colecciones.includes(ya.coleccion)) return errores.push({ fila: num, id, columna: "id", mensaje: `«${id}» ya es un id de ${ya.coleccion}` });
       if (ya) baseId = id;
     }
-    const base = baseId === undefined ? undefined : objetosTabla(m, tabla).find((o) => o.id === baseId);
+    const base = baseId === undefined ? undefined : objetoDeTabla(m, tabla, baseId);
     const fila = base ? { ...def.fila(base, ctx), ...pegada } : pegada;
     const id = (fila.id ?? "").trim();
     if (id !== "") {

@@ -18,6 +18,7 @@ import { gammaMaterial } from "../agente/sensatez.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import { CLASES_MADERA, type ClaseMadera } from "../secciones/madera.ts";
 import { plantasDeMadera } from "../compilador/diafragma.ts";
+import { esFabrica } from "../compilador/fabrica.ts";
 import { losaCimentacionMuro, losaCimentacionPilar } from "../compilador/cimentacion.ts";
 import { resolverOpciones } from "../compilador/fisico.ts";
 import { PIEZAS_FABRICA } from "../normas/cteFabrica.ts";
@@ -33,7 +34,7 @@ import { describirMaterial, describirSeccion } from "./gestores.ts";
 import { Lector, LONGITUD_MAXIMA, leerNumero, leerPlano, textoPlano, textoBooleano, textoClaves, textoGdl, textoGrupos, textoNumero, textoPoligonos, textoPuntos, textoVector, type ErrorCelda, type Fila } from "./celdas.ts";
 import { indiceIds, lista, type Coleccion, type Objeto } from "./referencias.ts";
 
-export const TABLAS = ["plantas", "ejes", "materiales", "secciones", "pilares", "vigas", "barras", "forjados", "faldones", "fachadas", "muros", "escaleras", "apoyos", "apoyosLineales", "casos", "cargas"] as const;
+export const TABLAS = ["plantas", "ejes", "materiales", "secciones", "pilares", "vigas", "barras", "forjados", "faldones", "fachadas", "muros", "murosFabrica", "escaleras", "apoyos", "apoyosLineales", "casos", "cargas"] as const;
 export type NombreTabla = (typeof TABLAS)[number];
 
 export interface Columna {
@@ -108,6 +109,11 @@ export interface DefTabla {
   prefijo: string;
   /** El prefijo de un id nuevo según la fila (Forjados: «F» para un unidireccional, como Renumerar). */
   prefijoDe?(f: Fila): string;
+  /**
+   * Los objetos de su lista que son suyos, si no lo son todos: los muros de fábrica van en su tabla,
+   * aparte de los de hormigón, aunque en el modelo estén juntos (`muros`).
+   */
+  suyo?(o: Objeto, m: ModeloFisico): boolean;
   columnas: readonly Columna[];
   fila(o: Objeto, ctx: Contexto): Fila;
   objeto(f: Fila, ctx: Contexto, base?: Objeto): Lectura;
@@ -214,8 +220,8 @@ const casos_ = (defecto?: string) =>
       return { valor: x.id, texto: `${x.id}${x.nombre ? ` · ${x.nombre}` : ""} · ${x.accion && x.accion.tipo === x.id ? d.slice(x.id.length + 3) : d}` };
     }),
   ];
-const materiales_ = (defecto?: string) =>
-  (ctx: Contexto): Opcion[] => [...(defecto === undefined ? [] : [{ valor: "", texto: `(${defecto})` }]), ...ctx.modelo.materiales.map((x) => ({ valor: x.id, texto: `${x.id} · ${describirMaterial(x)}` }))];
+const materiales_ = (defecto?: string, vale: (m: Material) => boolean = () => true) =>
+  (ctx: Contexto): Opcion[] => [...(defecto === undefined ? [] : [{ valor: "", texto: `(${defecto})` }]), ...ctx.modelo.materiales.filter(vale).map((x) => ({ valor: x.id, texto: `${x.id} · ${describirMaterial(x)}` }))];
 
 /**
  * LC-c: la losa de cimentación en la que arranca el pilar o el muro de la fila, o undefined (también
@@ -1379,6 +1385,12 @@ const forjados: DefTabla = {
   },
 };
 
+/** El principio del id de un muro de fábrica («MF1»): el de uno de hormigón es «M1». */
+export const PREFIJO_MURO_FABRICA = "MF";
+
+/** ¿Es de fábrica el muro? */
+export const esMuroFabrica = (o: Objeto, m: ModeloFisico): boolean => esFabrica(m.materiales.find((x) => x.id === o.material));
+
 // ─── Muros ──────────────────────────────────────────────────────────────────────────────────────
 
 const muros: DefTabla = {
@@ -1386,6 +1398,7 @@ const muros: DefTabla = {
   titulo: "Muros",
   colecciones: ["muros"],
   prefijo: "M",
+  suyo: (o, m) => !esMuroFabrica(o, m),
   columnas: [
     id,
     nombre,
@@ -1393,7 +1406,7 @@ const muros: DefTabla = {
     { clave: "desde", titulo: "desde", ayuda: "planta de la base", opciones: opcionesPlantas, referencia: "plantas" },
     { clave: "hasta", titulo: "hasta", ayuda: "planta de la cabeza", opciones: opcionesPlantas, referencia: "plantas" },
     { clave: "espesor", titulo: "espesor", unidad: "m" },
-    { clave: "material", titulo: "material", opciones: materiales_(), referencia: "materiales" },
+    { clave: "material", titulo: "material", opciones: materiales_(undefined, (x) => !esFabrica(x)), referencia: "materiales" },
     {
       clave: "base",
       titulo: "base",
@@ -1432,6 +1445,24 @@ const muros: DefTabla = {
     });
   },
   plantas: (o, ctx) => rango(ctx.modelo, o.desde, o.hasta),
+};
+
+/** Los muros de carga de fábrica: los mismos datos, con lo que en ellos significa cada uno. */
+const murosFabrica: DefTabla = {
+  ...muros,
+  nombre: "murosFabrica",
+  titulo: "Muros de fábrica",
+  prefijo: PREFIJO_MURO_FABRICA,
+  suyo: esMuroFabrica,
+  columnas: muros.columnas.map((c) =>
+    c.clave === "material"
+      ? { ...c, titulo: "fábrica", ayuda: "la pieza y su resistencia: un material de fábrica", opciones: materiales_(undefined, esFabrica) }
+      : c.clave === "base"
+        ? { ...c, ayuda: "vacía, en la cimentación; ninguno, si nace sobre una viga, un forjado u otro muro. Un muro de fábrica no lleva momento a su base" }
+        : c.clave === "espesor"
+          ? { ...c, ayuda: "sin revestir; al menos 0,115 (medio pie)" }
+          : c,
+  ),
 };
 
 // ─── Apoyos lineales ────────────────────────────────────────────────────────────────────────────
@@ -2049,7 +2080,7 @@ const cargas: DefTabla = {
   },
 };
 
-export const DEF_TABLAS: Readonly<Record<NombreTabla, DefTabla>> = { plantas, ejes, materiales, secciones, pilares, vigas, barras, forjados, faldones, fachadas, muros, escaleras, apoyos, apoyosLineales, casos, cargas };
+export const DEF_TABLAS: Readonly<Record<NombreTabla, DefTabla>> = { plantas, ejes, materiales, secciones, pilares, vigas, barras, forjados, faldones, fachadas, muros, murosFabrica, escaleras, apoyos, apoyosLineales, casos, cargas };
 
 /** Un id libre con el prefijo de la tabla: el primero de `<prefijo>1`, `<prefijo>2`… que no está en el modelo. */
 export function idNuevo(m: ModeloFisico, prefijo: string, ocupados: ReadonlySet<string> = new Set()): string {
@@ -2070,10 +2101,23 @@ export function idCarga(m: ModeloFisico, caso: string, ocupados: ReadonlySet<str
 
 /** Los objetos de una tabla, de todas sus listas y en el orden del modelo (las losas antes que los paños). */
 export function objetosTabla(m: ModeloFisico, t: NombreTabla): Objeto[] {
-  return DEF_TABLAS[t].colecciones.flatMap((c) => lista(m, c));
+  const { colecciones, suyo } = DEF_TABLAS[t];
+  const r = colecciones.flatMap((c) => lista(m, c));
+  return suyo ? r.filter((o) => suyo(o, m)) : r;
 }
 
-/** La tabla en la que se edita una colección (losas y paños, en Forjados). */
+/** El objeto `id` de las listas de una tabla, sea suyo o de su hermana (un muro al que se le cambia el material pasa de una a otra). */
+export const objetoDeTabla = (m: ModeloFisico, t: NombreTabla, id: string): Objeto | undefined => DEF_TABLAS[t].colecciones.flatMap((c) => lista(m, c)).find((o) => o.id === id);
+
+/** La tabla en la que se edita un objeto (null si no está en el modelo). */
+export function tablaDeObjeto(m: ModeloFisico, id: string): NombreTabla | null {
+  const x = indiceIds(m).get(id);
+  if (!x) return null;
+  const suyas = TABLAS.filter((t) => DEF_TABLAS[t].colecciones.includes(x.coleccion));
+  return suyas.find((t) => !DEF_TABLAS[t].suyo || DEF_TABLAS[t].suyo!(objetoDeTabla(m, t, id)!, m)) ?? null;
+}
+
+/** La tabla en la que se edita una colección (losas y paños, en Forjados; de los muros, la primera: la de un muro dado, `tablaDeObjeto`). */
 export function tablaDeColeccion(c: Coleccion): NombreTabla | null {
   return TABLAS.find((t) => DEF_TABLAS[t].colecciones.includes(c)) ?? null;
 }

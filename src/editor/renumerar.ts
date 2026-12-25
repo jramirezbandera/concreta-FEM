@@ -10,6 +10,7 @@
  *   medio de cada una (a mitad de su longitud).
  * - Losas (`L`), paños (`F`) y muros (`M`): igual, con el centroide de la losa o del paño y el punto
  *   medio del eje del muro (en la planta de su base).
+ * - Muros de carga de fábrica (`MF`): los números son suyos, aparte de los de hormigón.
  * - Barras (`B`, fase BN): igual, con el punto medio de su proyección en planta, en la planta de su
  *   extremo más bajo.
  *
@@ -24,13 +25,17 @@
  */
 import { alineaciones } from "../compilador/bandas.ts";
 import { direccionEjes } from "../compilador/ejes.ts";
+import { murosDeFabrica } from "../compilador/fabrica.ts";
 import { resolverOpciones, type ModeloFisico, type OpcionesCompilacion, type Vec2 } from "../compilador/fisico.ts";
 import { COLECCIONES, conValor, lista, referenciasDe } from "./referencias.ts";
+import { PREFIJO_MURO_FABRICA } from "./tablas.ts";
 
 export const RENUMERABLES = ["pilares", "vigas", "barras", "losas", "panos", "muros"] as const;
 export type Renumerable = (typeof RENUMERABLES)[number];
 
 export const PREFIJOS: Readonly<Record<Renumerable, string>> = { pilares: "P", vigas: "V", barras: "B", losas: "L", panos: "F", muros: "M" };
+/** El de los muros de carga de fábrica. */
+export const PREFIJO_FABRICA = PREFIJO_MURO_FABRICA;
 
 /** Punto a mitad de la longitud de una polilínea. */
 function puntoMedio(p: readonly Vec2[]): Vec2 {
@@ -178,12 +183,16 @@ export function propuestaRenumerar(m: ModeloFisico, colecciones: readonly Renume
   const ocupados = new Set<string>();
   for (const c of COLECCIONES) for (const o of lista(m, c)) if (!cambian.has(o.id)) ocupados.add(o.id);
   const r = new Map<string, string>();
+  const deFabrica = murosDeFabrica(m);
   for (const c of colecciones) {
-    let k = 0;
+    const k = new Map<string, number>();
     for (const id of orden[c]()) {
+      const prefijo = c === "muros" && deFabrica.has(id) ? PREFIJO_FABRICA : PREFIJOS[c];
       let nuevo: string;
-      do nuevo = `${PREFIJOS[c]}${++k}`;
-      while (ocupados.has(nuevo));
+      do {
+        k.set(prefijo, (k.get(prefijo) ?? 0) + 1);
+        nuevo = `${prefijo}${k.get(prefijo)}`;
+      } while (ocupados.has(nuevo));
       if (nuevo !== id) r.set(id, nuevo);
     }
   }

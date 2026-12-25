@@ -963,7 +963,7 @@ export class Sesion {
     }
     // §8.20: sin los casetones de los reticulares (si no hay ninguno, es el mismo)
     const x = !liso ? (this.solidoC ??= hacer(true)) : (this.solidoLisoC ??= hacer(false));
-    return { ...x, triangulos: x.triangulos.slice(), objeto: x.objeto.slice(), planta: x.planta.slice(), caseton: x.caseton.slice(), aristas: x.aristas.slice(), objetoArista: x.objetoArista.slice(), plantaArista: x.plantaArista.slice() };
+    return { ...x, triangulos: x.triangulos.slice(), objeto: x.objeto.slice(), planta: x.planta.slice(), caseton: x.caseton.slice(), aristas: x.aristas.slice(), objetoArista: x.objetoArista.slice(), plantaArista: x.plantaArista.slice(), juntas: x.juntas.slice(), objetoJunta: x.objetoJunta.slice(), plantaJunta: x.plantaJunta.slice() };
   }
 
   /** Las cargas de un caso en el 3D (tras I4): sólo necesitan el modelo físico. */

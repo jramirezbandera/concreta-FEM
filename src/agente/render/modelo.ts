@@ -10,7 +10,8 @@
  *
  * Puro: sin IO.
  */
-import { murosDeFabrica } from "../../compilador/fabrica.ts";
+import { esFabrica, murosDeFabrica, piezaFabrica } from "../../compilador/fabrica.ts";
+import { juntasPlanta } from "./aparejo.ts";
 import { inclinacionFisico, planoDeLosa } from "../../compilador/inclinacion.ts";
 import { sinSembrar } from "../../compilador/vientoForjados.ts";
 import { seccionDePano } from "../../compilador/vigueta.ts";
@@ -196,6 +197,12 @@ export function huellaMuro(puntos: readonly Vec2[], espesor: number): Vec2[][] {
   return huellasInglete(tramosDe(puntos), espesor, cerrado);
 }
 
+/** Las juntas de un muro de fábrica en planta, a través de él: así no se confunde con uno de hormigón. */
+export function juntasMuro(m: Pick<Muro, "puntos" | "espesor">): [Vec2, Vec2][] {
+  const t = tramosDe(m.puntos);
+  return huellaMuro(m.puntos, m.espesor).flatMap((q, i) => juntasPlanta(q, t[i]!.A, [t[i]!.A[0] + t[i]!.L * t[i]!.d[0], t[i]!.A[1] + t[i]!.L * t[i]!.d[1]]));
+}
+
 export function anchoViga(s: Seccion | undefined): number {
   if (!s) return 0;
   switch (s.forma) {
@@ -277,7 +284,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   const P: Primitiva[] = [];
   const usados = new Set<Estilo>();
   const est = (e: Estilo): Estilo => {
-    const r = o.atenuado ? (["pano-viguetas", "vigueta", "barra", "apoyo-lineal", "banda", "hueco-aspa", "abaco-borde", "forjado-pendiente", "escalera-peldano", "escalera-subida"].includes(e) ? "atenuado-linea" : "atenuado") : e;
+    const r = o.atenuado ? (["pano-viguetas", "vigueta", "barra", "apoyo-lineal", "banda", "hueco-aspa", "abaco-borde", "forjado-pendiente", "escalera-peldano", "escalera-subida", "fabrica-junta", "fabrica-junta-fina"].includes(e) ? "atenuado-linea" : "atenuado") : e;
     usados.add(r);
     return r;
   };
@@ -453,6 +460,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   const deFabrica = murosDeFabrica(pl.f);
   for (const { m, llega } of pl.muros()) {
     for (const q of huellaMuro(m.puntos, m.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: est(`${deFabrica.has(m.id) ? "fabrica" : "muro"}-${llega ? "llega" : "arranca"}` as const), objeto: m.id });
+    if (deFabrica.has(m.id) && !o.atenuado) for (const puntos of juntasMuro(m)) P.push({ tipo: "linea", puntos, estilo: est(llega ? "fabrica-junta" : "fabrica-junta-fina"), objeto: m.id });
     // MU1: cada hueco, su objeto (`<muro>/H<n>`), para elegirlo
     if (llega) for (const { i, eje } of huecosEnPiso(pl, m)) for (const q of huellaMuro(eje, m.espesor)) P.push({ tipo: "poligono", anillos: [q], estilo: est("muro-hueco"), objeto: idHueco(m.id, i) });
     // El rótulo, en el centro del tramo más largo (el centro de la polilínea de un núcleo cerrado cae en una esquina)
@@ -466,7 +474,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     }
     const { p, d } = puntoEnPolilinea(m.puntos, m.puntos.length > 1 ? sm : longitud(m.puntos) / 2);
     const al = alLado(p, d, m.espesor);
-    texto(al.p, `${m.id} · ${deFabrica.has(m.id) ? "fábrica" : "muro"} ${rotulo(m.espesor * 100)}`, 40, al.opciones);
+    texto(al.p, `${m.id} · ${nombreMuro(pl.f, m)} ${rotulo(m.espesor * 100)}`, 40, al.opciones);
   }
 
   // Pilares
@@ -529,10 +537,10 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   entrada("barra", "Barra, en proyección; la flecha va hacia su extremo alto (un círculo: vertical)");
   entrada("pilar-llega", "Pilar que llega desde la planta de abajo, con su sección orientada. Si es rectangular, su rótulo da b×h (cm) y hacia dónde va el canto h: hX según X, hY según Y");
   entrada("pilar-arranca", "Pilar que arranca aquí hacia arriba");
-  entrada("muro-llega", "Muro que llega desde abajo");
-  entrada("muro-arranca", "Muro que arranca aquí hacia arriba");
-  entrada("fabrica-llega", "Muro de carga de fábrica que llega desde abajo");
-  entrada("fabrica-arranca", "Muro de carga de fábrica que arranca aquí hacia arriba");
+  entrada("muro-llega", "Muro de hormigón que llega desde abajo");
+  entrada("muro-arranca", "Muro de hormigón que arranca aquí hacia arriba");
+  entrada("fabrica-llega", "Muro de ladrillo o de bloque, con sus juntas, que llega desde abajo");
+  entrada("fabrica-arranca", "Muro de ladrillo o de bloque que arranca aquí hacia arriba");
   entrada("muro-hueco", "Hueco del muro en el piso de debajo");
   entrada("banda", "Banda de dimensionado");
   leyenda.push(...apoyos.leyenda, ...ejes.leyenda);
@@ -845,6 +853,12 @@ function cotasInclinado(anillos: readonly (readonly Vec2[])[], vigas: readonly (
 }
 
 /** Tramos del eje de un muro (en planta) que ocupan sus huecos en el piso de debajo de la planta, con el índice de cada hueco. */
+/** El nombre de lo que es un muro en su rótulo: «hormigón», «ladrillo» o «bloque». */
+function nombreMuro(f: ModeloFisico, m: Muro): string {
+  const x = f.materiales.find((y) => y.id === m.material);
+  return esFabrica(x) ? piezaFabrica(x) : x?.tipo === "hormigon" ? "hormigón" : "muro";
+}
+
 function huecosEnPiso(pl: PlantaFisica, m: Muro): { i: number; eje: Vec2[] }[] {
   const zb = pl.cotaDe(m.desde);
   const [z0, z1] = [pl.cotaDebajo, pl.cota];
@@ -852,8 +866,14 @@ function huecosEnPiso(pl: PlantaFisica, m: Muro): { i: number; eje: Vec2[] }[] {
   const r: { i: number; eje: Vec2[] }[] = [];
   (m.huecos ?? []).forEach((h, k) => {
     if (!(zb + h.z1 > z0 + 1e-9 && zb + h.z0 < z1 - 1e-9)) return;
-    const n = 8;
-    r.push({ i: k, eje: Array.from({ length: n + 1 }, (_, i) => puntoEnPolilinea(m.puntos, h.desde + ((h.hasta - h.desde) * i) / n).p) });
+    // De una pieza, con los quiebros del muro que coge: en trozos, su contorno parecía una hilada
+    const eje = [puntoEnPolilinea(m.puntos, h.desde).p];
+    let s = 0;
+    for (let i = 1; i < m.puntos.length; i++) {
+      s += Math.hypot(m.puntos[i]![0] - m.puntos[i - 1]![0], m.puntos[i]![1] - m.puntos[i - 1]![1]);
+      if (s > h.desde + 1e-6 && s < h.hasta - 1e-6) eje.push(m.puntos[i]!);
+    }
+    r.push({ i: k, eje: [...eje, puntoEnPolilinea(m.puntos, h.hasta).p] });
   });
   return r;
 }

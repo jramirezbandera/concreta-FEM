@@ -11,7 +11,7 @@ import { operacionVigasBorde, proponerVigasBorde, vigasDelBorde } from "../../..
 import { aplicar, nombreColeccion } from "../../../src/editor/operaciones.ts";
 import { COLECCIONES, indiceIds, lista } from "../../../src/editor/referencias.ts";
 import { leerNumero } from "../../../src/editor/celdas.ts";
-import { PREFIJOS, propuestaPlantas, renumerar, RENUMERABLES } from "../../../src/editor/renumerar.ts";
+import { PREFIJO_FABRICA, PREFIJOS, propuestaPlantas, renumerar, RENUMERABLES } from "../../../src/editor/renumerar.ts";
 import type { ModeloFisico } from "../../../src/compilador/fisico.ts";
 import { useVisor } from "../contexto.ts";
 import { plural, textoApp } from "../fmt.ts";
@@ -384,7 +384,7 @@ export function DialogoRenumerar({ onCerrar }: { onCerrar: (hecho?: string) => v
       }
     >
       <p>
-        Pilares <span className="mono">{PREFIJOS.pilares}1…</span>, vigas <span className="mono">{PREFIJOS.vigas}1…</span>, barras <span className="mono">{PREFIJOS.barras}1…</span>, forjados <span className="mono">{PREFIJOS.losas}1…</span> (los unidireccionales, <span className="mono">{PREFIJOS.panos}1…</span>) y muros <span className="mono">{PREFIJOS.muros}1…</span>, por filas de arriba abajo y de izquierda a derecha (las vigas, barras, forjados y muros, por plantas de abajo arriba). La tabla de pilares queda en ese orden.
+        Pilares <span className="mono">{PREFIJOS.pilares}1…</span>, vigas <span className="mono">{PREFIJOS.vigas}1…</span>, barras <span className="mono">{PREFIJOS.barras}1…</span>, forjados <span className="mono">{PREFIJOS.losas}1…</span> (los unidireccionales, <span className="mono">{PREFIJOS.panos}1…</span>) y muros <span className="mono">{PREFIJOS.muros}1…</span> (los de fábrica, <span className="mono">{PREFIJO_FABRICA}1…</span>), por filas de arriba abajo y de izquierda a derecha (las vigas, barras, forjados y muros, por plantas de abajo arriba). La tabla de pilares queda en ese orden.
       </p>
       {hayPlantas && (
         <label className="mt-2 flex items-start gap-2">

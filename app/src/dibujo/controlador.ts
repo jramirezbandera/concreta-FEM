@@ -129,7 +129,7 @@ export interface Instantanea {
 const FLECHA = 16;
 
 /** Las herramientas que trazan punto a punto y se terminan, con los puntos que necesitan. */
-const MIN_TRAZADO: Partial<Record<NombreHerramienta, number>> = { viga: 2, muro: 2, apoyoLineal: 2, lineal: 2, forjado: 3, losaCimentacion: 3, hueco: 3, superficie: 3 };
+const MIN_TRAZADO: Partial<Record<NombreHerramienta, number>> = { viga: 2, muro: 2, muroFabrica: 2, apoyoLineal: 2, lineal: 2, forjado: 3, losaCimentacion: 3, hueco: 3, superficie: 3 };
 
 /** Los enganches apagados. */
 const NINGUNO: ReadonlySet<TipoEnganche> = new Set();

@@ -203,7 +203,7 @@ describe("la fábrica en los dibujos y en los planos", () => {
     expect(angulos.length).toBeGreaterThan(0);
     for (const a of angulos) expect(Math.min(a, 180 - a)).toBeLessThan(1e-9);
     const todo = JSON.stringify(j.laminas);
-    expect(todo).toContain("Muro de carga de fábrica");
+    expect(todo).toContain("Muro de carga de ladrillo o de bloque");
     expect(todo).toContain("Muros de carga de fábrica");
     expect(todo).toMatch(/γM = 2,5/);
     expect(j.laminas.some((l) => l.tipo === "muros")).toBe(false);

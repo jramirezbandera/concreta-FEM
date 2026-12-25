@@ -13,7 +13,7 @@ import { DATOS_ARMADO, textoBarrasForjado } from "../comprobaciones/armado.ts";
 import { comprobarPunzonamientos } from "../comprobaciones/punzonamiento.ts";
 import { cotasPlantas } from "../compilador/cotas.ts";
 import type { Consultas } from "../compilador/consultas.ts";
-import { esFabrica, textoFabrica } from "../compilador/fabrica.ts";
+import { esFabrica, murosDeFabrica, textoFabrica } from "../compilador/fabrica.ts";
 import type { Material, ModeloFisico } from "../compilador/fisico.ts";
 import { mPorMm, type Caja, type Dibujo, type Lamina, type Primitiva, type Vec2, type Ventana } from "./dibujo.ts";
 import { ESCALAS, hoja, marcoYCajetin, ponerCuadros, rectangulo, type Cuadro, type Disposicion, type FilaCuadro, type Formato, type Papel } from "./formato.ts";
@@ -342,7 +342,7 @@ function planoGuia(r: Pick<Replanteo, "dibujo">, zonas: readonly Caja[], esta: n
   const [x0, y0, x1, y1] = [Math.min(...zonas.map((z) => z[0])), Math.min(...zonas.map((z) => z[1])), Math.max(...zonas.map((z) => z[2])), Math.max(...zonas.map((z) => z[3]))];
   const e = Math.min(80 / (x1 - x0), 50 / (y1 - y0));
   const m = (q: Vec2): Vec2 => [(q[0] - x0) * e, (q[1] - y0) * e];
-  const dibujo: Primitiva[] = r.dibujo.primitivas.flatMap((p): Primitiva[] => (p.tipo === "linea" && ["pilares", "pilaresFin", "pilaresDebajo", "muros", "murosFin", "vigas"].includes(p.capa) ? [{ ...p, capa: "casetones", puntos: p.puntos.map(m) }] : []));
+  const dibujo: Primitiva[] = r.dibujo.primitivas.flatMap((p): Primitiva[] => (p.tipo === "linea" && ["pilares", "pilaresFin", "pilaresDebajo", "muros", "murosFin", "fabrica", "fabricaFin", "vigas"].includes(p.capa) ? [{ ...p, capa: "casetones", puntos: p.puntos.map(m) }] : []));
   zonas.forEach((c, i) => {
     dibujo.push(
       { tipo: "linea", capa: i === esta ? "marco" : "marcoFino", puntos: rectangulo([...m([c[0], c[1]]), (c[2] - c[0]) * e, (c[3] - c[1]) * e]), cerrada: true },
@@ -407,7 +407,10 @@ function cuadrosPlanta(p: ProyectoPlanos, planta: string, cota: number | null, r
   const losas = (f.losas ?? []).filter((l) => l.planta === planta);
   const panos = (f.panos ?? []).filter((l) => l.planta === planta);
   const vigas = (f.vigas ?? []).filter((l) => l.planta === planta);
-  const muros = (f.muros ?? []).filter((m) => m.desde === planta || m.hasta === planta);
+  // Los que se dibujan en la planta: también los que la atraviesan
+  const nivel = (id: string) => f.plantas.findIndex((x) => x.id === id);
+  const muros = (f.muros ?? []).filter((m) => nivel(m.hasta) <= nivel(planta) && nivel(planta) <= nivel(m.desde));
+  const deFabrica = murosDeFabrica(f);
   const pilares = pilaresDePlanta(f, planta);
   const hormigon = [losas.map((l) => l.material), vigas.map((v) => sec(v.seccion)), pilares.map((x) => (x.encima ?? x.debajo)?.material), muros.map((m) => m.material)].flat().some((id) => f.materiales.find((m) => m.id === id)?.tipo === "hormigon");
   const hayZ = r.simbolos.has("zapata");
@@ -420,7 +423,8 @@ function cuadrosPlanta(p: ProyectoPlanos, planta: string, cota: number | null, r
     ...dato("Forjados", unicos([...losas.map((l) => l.material), ...panos.map((l) => materialDePano(f, l)?.id)])),
     ...dato("Vigas", unicos(vigas.map((v) => sec(v.seccion)))),
     ...dato("Pilares", unicos(pilares.map((x) => (x.encima ?? x.debajo)?.material))),
-    ...dato("Muros", unicos(muros.map((m) => m.material))),
+    ...dato("Muros", unicos(muros.filter((m) => !deFabrica.has(m.id)).map((m) => m.material))),
+    ...dato("Muros de fábrica", unicos(muros.filter((m) => deFabrica.has(m.id)).map((m) => m.material))),
     ...(hayZ ? dato("Zapatas", mat(p.obra?.materiales?.zapatas)) : []),
     ...(hormigon || hayZ ? [...dato("Acero de armar", `B ${d.fyk} S`), ...dato("Recubrimiento", `${d.recubrimiento} mm${hayZ && p.obra?.armado?.recubrimientoZapatas ? `; zapatas, ${p.obra.armado.recubrimientoZapatas} mm` : ""}`), ...dato("Exposición", d.exposicion)] : []),
     ...(hayZ && p.obra?.terreno?.tensionAdmisible ? dato("Tensión admisible", `${p.obra.terreno.tensionAdmisible} kPa`) : []),
@@ -434,16 +438,16 @@ function cuadrosPlanta(p: ProyectoPlanos, planta: string, cota: number | null, r
   const caja = (capa: Extract<Primitiva, { tipo: "linea" }>["capa"], x = 2.5, y = 0, w = 5, h = 5) => linea(capa, rectangulo([x, y, w, h]), true);
   const rayado = (x: number, y: number, w: number, h: number): Primitiva => ({ tipo: "rayado", capa: "rayado", anillos: [rectangulo([x, y, w, h])], angulo: 45, paso: 1 });
   const acaba = (x: number, y: number, w: number, h: number): Primitiva => ({ tipo: "rayado", capa: "rayado", anillos: [rectangulo([x, y, w, h])], ...RAYADO_ACABA });
-  const juntas = (paso: number): Primitiva => ({ tipo: "rayado", capa: "rayado", anillos: [rectangulo([0, 1, 10, 3])], angulo: 90, paso });
+  const juntas = (paso: number): Primitiva => ({ tipo: "rayado", capa: "juntas", anillos: [rectangulo([0, 1, 10, 3])], angulo: 90, paso });
   const punta: Primitiva = { tipo: "relleno", capa: "barras", anillos: [[[10, 2.5], [7.6, 3.2], [7.6, 1.8]]] };
   const S: [Simbolo, Primitiva[], string][] = [
     ["pilar", [caja("pilares"), rayado(2.5, 0, 5, 5)], "Pilar que sigue o arranca en esta planta"],
     ["pilar-cambia", [caja("pilares", 3.2, 0.7, 3.6, 3.6), rayado(3.2, 0.7, 3.6, 3.6), caja("pilaresDebajo")], "Pilar que cambia de sección: a trazos, la de debajo"],
     ["pilar-acaba", [caja("pilaresFin"), acaba(2.5, 0, 5, 5)], "Pilar que acaba en esta planta"],
     ["muro", [caja("muros", 0, 1, 10, 3), rayado(0, 1, 10, 3)], "Muro de hormigón, con su espesor (e), en cm"],
-    ["muro-acaba", [caja("murosFin", 0, 1, 10, 3), acaba(0, 1, 10, 3)], "Muro que acaba en esta planta"],
-    ["fabrica", [caja("muros", 0, 1, 10, 3), juntas(PASO_FABRICA)], "Muro de carga de fábrica, con su espesor (e), en cm"],
-    ["fabrica-acaba", [caja("murosFin", 0, 1, 10, 3), juntas(2 * PASO_FABRICA)], "Muro de fábrica que acaba en esta planta"],
+    ["muro-acaba", [caja("murosFin", 0, 1, 10, 3), acaba(0, 1, 10, 3)], "Muro de hormigón que acaba en esta planta"],
+    ["fabrica", [caja("fabrica", 0, 1, 10, 3), juntas(PASO_FABRICA)], "Muro de carga de ladrillo o de bloque, con su espesor (e), en cm"],
+    ["fabrica-acaba", [caja("fabricaFin", 0, 1, 10, 3), juntas(2 * PASO_FABRICA)], "Muro de ladrillo o de bloque que acaba en esta planta"],
     ["viga", [linea("vigas", [[0, 4], [10, 4]]), linea("vigas", [[0, 1], [10, 1]])], "Viga: ancho × canto, en cm"],
     ["portico", [caja("simbolos", 2.5, 0.2, 5, 4.6), { tipo: "texto", capa: "texto", p: [5, 2.5], texto: "3", h: 2.5, anclaH: "centro", anclaV: "medio", negrita: true }], "Número del pórtico, delante del nombre de su viga"],
     ["barra", [linea("barras", [[0, 2.5], [10, 2.5]])], "Barra, en proyección"],

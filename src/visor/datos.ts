@@ -9,6 +9,7 @@
  *
  * Puro: sin IO.
  */
+import { murosDeFabrica } from "../compilador/fabrica.ts";
 import type { ConjuntoCombinaciones } from "../agente/combinaciones.ts";
 import type { BasePorMetroComb } from "../agente/muros.ts";
 import { deriva, flechas, pieza, reacciones, type DerivaPlanta, type Extremo, type FlechasLosa, type TramoEnvolvente, type VanoEnvolvente } from "../agente/consultas.ts";
@@ -699,6 +700,7 @@ export interface Geometria3D {
   /** Nudos de cada lámina (cuatro) y su planta (las de muro, la de su nudo más alto). */
   laminas: Uint32Array;
   plantaLamina: Uint16Array;
+  /** 0, no; 1, de hormigón; 2, de fábrica. */
   esMuro: Uint8Array;
   plantas: string[];
   /**
@@ -749,11 +751,13 @@ export function geometria3D(s: Sesion): Resultado<Geometria3D> {
   const laminas = new Uint32Array(4 * nl);
   const plantaLamina = new Uint16Array(nl);
   const esMuro = new Uint8Array(nl);
+  const deFabrica = murosDeFabrica(s.proyecto.modelo);
   const objetoLamina = new Uint32Array(nl);
   (m.laminas ?? []).forEach((l, i) => {
     laminas.set(l.nudos, 4 * i);
     plantaLamina[i] = Math.min(...l.nudos.map(plantaNudo));
-    esMuro[i] = c.mapeo.laminas?.[i]?.muro ? 1 : 0;
+    const muro = c.mapeo.laminas?.[i]?.muro;
+    esMuro[i] = !muro ? 0 : deFabrica.has(muro) ? 2 : 1;
     objetoLamina[i] = objeto(c.mapeo.laminas?.[i]?.muro ?? c.mapeo.laminas?.[i]?.losa);
   });
   return { valido: true, valor: { nudos, barras, tipoBarra, plantaBarra, laminas, plantaLamina, esMuro, plantas, objetos, objetoBarra, objetoLamina } };

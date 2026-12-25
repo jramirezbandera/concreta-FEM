@@ -57,6 +57,12 @@ export type Estilo =
   | "fabrica-llega"
   | "fabrica-arranca"
   | "fabrica-alzado"
+  | "fabrica-alambrico"
+  /** El que cruza el plano del alzado, cortado. */
+  | "fabrica-cortada"
+  /** Sus juntas: sobre el relleno de color y sobre el claro. */
+  | "fabrica-junta"
+  | "fabrica-junta-fina"
   | "muro-arranca"
   | "muro-hueco"
   | "apoyo"

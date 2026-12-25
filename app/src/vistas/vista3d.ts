@@ -312,6 +312,8 @@ const MAT = {
   solido: new MeshLambertMaterial({ vertexColors: true, flatShading: true }),
   translucido: new MeshLambertMaterial({ vertexColors: true, flatShading: true, transparent: true, opacity: OPACIDAD_TRANSLUCIDO, depthWrite: false }),
   aristas: new LineBasicMaterial({ transparent: true, opacity: 0.55 }),
+  /** Las juntas de los muros de fábrica. */
+  juntas: new LineBasicMaterial({ transparent: true, opacity: 0.32 }),
   /** La caja de sección. */
   caja: new LineBasicMaterial({ transparent: true, opacity: 0.9, depthTest: false }),
   /** Las barras del armado. */
@@ -323,10 +325,12 @@ const MAT = {
  * nervios de un reticular bajo su capa). Un polygonOffset en las caras depende de su pendiente en
  * pantalla y, vistas de lado, las empujaba más atrás que eso.
  */
-MAT.aristas.onBeforeCompile = (sh) => {
-  sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n\tgl_Position = projectionMatrix * vec4( mvPosition.xy, mvPosition.z * ( 1.0 - 2e-4 ), 1.0 );");
-};
-MAT.aristas.customProgramCacheKey = () => "aristas-hacia-la-camara";
+for (const m of [MAT.aristas, MAT.juntas]) {
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader.replace("#include <project_vertex>", "#include <project_vertex>\n\tgl_Position = projectionMatrix * vec4( mvPosition.xy, mvPosition.z * ( 1.0 - 2e-4 ), 1.0 );");
+  };
+  m.customProgramCacheKey = () => "aristas-hacia-la-camara";
+}
 /**
  * Lo elegido, la mitad que las aristas hacia la cámara: donde comparte cara con otra pieza (dos vigas
  * que se cruzan), gana él y no salen las dos a rayas. Se conoce por su color, el de la selección.
@@ -417,6 +421,7 @@ export class Vista3D extends Vista {
   private clasesSol: { clase: Uint8Array; colores: readonly string[] } | null = null;
   private malla: Mesh<BufferGeometry, MeshLambertMaterial> | null = null;
   private bordes: LineSegments<BufferGeometry, LineBasicMaterial> | null = null;
+  private juntas: LineSegments<BufferGeometry, LineBasicMaterial> | null = null;
   private filtro: FiltroVista = {};
   private color: Color3D = "tipo";
   /** La cara o la esquina del cubo de vistas bajo el cursor. */
@@ -732,6 +737,7 @@ export class Vista3D extends Vista {
       this.malla.material = m === "translucido" ? MAT.translucido : MAT.solido;
     }
     if (this.bordes) this.bordes.visible = m === "solido" || barras;
+    if (this.juntas) this.juntas.visible = m === "solido" && !this.arm;
     // En sólido, lo elegido va en las caras; los ejes gruesos, en los demás modos
     if (this.lineasElegidas) this.lineasElegidas.visible = m !== "solido" && !barras;
   }
@@ -739,13 +745,14 @@ export class Vista3D extends Vista {
   // ─── Sólido y filtros (I3) ──────────────────────────────────────────────────────────────────
 
   private construirSolido(): void {
-    for (const o of [this.malla, this.bordes]) {
+    for (const o of [this.malla, this.bordes, this.juntas]) {
       if (!o) continue;
       this.escena3.remove(o);
       o.geometry.dispose();
     }
     this.malla = null;
     this.bordes = null;
+    this.juntas = null;
     const x = this.sol;
     if (x && x.objeto.length) {
       const nt = x.objeto.length;
@@ -764,6 +771,13 @@ export class Vista3D extends Vista {
       gb.setAttribute("position", new BufferAttribute(x.aristas, 3));
       this.bordes = this.situar(new LineSegments(gb, MAT.aristas), x.origen);
       this.bordes.renderOrder = 1;
+      if (x.objetoJunta.length) {
+        const gj = new BufferGeometry();
+        gj.boundingSphere = esfera.clone();
+        gj.setAttribute("position", new BufferAttribute(x.juntas, 3));
+        this.juntas = this.situar(new LineSegments(gj, MAT.juntas), x.origen);
+        this.juntas.renderOrder = 1;
+      }
     }
     this.aplicarFiltro();
     if (!this.encuadrada) this.encuadrar();
@@ -794,6 +808,7 @@ export class Vista3D extends Vista {
       // Sin filtros, sin índices: todo
       this.malla.geometry.setIndex(null);
       this.bordes.geometry.setIndex(null);
+      this.juntas?.geometry.setIndex(null);
       this.triVis = x.objeto.length;
     } else if (x && this.malla && this.bordes) {
       const [a, b] = this.rangoPlantas(x.plantas);
@@ -810,16 +825,19 @@ export class Vista3D extends Vista {
       }
       this.triVis = n / 3;
       this.malla.geometry.setIndex(new BufferAttribute(idx.slice(0, n), 1));
-      const na = x.objetoArista.length;
-      const ia = new Uint32Array(2 * na);
-      let m = 0;
-      for (let i = 0; i < na; i++) {
-        const p = x.plantaArista[i]!;
-        if (!vo[x.objetoArista[i]!] || p < a || p > b) continue;
-        ia[m++] = 2 * i;
-        ia[m++] = 2 * i + 1;
-      }
-      this.bordes.geometry.setIndex(new BufferAttribute(ia.slice(0, m), 1));
+      const lineas = (objeto: Uint32Array, planta: Uint16Array): BufferAttribute => {
+        const ia = new Uint32Array(2 * objeto.length);
+        let m = 0;
+        for (let i = 0; i < objeto.length; i++) {
+          const p = planta[i]!;
+          if (!vo[objeto[i]!] || p < a || p > b) continue;
+          ia[m++] = 2 * i;
+          ia[m++] = 2 * i + 1;
+        }
+        return new BufferAttribute(ia.slice(0, m), 1);
+      };
+      this.bordes.geometry.setIndex(lineas(x.objetoArista, x.plantaArista));
+      this.juntas?.geometry.setIndex(lineas(x.objetoJunta, x.plantaJunta));
     }
     const al = this.alamb;
     if (al) {
@@ -1420,12 +1438,13 @@ export class Vista3D extends Vista {
     const activa = rgb(c.activa);
     const a = this.alamb;
     if (a && this.lineas) {
-      const tipos: Record<string, [number, number, number]> = { pilar: rgb(c.pilar), viga: rgb(c.viga), barra: rgb(c.barra), losa: rgb(c.losa), pano: rgb(c.pano), muro: rgb(c.muro), escalera: rgb(c.pano), apoyo: rgb(c.apoyo) };
+      const tipos: Record<string, [number, number, number]> = { pilar: rgb(c.pilar), viga: rgb(c.viga), barra: rgb(c.barra), losa: rgb(c.losa), pano: rgb(c.pano), muro: rgb(c.muro), fabrica: rgb(c.fabrica), escalera: rgb(c.pano), apoyo: rgb(c.apoyo) };
       const tenues: Record<string, [number, number, number]> = Object.fromEntries(Object.entries(tipos).map(([k, v]) => [k, tenue(v)]));
       const ia = this.activa === null ? -1 : a.plantas.indexOf(this.activa);
       const col = new Float32Array(6 * this.segVis.length);
       this.segVis.forEach((i, k) => {
-        const t = a.objetos[a.objeto[i]!]!.tipo;
+        const o = a.objetos[a.objeto[i]!]!;
+        const t = o.fabrica ? "fabrica" : o.tipo;
         const cc = ia < 0 || a.planta[i] === ia ? tipos[t]! : tenues[t]!;
         pon3(col, 6 * k, cc, 2);
       });
@@ -1469,6 +1488,7 @@ export class Vista3D extends Vista {
       (this.malla.geometry.getAttribute("color") as BufferAttribute).needsUpdate = true;
     }
     MAT.aristas.color.set(c.arista);
+    MAT.juntas.color.set(c.arista);
     MAT.caja.color.set(this.entorno.colores().acento);
     const g = this.geo;
     if (g && this.laminas && this.barras) {
@@ -1478,10 +1498,11 @@ export class Vista3D extends Vista {
       const def = !!this.u;
       const hacia = (x: [number, number, number], f: number): [number, number, number] => [x[0] * f + fondo[0] * (1 - f), x[1] * f + fondo[1] * (1 - f), x[2] * f + fondo[2] * (1 - f)];
       const [losa, muro] = def ? [hacia(activa, 0.3), hacia(activa, 0.45)] : [rgb(c.laminaLosa), rgb(c.laminaMuro)];
+      const fabrica = def ? muro : hacia(rgb(c.fabrica), 0.55);
       const tipos = def ? [activa, activa, activa, activa] : [rgb(c.pilar), rgb(c.viga), rgb(c.vigueta), rgb(c.viga)];
       const C = (this.laminas.geometry.getAttribute("color") as BufferAttribute).array as Float32Array;
       const nl = g.laminas.length / 4;
-      for (let i = 0; i < nl; i++) pon3(C, 18 * i, g.esMuro[i] ? muro : !def && g.plantaLamina[i] === ia ? activa : losa, 6);
+      for (let i = 0; i < nl; i++) pon3(C, 18 * i, g.esMuro[i] === 2 ? fabrica : g.esMuro[i] ? muro : !def && g.plantaLamina[i] === ia ? activa : losa, 6);
       (this.laminas.geometry.getAttribute("color") as BufferAttribute).needsUpdate = true;
       const CB = (this.barras.geometry.getAttribute("color") as BufferAttribute).array as Float32Array;
       const nb = g.barras.length / 2;
@@ -2893,12 +2914,12 @@ export class Vista3D extends Vista {
       this.lineasOriginal.geometry.dispose();
       this.lineasOriginal = null;
     }
-    for (const o of [this.malla, this.bordes, this.lineasCaja]) {
+    for (const o of [this.malla, this.bordes, this.juntas, this.lineasCaja]) {
       if (!o) continue;
       this.escena3.remove(o);
       o.geometry.dispose();
     }
-    this.malla = this.bordes = null;
+    this.malla = this.bordes = this.juntas = null;
     this.lineasCaja = null;
     this.sol = null;
     this.diag = this.iso = null;

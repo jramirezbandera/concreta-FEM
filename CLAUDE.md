@@ -1875,6 +1875,11 @@
   - **Las vistas, los cuadros y las cotas se mueven** en Documentos, y una vista se pasa a otra lámina (`planos.movidos`, `planos.vistas`). **Una lámina nueva con vistas sueltas** pasa por `recolocar` (`src/planos/hojas.ts`) y lleva su `grupo`; si no, sus vistas no se pueden pasar.
   - **El banco de detalles, de 42 a 65:** viguetas, madera, punzonamiento, piscinas y reformas. Los dos últimos no salen nunca solos.
   - **Por confirmar por el usuario:** PL-Va…PL-Vc (el largo de los negativos) y los detalles nuevos. Los bancos de Chrome no se han pasado.
+- **2026-12-26: «Fábrica», aparte de «Muro»** (de la prueba de uso: los muros de ladrillo se metían con la herramienta de los de hormigón y parecían de hormigón; `docs/fem3d/fabrica.md` §14). El cálculo y los ficheros no cambian.
+  - **La herramienta** pide la pieza, el espesor por pies y el mortero, con la fk a la vista, y crea el material. Sus muros se llaman MF1, MF2…, con su lista, su tabla (`murosFabrica`) y su ficha.
+  - **En el modelo siguen en `muros`.** La tabla de un objeto se pide con `tablaDeObjeto(m, id)`, no por su colección.
+  - **Se dibujan con sus juntas** en planta, alzado, 3D y planos (`src/agente/render/aparejo.ts`), y en los planos van en sus capas.
+  - **Corregido:** los datos de la planta de los planos no nombraban los muros que la atraviesan. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario; y lo que queda de PL8 (plantas de cubierta y tabla de perfiles), PL6 y PL7;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);
