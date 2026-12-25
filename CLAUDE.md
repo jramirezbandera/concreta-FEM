@@ -1818,6 +1818,11 @@
   - **Contrastado** con la escalera mallada en el edificio: la fuerza que se lleva, a menos de 1,5 puntos.
   - **Sigue «sin comprobar»,** si se pide, con el rellano en una viga entre pilares.
   - **ES4-a…ES4-c, confirmadas por el usuario el mismo día.** Los bancos de Chrome no se han pasado.
+- **2026-12-25: auditoría del sismo con las escaleras, y sus arreglos** (`docs/fem3d/auditoria-6.md`). El cálculo cuadra con el equilibrio; había huecos en la comprobación de la escalera.
+  - **Un murete no tira:** si el rellano se levantaría, la escalera se comprueba también sin él (`modal.alternativa.alternativa`, cuyos modos sólo llevan el anejo).
+  - **La masa de los rellanos** que un murete baja al terreno cuenta en las plantas (`modal.nodales`), con la opción de las escaleras o sin ella.
+  - **Avisos con cifras** del arranque, de los bordes y de la junta. Ni la zapata del arranque ni el anclaje en el forjado se comprueban.
+  - **A6-2, decidida por el usuario:** la escalera va sin margen de más frente al sismo (la NCSE-02 4.2.4 lo pide sin cifra). **A6-3, también:** la opción sigue quitada de serie, y sin ella sólo se avisa. Los bancos de Chrome no se han pasado.
 - **2026-12-25: CO2-p, las vigas estrechas con una sola barra por cara** (de la prueba de uso: una pérgola de 12 × 30; `comprobaciones.md` §8.69). Una arriba y otra abajo, con ganchos de una rama (`ramas: 1`) en vez de cercos. El cálculo no cambia.
   - **Se propone sólo donde no caben dos.** No vale en vigas de más de 15 cm ni para armar una torsión.
   - **Quien lea `cerco` de `seccionVigaArmada`** tiene que mirar `gancho`: entonces no es un rectángulo cerrado.

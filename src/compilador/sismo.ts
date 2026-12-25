@@ -439,6 +439,8 @@ export interface SismoCalculado {
   logicos: CasoLogico[];
   /** ES4: con escaleras unidas a los forjados, lo mismo con ellas en el cálculo. Sus casos ya están también en los de arriba. */
   conEscaleras?: SismoCalculado;
+  /** A6-4: dentro de `conEscaleras`, lo mismo sin los muretes de sus rellanos, que no pueden tirar. Sus modos son los casos base 0, 1…: no son de los casos del edificio. */
+  sinMuretes?: SismoCalculado;
   diagnosticos: Diagnostico[];
 }
 
@@ -452,6 +454,7 @@ export function sismoDelCalculo(espectro: EspectroSismo | null, modal: Resultado
   if (!sin || !modal?.alternativa || !sin.logicos.length) return sin;
   // ES4: los modos con las escaleras dentro son unos casos base más, detrás, y dan otros cuatro casos del sismo
   const con = sismoDeModal(espectro, modal.alternativa, nEstaticos + sin.casosBase.length, plantaDe, dimensiones)!;
+  const sinMuretes = sismoDeModal(espectro, modal.alternativa.alternativa, 0, plantaDe, dimensiones);
   const diagnosticos = [...sin.diagnosticos, ...con.diagnosticos.filter((d) => !sin.diagnosticos.some((x) => x.codigo === d.codigo && x.mensaje === d.mensaje))];
   if (!con.logicos.length) return { ...sin, casos: [], logicos: [], diagnosticos };
   const id = (x: string) => x + CON_ESCALERAS;
@@ -461,7 +464,7 @@ export function sismoDelCalculo(espectro: EspectroSismo | null, modal: Resultado
     resultadosBase: [...sin.resultadosBase, ...con.resultadosBase.map((c) => ({ ...c, id: id(c.id) }))],
     casos: casosSismoDobles(),
     logicos: [...sin.logicos, ...con.logicos.map((c) => ({ ...c, id: id(c.id) }))],
-    conEscaleras: con,
+    conEscaleras: { ...con, ...(sinMuretes?.logicos.length ? { sinMuretes } : {}) },
     diagnosticos,
   };
 }

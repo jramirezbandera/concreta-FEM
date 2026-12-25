@@ -325,6 +325,8 @@ export interface ElementosAnadidos {
   laminas?: readonly LaminaAnalitica[];
   apoyos?: readonly Apoyo[];
   restricciones?: readonly Restriccion[];
+  /** Sus barras no pueden tirar (un murete de fábrica): se da además otro análisis sin ellas, en `alternativa.alternativa`. */
+  soloComprimen?: boolean;
 }
 
 export interface ModeloAnalitico {
@@ -462,7 +464,7 @@ export interface ResultadoModal {
   /** GDL dinámicos (los de los maestros con masa) y el mayor error hacia atrás de sus soluciones unitarias. */
   gdl: number;
   residuo: number;
-  /** ES4: los modos con los elementos de `DefinicionModal.alternativa`, con los vectores del modelo (`alternativa.ts`). */
+  /** ES4: los modos con los elementos de `DefinicionModal.alternativa`, con los vectores del modelo (`alternativa.ts`). La de una alternativa cuyas barras sólo comprimen es el mismo análisis sin ellas, y sus modos llevan sólo el anejo. */
   alternativa?: ResultadoModal;
 }
 

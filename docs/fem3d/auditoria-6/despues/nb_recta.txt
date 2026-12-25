@@ -1,0 +1,9 @@
+recta canto 0.16; murete levanta: false
+  con murete, principal: inferior 19.7 superior 4.9 V 17.8 m 6.4 v 2.1 n 262.9 mz 219.0 n12 93.0
+  con murete, transversal: inferior 0.0 superior 0.0 V 0.0 m 0.0 v 0.0 n 0.0 mz 0.0 n12 0.0
+  propuesto: — | motivo: "" | cumple: false | pendientes: [ "Flecha total a plazo infinito: 15,3 mm frente a L/300 = 14,0 mm. Hay que aumentar el canto" ]
+  aviso comprobacion/escalera-entrega: Con el sismo, ES1 tira de los bordes en que se agarra, y los empuja, con hasta 657 kN por metro de ancho. El programa no comprueba cómo lo recogen el forjado o el cimiento, ni que quepa el anclaje de sus barras en ellos.
+  aviso comprobacion/escalera-cimiento: Lo que llega al terreno de las escaleras necesita su zapata, y el programa no la comprueba: ES1 (el arranque, 32,2 kN/m mayorados. Con el sismo, además, su arranque tira hacia arriba o aprieta con 168 kN, y empuja con 236 kN según X y 97 según Y: su zapata tie
+  arriba en ELU (con q·R²/8 en los quiebros): 8.5; en la sísmica, sin él: 4.9
+   franja 1 q por caso 7.03,1.00,3.00 R 4.20 → G q·R²/8 = 17.70
+  1.8 s

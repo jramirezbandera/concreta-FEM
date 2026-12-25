@@ -1,0 +1,12 @@
+recta medio de serie, la escalera: [ "Ø12/100 abajo · Ø10/200 arriba · reparto Ø8/200 cumple=true pendientes=0" ] [ "aviso comprobacion/escalera-sin-sismo", "aviso comprobacion/escalera-cimiento" ]
+  pilares: 0 de 36 no cumplen con ella; los peores P5-10@P1 1.00, P0-5@P1 0.99, P10-5@P1 0.99, P10-0@P2 0.98
+  vigas: 6 de 57 no cumplen con ella; las peores VF-P1:1 1.50, VF-P2:1 1.15, VE-P1:1 1.13, Y10-P1:1 1.08
+recta esquina de serie, la escalera: [ "Ø12/100 abajo · Ø10/200 arriba · reparto Ø8/200 cumple=true pendientes=0" ] [ "aviso comprobacion/escalera-sin-sismo", "aviso comprobacion/escalera-cimiento" ]
+  pilares: 2 de 36 no cumplen con ella; los peores P15-5@P2 1.10, P15-10@P1 1.01, P5-0@P2 1.00, P0-5@P2 0.99
+  vigas: 9 de 57 no cumplen con ella; las peores X5-P1:1 1.93, X5-P2:1 1.92, VE-P1:1 1.41, VF-P1:1 1.37
+murete medio de serie, la escalera: [ "Ø10/200 abajo · Ø10/200 arriba · reparto Ø8/200 cumple=false pendientes=0" ] [ "aviso comprobacion/escalera-sin-sismo", "aviso comprobacion/escalera-cimiento" ]
+  pilares: 0 de 36 no cumplen con ella; los peores P5-10@P1 0.99, P10-0@P1 0.99, P10-10@P1 0.99, P5-0@P1 0.99
+  vigas: 4 de 54 no cumplen con ella; las peores VE-P1:1 1.21, VE-P3:1 1.10, VE-P2:1 1.09, Y5-P1:1 1.02
+murete esquina de serie, la escalera: [ "Ø10/200 abajo · Ø10/200 arriba · reparto Ø8/200 cumple=false pendientes=0" ] [ "aviso comprobacion/escalera-sin-sismo", "aviso comprobacion/escalera-cimiento" ]
+  pilares: 5 de 36 no cumplen con ella; los peores P15-5@P2 1.10, P15-5@P1 1.08, P15-10@P1 1.08, P10-10@P1 1.03
+  vigas: 5 de 54 no cumplen con ella; las peores VE-P1:1 1.11, VE-P3:1 1.04, Y15-P1:1 1.03, Y15-P1:2 1.03

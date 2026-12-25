@@ -25,10 +25,9 @@
  */
 import { conjuntoCombinaciones } from "../agente/combinaciones.ts";
 import type { Consultas, Respuesta } from "../compilador/consultas.ts";
-import { AVISO_SIN_SISMO, escalerasPedidas, haySismo, tiroSujeta, type EscaleraCalculada, type MureteEscalera } from "../compilador/escaleras.ts";
+import { AVISO_SIN_SISMO, empotradoEnQuiebro, escalerasPedidas, haySismo, tiroSujeta, type EscaleraCalculada, type MureteEscalera } from "../compilador/escaleras.ts";
 import type { Material, Seccion, Vec2 } from "../compilador/fisico.ts";
 import { materialElastico } from "../compilador/secciones.ts";
-import { enEsquina } from "../compilador/plantaEscalera.ts";
 import { estacionesViga, cortante, flechasUnidad, momento, type VigaQuebrada } from "../compilador/vigaQuebrada.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { fkFabrica } from "../normas/cteFabrica.ts";
@@ -196,7 +195,6 @@ export function demandasEscalera(q: Consultas, e: EscaleraCalculada): Respuesta<
   const [cpl, carl] = [cp.valido ? cp.valor : [], car.valido ? car.valor : []];
   const estaciones: [EstacionLosa[], EstacionLosa[]] = [[], []];
   const flechas: DemandasEscalera["flechas"] = [];
-  const sujetoSinVer = enEsquina(E.forma) || E.rellano?.en === "lados";
   let sujeta: DemandasEscalera["sujeta"] = null;
 
   for (const p of e.pisos) {
@@ -209,12 +207,9 @@ export function demandasEscalera(q: Consultas, e: EscaleraCalculada): Respuesta<
       const Ms = xs.map((x) => enCasos((k) => momento(v, k, x)));
       const maximo = Ms.reduce((m, M) => { const y = mayorDe(elu.valor, M); return y.v > m.v ? y : m; }, { v: 0, comb: "" });
       // Donde el tramo llega al rellano, sujeto por él
-      const enMedio = E.forma === "C" && f.id === "2";
-      const tramo = v.trozos[enMedio ? 1 : 0]!;
-      const quiebros = f.id === "rellano" || !sujetoSinVer ? [] : enMedio ? [tramo.x0, tramo.x1] : [tramo.x1];
-      // (en una C ancha y corta, con el ancho: medido)
-      const R = Math.max(tramo.x1 - tramo.x0, E.forma === "C" ? E.ancho : 0);
-      const empotrado = mayorDe(elu.valor, tramo.q.map((y) => (y * R ** 2) / 8));
+      const quiebro = empotradoEnQuiebro(E, f);
+      const quiebros = quiebro?.xs ?? [];
+      const empotrado = quiebro ? mayorDe(elu.valor, quiebro.m) : { v: 0, comb: "" };
       const enForjado = f.apoyos.filter((a) => a.tipo === "abajo" || a.tipo === "arriba" || a.tipo === "lado").map((a) => a.x);
       xs.forEach((x, i) => {
         const [inf, sup] = [mayorDe(elu.valor, Ms[i]!), mayorDe(elu.valor, Ms[i]!, -1)];
@@ -600,14 +595,48 @@ export function proponerEscalera(d: DemandasEscalera, datos?: DatosArmado, usuar
 
 const peso = (f: FilaEscalera) => (f.estado === "fail" ? 1e6 : 0) + (f.aprovechamiento ?? 1e5);
 
+/** A6-7: lo que se mueven entre sí con el sismo los dos forjados de cada subida, m: lo más que puede abrir o cerrar su junta. null si no se sabe (sin pilares entre ellos). */
+export function holguraJunta(q: Consultas, e: EscaleraCalculada): number | null {
+  const cc = conjuntoCombinaciones(q, { tipo: "situaciones", situaciones: ["ELU-SIS"] });
+  if (!cc.valido) return null;
+  const plantas = q.fisico.plantas.map((p) => p.id);
+  let mayor: number | null = null;
+  for (const p of e.pisos) {
+    const [arriba, abajo] = [plantas.indexOf(p.arriba), plantas.indexOf(p.abajo)];
+    for (const f of cc.valor.factores) {
+      let d = 0;
+      // Entre las dos puede haber una planta a media altura
+      for (let i = arriba; i < abajo; i++) {
+        const x = q.desplomes(plantas[i]!, f);
+        if (!x.valido || !x.valor.maximo) return null;
+        d += Math.max(...x.valor.pilares.map((y) => y.d));
+      }
+      mayor = Math.max(mayor ?? 0, d);
+    }
+  }
+  return mayor;
+}
+
+/** A6-7: el aviso de una escalera que desliza, con sismo. */
+function avisoJunta(q: Consultas, e: EscaleraCalculada): Diagnostico {
+  const id = e.escalera.id;
+  const d = holguraJunta(q, e);
+  // Al medio centímetro de encima
+  const cm = d === null ? null : Math.max(1, Math.ceil(200 * d - 1e-9) / 2);
+  const cuanto = cm === null ? "lo que se muevan entre sí con el sismo los dos forjados que une (el programa no ha podido calcularlo)" : `al menos ${n1(cm)} cm hacia cada lado: con el sismo, los dos forjados que une se mueven entre sí hasta ${n1(1000 * d!)} mm`;
+  return { codigo: "comprobacion/escalera-junta", severidad: "aviso", mensaje: `La junta de ${id} tiene que dejarla moverse ${cuanto}. Si abre menos, la escalera se acuña y trabaja como si estuviera unida. Y al abrirse tiene que quedarle apoyo de sobra.`, ids: [id] };
+}
+
 /** Qué hacer si no aguanta lo que el sismo le echa por ir unida a los forjados. */
 function avisosSismo(d: DemandasEscalera, filas: readonly FilaEscalera[]): Diagnostico[] {
   if (!d.sismo) return [];
   const id = d.escalera.escalera.id;
   const junta = "La salida habitual es una junta que la deje deslizar en su llegada: así no participa en el sismo (dígalo en su ficha)";
+  const { entrega } = d.sismo.agarre;
   return [
+    { codigo: "comprobacion/escalera-entrega", severidad: "aviso", mensaje: `Con el sismo, ${id} tira de los bordes en que se agarra, y los empuja, con hasta ${Number.isFinite(entrega) ? `${Math.round(entrega)} kN por metro de ancho` : "más de lo que resiste el hormigón de su losa"}. El programa no comprueba cómo lo recogen el forjado o el cimiento, ni que quepa el anclaje de sus barras en ellos.`, ids: [id] },
     ...(filas.some((f) => f.id.startsWith("losa/sismo") && f.estado === "fail") ? [{ codigo: "comprobacion/escalera-sismo", severidad: "aviso" as const, mensaje: `La escalera ${id} no aguanta la parte del sismo que se lleva por ir unida a los forjados. ${junta}; si no, aumente su canto.`, ids: [id] }] : []),
-    ...(d.sismo.levanta ? [{ codigo: "comprobacion/escalera-murete-levanta", severidad: "aviso" as const, mensaje: `Con el sismo, el rellano de ${id} se levantaría de su murete, y la fábrica no tira de él: en la obra la escalera sujeta entonces algo menos de lo que supone el cálculo. ${junta}.`, ids: [id] }] : []),
+    ...(d.sismo.levanta ? [{ codigo: "comprobacion/escalera-murete-levanta", severidad: "aviso" as const, mensaje: `Con el sismo, el rellano de ${id} se levantaría de su murete, y la fábrica no tira de él. Se ha comprobado también sin él, y su armado sirve para los dos casos; pero al volver a caer lo golpea. ${junta}.`, ids: [id] }] : []),
   ];
 }
 
@@ -638,6 +667,7 @@ function comprobarUna(q: Consultas, d: DemandasEscalera, a: ArmadoEscalera | nul
   filas.push(...w.filas);
   pendientes.push(...w.pendientes);
   const diagnosticos = [...w.diagnosticos, ...avisosSismo(d, filas)];
+  if (haySismo(q.fisico) && E.deslizante) diagnosticos.push(avisoJunta(q, d.escalera));
   if (haySismo(q.fisico) && !E.deslizante && !d.sismo) {
     if (escalerasPedidas(q.fisico)) pendientes.push(motivoSinSismo(q, E.id));
     else diagnosticos.push({ codigo: "comprobacion/escalera-sin-sismo", severidad: "aviso", mensaje: `La escalera ${E.id} ${AVISO_SIN_SISMO}.`, ids: [E.id] });
@@ -653,7 +683,6 @@ export function comprobarEscaleras(q: Consultas, armado: Record<string, ArmadoEs
   const resumen = { escaleras: 0, cumplen: 0, noCumplen: 0, sinArmado: 0, pendientes: 0 };
   const diagnosticos: Diagnostico[] = [];
   const alTerreno: string[] = [];
-  const conSismo: string[] = [];
   for (const e of op.ids?.length ? todas.filter((x) => op.ids!.includes(x.escalera.id)) : todas) {
     const E = e.escalera;
     const dr = demandasEscalera(q, e);
@@ -683,11 +712,13 @@ export function comprobarEscaleras(q: Consultas, armado: Record<string, ArmadoEs
     else if (cumple) resumen.cumplen++;
     else if (c.filas.some((f) => f.estado === "fail")) resumen.noCumplen++;
     else resumen.pendientes++;
-    if (e.arranque && d.sismo) conSismo.push(E.id);
-    const pie = [...(e.arranque ? [{ que: "el arranque", v: mayorDe(d.elu, e.arranque.porMetro).v }] : []), ...e.murete.filter((w) => w.terreno).slice(0, 1).map(() => ({ que: "el murete", v: Math.max(...e.murete.map((y) => mayorDe(d.elu, y.porMetro).v)) }))];
-    if (pie.length) alTerreno.push(`${E.id} (${pie.map((x) => `${x.que}, ${n1(x.v)} kN/m mayorados`).join("; ")})`);
+    const s = d.sismo?.agarre.arranque;
+    const conSismo = s ? `. Con el sismo, además, su arranque tira hacia arriba o aprieta con ${Math.round(s.z)} kN, y empuja con ${Math.round(s.x)} kN según X y ${Math.round(s.y)} según Y: su zapata tiene que sujetarlo` : "";
+    const enSismo = d.sismo ? Math.max(0, ...d.sismo.murete.filter((w) => w.terreno).map((w) => mayorDe(d.sismo!.combinaciones, [0, 1, 2].map((k) => w.porRellano.reduce((t, r) => t + r[k]!, 0) + (k ? 0 : w.porMetro[0]! - e.murete.find((y) => y.linea === w.linea)!.porRellano.reduce((t, r) => t + r[0]!, 0)))).v)) : 0;
+    const pie = [...(e.arranque ? [{ que: "el arranque", v: mayorDe(d.elu, e.arranque.porMetro).v }] : []), ...e.murete.filter((w) => w.terreno).slice(0, 1).map(() => ({ que: "el murete", v: Math.max(enSismo, ...e.murete.map((y) => mayorDe(d.elu, y.porMetro).v)) }))];
+    if (pie.length) alTerreno.push(`${E.id} (${pie.map((x) => `${x.que}, ${n1(x.v)} kN/m mayorados`).join("; ")}${conSismo})`);
   }
-  if (alTerreno.length) diagnosticos.push({ codigo: "comprobacion/escalera-cimiento", severidad: "aviso", mensaje: `Lo que llega al terreno de las escaleras necesita su zapata, y el programa no la comprueba: ${alTerreno.join(", ")}.${conSismo.length ? ` Con el sismo, ${conSismo.join(" y ")} además ${conSismo.length === 1 ? "tira de su arranque y lo empuja" : "tiran de sus arranques y los empujan"}.` : ""}`, ids: escaleras.map((x) => x.escalera) });
+  if (alTerreno.length) diagnosticos.push({ codigo: "comprobacion/escalera-cimiento", severidad: "aviso", mensaje: `Lo que llega al terreno de las escaleras necesita su zapata, y el programa no la comprueba: ${alTerreno.join("; ")}.`, ids: escaleras.map((x) => x.escalera) });
   if (op.incendio && escaleras.length) diagnosticos.push({ codigo: "comprobacion/escalera-incendio", severidad: "aviso", mensaje: "La resistencia al fuego de las escaleras no se comprueba.", ids: escaleras.map((x) => x.escalera) });
   return { valido: true, valor: { escaleras, resumen }, diagnosticos };
 }

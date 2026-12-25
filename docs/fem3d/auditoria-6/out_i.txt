@@ -1,0 +1,3 @@
+sin escaleras: 401 ms, 8.4 MiB
+con ellas: 873 ms, 12.6 MiB
+y sin el murete: 1136 ms, 13.1 MiB

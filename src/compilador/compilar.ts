@@ -18,6 +18,7 @@
  * excepción acaba en `compilador/error-interno`.
  */
 import { Diagnosticos, MAX_IDS, type Diagnostico } from "../motor/diagnosticos.ts";
+import { GRAVEDAD } from "../motor/modelo.ts";
 import type { Apoyo, BarraAnalitica, CargaLamina, CargaNodal, CasoCarga, LaminaAnalitica, ModeloAnalitico, Muelle, NudoAnalitico, Restriccion, Vec3 } from "../motor/modelo.ts";
 import { avisarAbacosUnidos, errorPilaresSinAbaco, resolverAbacos } from "./abacos.ts";
 import { anchoUnion } from "./anchosVigas.ts";
@@ -26,7 +27,7 @@ import { resolverBordes } from "./bordes.ts";
 import { hipotesisFabrica, MULTIPLICADORES_FABRICA, sinArriostrar } from "./fabrica.ts";
 import { AVISO_FABRICANTE } from "../secciones/chapas.ts";
 import { resolverViguetas } from "./vigueta.ts";
-import { escalerasEnSismo, hipotesisEscalerasSismo, unidas } from "./escaleraSismo.ts";
+import { escalerasEnSismo, hipotesisEscalerasSismo, masaRellanos, unidas } from "./escaleraSismo.ts";
 import { escalerasPedidas, hipotesisEscaleras, resolverEscaleras } from "./escaleras.ts";
 import { hipotesisFaldones, resolverFaldones } from "./faldones.ts";
 import { avisarEscalones, avisarPeraltadas } from "./desniveles.ts";
@@ -813,6 +814,12 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
   // VS6: con algún forjado sin diafragma rígido, la masa del sismo se queda en los nudos
   const enNudos = sismo ? masaEnNudos(ctx, modelo, mapeo, (i) => (i < orden.length ? topo.nudos[orden[i]!]! : undefined)) : null;
   if (enNudos) modelo = { ...modelo, modal: { ...modelo.modal, nudos: { ...enNudos.nudos, ...(espectro ? { periodoMinimo: espectro.emplazamiento.TA } : {}) } } };
+  // A6-5: la masa de los rellanos que un murete baja al terreno, en las plantas que la sujetan
+  if (sismo) {
+    const fraccion = new Map(sismo.casos.map((c) => [c.caso, c.fraccion]));
+    const nodales = masaRellanos(escaleras.calculadas, modelo, op.tamanoMalla, (id) => fraccion.get(id) ?? 0, GRAVEDAD);
+    if (nodales.length) modelo = { ...modelo, modal: { ...modelo.modal, nodales } };
+  }
   // ES4: si se piden las escaleras unidas a los forjados en el sismo, otros modos con ellas dentro
   const enSismo = espectro && escalerasPedidas(resuelto) ? escalerasEnSismo(resuelto, escaleras.calculadas, modelo, op.tamanoMalla, (id) => new Set((mapeo.muros?.[id] ?? []).flatMap((i) => [...modelo.laminas![i]!.nudos]))) : null;
   if (enSismo) {

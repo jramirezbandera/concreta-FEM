@@ -1,0 +1,33 @@
+recta medio masa 3259 kN; X: sin T 0.435 V 437; con T 0.237 V 335 | Y: sin T 0.439 V 437; con T 0.381 V 443
+  arranque EX+e-esc: Fx -211.8 Fy 6.6 Fz -150.6 kN
+  arranque EX-e-esc: Fx -225.5 Fy 6.6 Fz -160.3 kN
+  arranque EY+e-esc: Fx -1.7 Fy -92.9 Fz -1.1 kN
+  arranque EY-e-esc: Fx 25.3 Fy -93.1 Fz 18.1 kN
+  gravedad en el arranque, kN/m por caso {"linea":[[5.4,1.3],[5.4,2.4000000000000004]],"porMetro":[14.754075786443542,2.0999999999999996,6.3]}
+  E x0.05: V 406/438; pilares frente a la envolvente: N 0.985 Vy 0.989 Vz 0.970 My 0.971 Mz 0.990
+  E x0.1: V 360/438; pilares frente a la envolvente: N 0.968 Vy 0.979 Vz 0.851 My 0.853 Mz 0.981
+  E x0.25: V 336/440; pilares frente a la envolvente: N 0.920 Vy 0.951 Vz 0.690 My 0.691 Mz 0.957
+  E x0.5: V 336/441; pilares frente a la envolvente: N 0.935 Vy 0.912 Vz 0.627 My 0.627 Mz 0.920
+  4.8 s 0
+recta esquina masa 3259 kN; X: sin T 0.436 V 437; con T 0.248 V 305 | Y: sin T 0.441 V 437; con T 0.403 V 381
+  arranque EX+e-esc: Fx -185.0 Fy 44.4 Fz -131.5 kN
+  arranque EX-e-esc: Fx -197.8 Fy 50.5 Fz -140.6 kN
+  arranque EY+e-esc: Fx 36.6 Fy -62.3 Fz 26.0 kN
+  arranque EY-e-esc: Fx 59.8 Fy -73.4 Fz 42.5 kN
+  gravedad en el arranque, kN/m por caso {"linea":[[0.4,1.3],[0.4,2.4000000000000004]],"porMetro":[14.754075786443542,2.0999999999999996,6.3]}
+  E x0.05: V 405/438; pilares frente a la envolvente: N 1.111 Vy 1.001 Vz 0.977 My 0.980 Mz 1.001
+  E x0.1: V 363/438; pilares frente a la envolvente: N 1.055 Vy 0.998 Vz 0.886 My 0.887 Mz 0.999
+  E x0.25: V 330/434; pilares frente a la envolvente: N 1.033 Vy 1.015 Vz 0.748 My 0.748 Mz 1.015
+  E x0.5: V 318/418; pilares frente a la envolvente: N 1.026 Vy 1.030 Vz 0.666 My 0.667 Mz 1.030
+  4.8 s 0
+murete esquina masa 3147 kN; X: sin T 0.427 V 422; con T 0.401 V 414 | Y: sin T 0.434 V 422; con T 0.389 V 367
+  arranque EX+e-esc: Fx -44.9 Fy 11.6 Fz -22.9 kN
+  arranque EX-e-esc: Fx -47.2 Fy 19.8 Fz -23.7 kN
+  arranque EY+e-esc: Fx -14.7 Fy -61.8 Fz -7.9 kN
+  arranque EY-e-esc: Fx -11.7 Fy -72.8 Fz -6.8 kN
+  gravedad en el arranque, kN/m por caso {"linea":[[1.2,1.3],[1.2,2.4000000000000004]],"porMetro":[10.822854946712487,1.686467065868263,5.0594011976047915]}
+  E x0.05: V 423/423; pilares frente a la envolvente: N 0.999 Vy 0.997 Vz 0.999 My 1.000 Mz 0.998
+  E x0.1: V 423/422; pilares frente a la envolvente: N 0.998 Vy 0.998 Vz 0.999 My 0.999 Mz 1.000
+  E x0.25: V 423/417; pilares frente a la envolvente: N 0.988 Vy 1.023 Vz 0.994 My 0.995 Mz 1.024
+  E x0.5: V 422/400; pilares frente a la envolvente: N 0.957 Vy 1.034 Vz 0.981 My 0.982 Mz 1.035
+  5.2 s 0

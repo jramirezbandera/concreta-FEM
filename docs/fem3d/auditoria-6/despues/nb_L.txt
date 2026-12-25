@@ -1,0 +1,20 @@
+L canto 0.18; murete levanta: true
+  con murete, principal: inferior 10.6 superior 5.8 V 13.1 m 20.8 v 20.2 n 62.5 mz 122.3 n12 53.5
+  con murete, transversal: inferior 0.0 superior 0.0 V 0.0 m 0.0 v 0.0 n 0.0 mz 0.0 n12 0.0
+  propuesto: Ø12/200 abajo · Ø12/200 arriba · reparto Ø8/200 | motivo: "" | cumple: false | pendientes: []
+  aviso comprobacion/escalera-entrega: Con el sismo, ES1 tira de los bordes en que se agarra, y los empuja, con hasta 337 kN por metro de ancho. El programa no comprueba cómo lo recogen el forjado o el cimiento, ni que quepa el anclaje de sus barras en ellos.
+  aviso comprobacion/escalera-murete-levanta: Con el sismo, el rellano de ES1 se levantaría de su murete, y la fábrica no tira de él. Se ha comprobado también sin él, y su armado sirve para los dos casos; pero al volver a caer lo golpea. La salida habitual es una junta que la deje deslizar en su llegada: 
+  aviso comprobacion/escalera-cimiento: Lo que llega al terreno de las escaleras necesita su zapata, y el programa no la comprueba: ES1 (el arranque, 17,6 kN/m mayorados; el murete, 76,0 kN/m mayorados. Con el sismo, además, su arranque tira hacia arriba o aprieta con 35 kN, y empuja con 52 kN según
+   losa/sismo-inferior 0.96 M = 24,5 kN·m/m con N = 161,8 kN/m | aguanta 1,04 veces eso | P1 2 x=2.14
+   losa/sismo-superior 0.98 M = 23,5 kN·m/m con N = 190,6 kN/m | aguanta 1,02 veces eso | P1 2 x=0.10
+   losa/sismo-cortante 0.39 27,2 kN/m | 69,3 kN/m | P1 2 x=2.37
+   murete/sismo/espesor 1.00 140 mm | 140 mm | undefined undefined x=NaN
+   murete/sismo/altura 1.01 2,82 m | 2,80 m (20 veces el espesor) | P2 undefined x=NaN
+  arriba en ELU (con q·R²/8 en los quiebros): 9.9; en la sísmica, sin él: 5.8
+   franja 1 q por caso 7.32,1.00,3.00 R 2.24 → G q·R²/8 = 5.22
+   franja 2 q por caso 7.32,1.00,3.00 R 2.24 → G q·R²/8 = 5.22
+  SIN murete, principal: inferior 10.6 superior 5.8 V 13.1 m 20.9 v 10.9 n 50.2 mz 100.7 n12 45.3
+  SIN murete, transversal: inferior 0.0 superior 0.0 V 0.0 m 0.0 v 0.0 n 0.0 mz 0.0 n12 0.0
+   filas con: inferior 0.96; superior 0.98; cortante 0.39
+   filas sin: inferior 0.95; superior 0.98; cortante 0.35
+  1.5 s

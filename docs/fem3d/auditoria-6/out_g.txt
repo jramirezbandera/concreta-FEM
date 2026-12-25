@@ -1,0 +1,6 @@
+recta con diafragma V sin 439/439 con 337/445; n 272.2 mz 258.8 m 11.5; modos 9/9
+  desplazamientos por planta, mm: [[{"cota":9,"desplazamiento":0.01900892579273681,"deriva":0.006535473713733059},{"cota":6,"desplazamiento":0.012648553232040336,"deriva":0.006385283344488571},{"cota":3,"desplazamiento":0.006297356085433039,"deriva":0.006297356085433039}],[{"cota":9,"desplazamiento":0.019406388944386566,"deriva":0.006663591519832514},{"cota":6,"desplazamiento":0.01291870998721806,"deriva":0.0065537299297525175},{"cota":3,"desplazamiento":0.006399607057113294,"deriva":0.006399607057113294}]]
+recta sin diafragma V sin 439/439 con 337/443; n 268.0 mz 250.7 m 10.5; modos 7/6
+murete con diafragma V sin 424/423 con 396/419; n 105.8 mz 223.7 m 36.8; modos 9/9
+  desplazamientos por planta, mm: [[{"cota":9,"desplazamiento":0.018355011565525877,"deriva":0.006323517867230158},{"cota":6,"desplazamiento":0.012200370600835628,"deriva":0.0061600114954630785},{"cota":3,"desplazamiento":0.0060732099917293345,"deriva":0.0060732099917293345}],[{"cota":9,"desplazamiento":0.01892128367469944,"deriva":0.006492870276501355},{"cota":6,"desplazamiento":0.01259825682924028,"deriva":0.006407510374939578},{"cota":3,"desplazamiento":0.006224292282693051,"deriva":0.006224292282693051}]]
+murete sin diafragma V sin 424/423 con 396/421; n 101.1 mz 213.0 m 36.6; modos 7/6

@@ -10,6 +10,9 @@
  * desplazamientos del segundo, sus esfuerzos (los de extremo, las fuerzas nodales k·u, los cortes y los
  * campos) son los que tienen con lo añadido trabajando. Así esos modos son unos casos base más. Lo de los
  * elementos añadidos va detrás, en `ModoVibracion.anejo`.
+ *
+ * Si sus barras sólo pueden comprimirse (`soloComprimen`), hay un tercer análisis sin ellas, en la alternativa de la alternativa: sólo se
+ * lee lo de los elementos añadidos, así que sus modos no guardan nada del modelo.
  */
 import type { ElementosAnadidos, ModeloAnalitico, ModoVibracion, ResultadoCalculo, ResultadoModal } from "./modelo.ts";
 
@@ -30,8 +33,22 @@ export function modeloAlternativo(m: ModeloAnalitico): ModeloAnalitico | null {
   };
 }
 
-/** Los modos de un modelo alternativo, con los vectores de los nudos y los elementos de `m`; lo demás, en su anejo. */
-function recortar(m: ModeloAnalitico, a: ElementosAnadidos, r: ResultadoModal): ResultadoModal {
+/** Los elementos añadidos sin sus barras, que sólo comprimen; null si no es el caso. */
+export function sinBarras(a: ElementosAnadidos): ElementosAnadidos | null {
+  if (!a.soloComprimen || !a.barras?.length) return null;
+  const { soloComprimen: _, ...resto } = a;
+  // Un nudo que sólo tocaban las barras (el pie de un murete) se queda quieto: no tiene rigidez
+  const vivos = new Set([...(a.laminas ?? []).flatMap((l) => [...l.nudos])]);
+  const atados = new Set((a.restricciones ?? []).flatMap((r) => [...r.esclavos]));
+  const fijos = new Set((a.apoyos ?? []).map((x) => x.nudo));
+  const sueltos = [...new Set(a.barras.flatMap((b) => [...b.nudos]))].filter((n) => !vivos.has(n) && !atados.has(n) && !fijos.has(n));
+  return { ...resto, barras: [], apoyos: [...(a.apoyos ?? []), ...sueltos.map((nudo) => ({ nudo, coartados: [true, true, true, true, true, true] as const }))] };
+}
+
+const NADA = new Float64Array(0);
+
+/** Los modos de un modelo alternativo, con los vectores de los nudos y los elementos de `m`; lo demás, en su anejo. `soloAnejo`: nada de `m`. */
+function recortar(m: ModeloAnalitico, a: ElementosAnadidos, r: ResultadoModal, soloAnejo = false): ResultadoModal {
   const [nn, nb, nl] = [m.nudos.length, m.barras?.length ?? 0, m.laminas?.length ?? 0];
   const modo = (x: ModoVibracion): ModoVibracion => {
     const [u, reac, b, l] = [6 * nn, 6 * nn, 12 * nb, 8 * nl];
@@ -41,6 +58,7 @@ function recortar(m: ModeloAnalitico, a: ElementosAnadidos, r: ResultadoModal): 
       anejo.set(v, o);
       o += v.length;
     }
+    if (soloAnejo) return { ...x, u: NADA, reacciones: NADA, esfuerzosBarras: NADA, esfuerzosLaminas: NADA, anejo };
     return { ...x, u: x.u.slice(0, u), reacciones: x.reacciones.slice(0, reac), esfuerzosBarras: x.esfuerzosBarras.slice(0, b), esfuerzosLaminas: x.esfuerzosLaminas.slice(0, l), anejo };
   };
   return { ...r, modos: r.modos.map(modo), ...(r.complementos ? { complementos: r.complementos.map(modo) } : {}) };
@@ -60,8 +78,17 @@ export function conAlternativa(m: ModeloAnalitico, r: ResultadoCalculo, calcular
   if (!r.valido || !r.modal) return r;
   const otro = modeloAlternativo(m);
   if (!otro) return r;
+  const a = m.modal!.alternativa!;
+  const porque = (y: ResultadoCalculo) => y.diagnosticos.find((d) => d.severidad === "error")?.mensaje ?? "no da modos";
   const x = calcular(otro);
-  if (x.valido && x.modal) return { ...r, modal: { ...r.modal, alternativa: recortar(m, m.modal!.alternativa!, x.modal) } };
-  const motivo = x.diagnosticos.find((d) => d.severidad === "error")?.mensaje ?? "no da modos";
+  if (x.valido && x.modal) {
+    const alternativa = recortar(m, a, x.modal);
+    const sin = sinBarras(a);
+    if (!sin) return { ...r, modal: { ...r.modal, alternativa } };
+    const y = calcular(modeloAlternativo({ ...m, modal: { ...m.modal!, alternativa: sin } })!);
+    if (y.valido && y.modal) return { ...r, modal: { ...r.modal, alternativa: { ...alternativa, alternativa: recortar(m, sin, y.modal, true) } } };
+    return { ...r, modal: { ...r.modal, alternativa }, diagnosticos: [...r.diagnosticos, { codigo: "modal/alternativa", severidad: "aviso", mensaje: `No se han podido calcular los modos con las escaleras dentro y sin sus muretes: ${porque(y)}` }] };
+  }
+  const motivo = porque(x);
   return { ...r, diagnosticos: [...r.diagnosticos, { codigo: "modal/alternativa", severidad: "aviso", mensaje: `No se han podido calcular los modos con las escaleras dentro: ${motivo}` }] };
 }

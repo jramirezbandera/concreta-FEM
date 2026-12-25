@@ -1,0 +1,6 @@
+recta ab 0.08 h 0.19999999999999998: Ø12/100 abajo · Ø12/200 arriba · reparto Ø8/200; sismo 0.96, aguanta el sismo ×1.05
+recta ab 0.08 h 0.22: Ø12/100 abajo · Ø12/150 arriba · reparto Ø8/200; sismo 0.83, aguanta el sismo ×1.22
+recta ab 0.12 h 0.19999999999999998: Ø16/150 abajo · Ø16/200 arriba · reparto Ø8/150; sismo 0.90, aguanta el sismo ×1.11
+recta ab 0.12 h 0.22: Ø20/200 abajo · Ø16/200 arriba · reparto Ø8/150; sismo 0.94, aguanta el sismo ×1.07
+recta ab 0.16 h 0.19999999999999998: Ø20/150 abajo · Ø16/150 arriba · reparto Ø8/100; sismo 0.92, aguanta el sismo ×1.10
+recta ab 0.16 h 0.22: Ø20/100 abajo · Ø16/150 arriba · reparto Ø12/150; sismo 0.97, aguanta el sismo ×1.03

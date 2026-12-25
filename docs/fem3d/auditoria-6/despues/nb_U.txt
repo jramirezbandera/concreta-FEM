@@ -1,0 +1,22 @@
+U canto 0.16; murete levanta: true
+  con murete, principal: inferior 11.4 superior 2.8 V 13.1 m 26.2 v 20.1 n 52.6 mz 194.3 n12 92.8
+  con murete, transversal: inferior 0.0 superior 0.0 V 0.0 m 14.0 v 20.6 n 90.0 mz 72.0 n12 48.1
+  propuesto: Ø16/200 abajo · Ø12/150 arriba · reparto Ø8/100 | motivo: "" | cumple: false | pendientes: []
+  aviso comprobacion/escalera-entrega: Con el sismo, ES1 tira de los bordes en que se agarra, y los empuja, con hasta 495 kN por metro de ancho. El programa no comprueba cómo lo recogen el forjado o el cimiento, ni que quepa el anclaje de sus barras en ellos.
+  aviso comprobacion/escalera-murete-levanta: Con el sismo, el rellano de ES1 se levantaría de su murete, y la fábrica no tira de él. Se ha comprobado también sin él, y su armado sirve para los dos casos; pero al volver a caer lo golpea. La salida habitual es una junta que la deje deslizar en su llegada: 
+  aviso comprobacion/escalera-cimiento: Lo que llega al terreno de las escaleras necesita su zapata, y el programa no la comprueba: ES1 (el arranque, 24,5 kN/m mayorados; el murete, 106,3 kN/m mayorados. Con el sismo, además, su arranque tira hacia arriba o aprieta con 26 kN, y empuja con 52 kN segú
+   losa/sismo-inferior 0.84 M = 34,8 kN·m/m con N = 112,8 kN/m | aguanta 1,19 veces eso | P1 2 x=2.13
+   losa/sismo-superior 0.93 M = 14,1 kN·m/m con N = 453,9 kN/m | aguanta 1,08 veces eso | P1 2 x=0.11
+   losa/sismo-cortante 0.42 30,9 kN/m | 73,6 kN/m | P1 2 x=3.20
+   losa/sismo-rellano-inferior 0.95 M = 11,4 kN·m/m con N = 249,2 kN/m | aguanta 1,05 veces eso | P1 rellano x=1.20
+   losa/sismo-rellano-superior 0.90 M = 11,4 kN·m/m con N = 249,2 kN/m | aguanta 1,11 veces eso | P1 rellano x=1.20
+   murete/sismo/espesor 1.17 120 mm | 140 mm | undefined undefined x=NaN
+   murete/sismo/altura 1.18 2,84 m | 2,40 m (20 veces el espesor) | P3 undefined x=NaN
+  arriba en ELU (con q·R²/8 en los quiebros): 5.0; en la sísmica, sin él: 2.8
+   franja 1 q por caso 6.74,1.00,3.00 R 2.24 → G q·R²/8 = 4.85
+   franja 2 q por caso 6.74,1.00,3.00 R 2.24 → G q·R²/8 = 4.85
+  SIN murete, principal: inferior 11.4 superior 2.8 V 13.1 m 13.4 v 5.1 n 17.0 mz 181.8 n12 81.3
+  SIN murete, transversal: inferior 0.0 superior 0.0 V 0.0 m 2.6 v 3.5 n 78.7 mz 46.7 n12 15.4
+   filas con: inferior 0.84; superior 0.93; cortante 0.42; rellano-inferior 0.95; rellano-superior 0.90
+   filas sin: inferior 0.73; superior 0.85; cortante 0.24; rellano-inferior 0.50; rellano-superior 0.48
+  3.3 s

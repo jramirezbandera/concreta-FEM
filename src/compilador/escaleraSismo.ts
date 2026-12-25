@@ -13,7 +13,12 @@
  * cercano. La malla del edificio no cambia ni en un nudo, y por eso lo suyo se lee igual en los dos análisis.
  * - Arranca y llega en el borde de su forjado (o en la viga o el muro en que apoya); en la cimentación, sin forjado,
  *   en un apoyo articulado.
- * - El rellano, en sus muros; o en el murete, que sólo lo sujeta en vertical, y también si tirase de él.
+ * - El rellano, en sus muros; o en el murete, que sólo lo sujeta en vertical. En ese análisis también tira de él, y la
+ *   fábrica no puede: por eso el motor hace otro sin los puntales (`soloComprimen`), y la escalera que se levantaría de su
+ *   murete se comprueba con los dos (auditoría 6, A6-4).
+ *
+ * **La masa de los rellanos sobre un murete** que baja al terreno no llega a ninguna planta con sus cargas, y en el sismo la
+ * sujetan los tramos: `masaRellanos` la lleva a las dos plantas que unen (A6-5).
  *
  * Puro: sale del modelo físico y del analítico ya hecho.
  */
@@ -56,6 +61,8 @@ export interface PuntalEscalera {
 
 export interface EscalerasSismo {
   anadidos: ElementosAnadidos;
+  /** Los nudos en que arranca cada una en la cimentación, contados desde el primer nudo añadido. */
+  arranques: { escalera: string; nudos: number[] }[];
   /** De cada lámina y de cada barra de `anadidos`. */
   laminas: LaminaEscalera[];
   puntales: PuntalEscalera[];
@@ -87,6 +94,7 @@ export function escalerasEnSismo(m: ModeloFisico, calculadas: readonly EscaleraC
   const de: LaminaEscalera[] = [];
   const puntales: PuntalEscalera[] = [];
   const [dentro, fuera]: [string[], EscalerasSismo["fuera"]] = [[], []];
+  const arranques: EscalerasSismo["arranques"] = [];
   // Los nudos del edificio que tienen rigidez: los de sus láminas y los de sus barras
   const vivos = new Set<number>();
   for (const l of modelo.laminas ?? []) for (const n of l.nudos) vivos.add(n);
@@ -107,6 +115,7 @@ export function escalerasEnSismo(m: ModeloFisico, calculadas: readonly EscaleraC
     const e = c.escalera;
     const marca = [nudos.length, laminas.length, barras.length, apoyos.length] as const;
     const suyos: [number, number][] = [];
+    const enTierra: number[] = [];
     let motivo = "";
     const material = m.materiales.find((x) => x.id === e.material)!;
     const { E, G } = materialElastico(material).elastico;
@@ -161,6 +170,7 @@ export function escalerasEnSismo(m: ModeloFisico, calculadas: readonly EscaleraC
           for (const y of malla[0]!) {
             if (ip === 0 && c.arranque) {
               apoyos.push({ nudo: y, coartados: [true, true, true, false, false, false] });
+              enTierra.push(y - nn);
               ya.add(y);
             } else atar(y, vivos, `de su arranque en ${p.abajo}`);
           }
@@ -236,10 +246,62 @@ export function escalerasEnSismo(m: ModeloFisico, calculadas: readonly EscaleraC
       continue;
     }
     dentro.push(e.id);
+    if (enTierra.length) arranques.push({ escalera: e.id, nudos: enTierra });
     for (const [maestro, y] of suyos) atados.set(maestro, [...(atados.get(maestro) ?? []), y]);
   }
   const restricciones: Restriccion[] = [...atados].sort((a, b) => a[0] - b[0]).map(([maestro, esclavos], i) => ({ tipo: "enlace-rigido", id: `escaleras#${i}`, maestro, esclavos }));
-  return { anadidos: { nudos, barras, laminas, apoyos, restricciones }, laminas: de, puntales, dentro, fuera };
+  return { anadidos: { nudos, barras, laminas, apoyos, restricciones, ...(barras.length ? { soloComprimen: true } : {}) }, arranques, laminas: de, puntales, dentro, fuera };
+}
+
+/**
+ * A6-5: las masas (t, en nudos del edificio) de los rellanos que un murete baja al terreno, con el peso del propio murete: lo de
+ * cada rellano, a medias al borde del forjado del que sale la subida y al del que llega; si desliza en su llegada, todo al
+ * primero, que es el que la sujeta. Lo que le toca a la cimentación va al terreno. `fraccion`, la de masa de cada caso.
+ */
+export function masaRellanos(calculadas: readonly EscaleraCalculada[], modelo: ModeloAnalitico, h: number, fraccion: (caso: string) => number, g: number): { nudo: number; m: number }[] {
+  const suma = new Map<number, number>();
+  const vivos = new Set<number>();
+  if (!calculadas.some((c) => c.murete.some((w) => w.terreno))) return [];
+  for (const l of modelo.laminas ?? []) for (const n of l.nudos) vivos.add(n);
+  for (const b of modelo.barras ?? []) for (const n of b.nudos) vivos.add(n);
+  const alcance = 0.5 + h / 2;
+  const poner = (puntos: readonly P3[], masa: number) => {
+    for (const p of puntos) {
+      let [mejor, d2] = [-1, alcance ** 2];
+      for (const n of vivos) {
+        const q = modelo.nudos[n]!;
+        const d = (q.x - p[0]) ** 2 + (q.y - p[1]) ** 2 + (q.z - p[2]) ** 2;
+        if (d < d2 - 1e-12) [mejor, d2] = [n, d];
+      }
+      if (mejor >= 0) suma.set(mejor, (suma.get(mejor) ?? 0) + masa / puntos.length);
+    }
+  };
+  for (const c of calculadas) {
+    const f = c.casos.map(fraccion);
+    const porPiso = c.pisos.map(() => 0);
+    for (const w of c.murete) {
+      if (!w.terreno) continue;
+      const propio = Math.max(0, w.porMetro[0]! - w.porRellano.reduce((s, r) => s + r[0]!, 0));
+      w.porRellano.forEach((r, i) => {
+        porPiso[i]! += w.largo * r.reduce((s, x, k) => s + f[k]! * x, 0);
+        // El murete, de rellano a rellano: la mitad de cada trozo, al de arriba, y la otra, al de abajo o al terreno
+        const trozo = (f[0]! * propio * w.largo * (w.cotas[i]! - (i ? w.cotas[i - 1]! : w.zPie))) / (w.cotas.at(-1)! - w.zPie);
+        porPiso[i]! += trozo / 2;
+        if (i) porPiso[i - 1]! += trozo / 2;
+      });
+    }
+    c.pisos.forEach((p, i) => {
+      const masa = porPiso[i]! / g;
+      if (!(masa > 0)) return;
+      const s = plantaEscalera(p.escalera).subidas;
+      const borde = (t: (typeof s)[number], x: number, z: number) => [-0.5, 0, 0.5].map((r): P3 => [t.origen[0] + x * t.d[0] - r * p.escalera.ancho * t.d[1], t.origen[1] + x * t.d[1] + r * p.escalera.ancho * t.d[0], z]);
+      const [t0, t1] = [s[0]!, s[s.length - 1]!];
+      const arriba = c.escalera.deslizante ? 0 : 0.5;
+      poner(borde(t0, 0, p.z0), (1 - arriba) * masa);
+      if (arriba) poner(borde(t1, t1.largo, p.z1), arriba * masa);
+    });
+  }
+  return [...suma].sort((a, b) => a[0] - b[0]).map(([nudo, m]) => ({ nudo, m }));
 }
 
 /** Lo que el cálculo supone de las que van dentro, o de las que no se han pedido, para las hipótesis; null si no hay. */
@@ -250,5 +312,5 @@ export function hipotesisEscalerasSismo(dentro: readonly string[], sinContar: re
   }
   if (!dentro.length) return null;
   const una = dentro.length === 1;
-  return `Sismo y escaleras: ${una ? "la escalera" : "las escaleras"} ${dentro.join(", ")} ${una ? "va unida" : "van unidas"} a los forjados y ${una ? "se lleva" : "se llevan"} parte de la fuerza (NCSE-02, 4.2.4). El sismo se calcula dos veces, sin ${una ? "ella" : "ellas"} (casos EX±e y EY±e) y con ${una ? "ella" : "ellas"} dentro, como losas unidas a los forjados y a los apoyos de su rellano (los mismos casos acabados en -esc), y cada pieza se comprueba con los dos: manda el peor. Lo demás, las cargas y el viento, se calcula sin ${una ? "ella" : "ellas"}.`;
+  return `Sismo y escaleras: ${una ? "la escalera" : "las escaleras"} ${dentro.join(", ")} ${una ? "va unida" : "van unidas"} a los forjados y ${una ? "se lleva" : "se llevan"} parte de la fuerza (NCSE-02, 4.2.4). El sismo se calcula dos veces, sin ${una ? "ella" : "ellas"} (casos EX±e y EY±e) y con ${una ? "ella" : "ellas"} dentro, como losas unidas a los forjados y a los apoyos de su rellano (los mismos casos acabados en -esc), y cada pieza se comprueba con los dos: manda el peor. Si un rellano se levantaría de su murete, su escalera se comprueba también sin él. Lo demás, las cargas y el viento, se calcula sin ${una ? "ella" : "ellas"}.`;
 }

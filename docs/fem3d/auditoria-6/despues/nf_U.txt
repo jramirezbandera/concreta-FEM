@@ -1,0 +1,6 @@
+U ab 0.08 h 0.18: Ø10/150 abajo · Ø10/200 arriba · reparto Ø8/200; sismo 0.93, aguanta el sismo ×1.10; levanta true, sin murete 0.74
+U ab 0.08 h 0.2: Ø10/150 abajo · Ø10/200 arriba · reparto Ø8/200; sismo 0.99, aguanta el sismo ×1.02; levanta true, sin murete 0.79
+U ab 0.12 h 0.18: Ø12/150 abajo · Ø10/150 arriba · reparto Ø10/200; sismo 0.93, aguanta el sismo ×1.08; levanta true, sin murete 0.83
+U ab 0.12 h 0.2: Ø12/150 abajo · Ø10/150 arriba · reparto Ø10/200; sismo 0.97, aguanta el sismo ×1.03; levanta true, sin murete 0.89
+U ab 0.16 h 0.18: Ø16/200 abajo · Ø12/150 arriba · reparto Ø8/100; sismo 0.95, aguanta el sismo ×1.05; levanta true, sin murete 0.80
+U ab 0.16 h 0.2: Ø16/200 abajo · Ø12/150 arriba · reparto Ø10/150; sismo 0.99, aguanta el sismo ×1.01; levanta true, sin murete 0.85

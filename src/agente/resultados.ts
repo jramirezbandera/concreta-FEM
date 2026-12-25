@@ -197,6 +197,8 @@ export type CabeceraModal = Omit<ResultadoModal, "modos" | "complementos" | "nud
   /** ES4: los modos con las escaleras dentro, detrás de los demás en el bloque, y lo que mide el anejo de cada uno. */
   alternativa?: CabeceraModal;
   anejo?: number;
+  /** Sus modos no llevan los vectores del modelo, sólo el anejo (el tercer análisis de `motor/alternativa.ts`). */
+  soloAnejo?: true;
   modos: ModoCabecera[];
   complementos?: ModoCabecera[];
   nudosMasa?: number[];
@@ -256,7 +258,7 @@ function empaquetarModal(modal: ResultadoModal, longitudes: Longitudes, datos: F
 }
 
 function desempaquetarModal(cm: CabeceraModal, longitudes: Longitudes, datos: Float64Array, desde: number, cargas: readonly CargasCaso[]): ResultadoModal {
-  const { vectores: _v, modos, complementos, nudosMasa, anejo = 0, alternativa: _alt, ...resto } = cm;
+  const { vectores: _v, modos, complementos, nudosMasa, anejo = 0, alternativa: _alt, soloAnejo: _solo, ...resto } = cm;
   const nd3 = 3 * cm.diafragmas.length;
   const ni = 2 * (nudosMasa?.length ?? 0);
   const porModo = largoModo(cm, ni / 2, anejo, longitudes);
@@ -282,7 +284,12 @@ function desempaquetarModal(cm: CabeceraModal, longitudes: Longitudes, datos: Fl
 }
 
 /** Los análisis modales de unos resultados o de su cabecera: el del modelo y, detrás, el de su alternativa. */
-const analisis = <T extends { alternativa?: T }>(m: T | undefined): T[] => (m ? [m, ...(m.alternativa ? [m.alternativa] : [])] : []);
+const analisis = <T extends { alternativa?: T }>(m: T | undefined): T[] => (m ? [m, ...analisis(m.alternativa)] : []);
+/** El primero, con los demás uno dentro de otro. */
+const encadenar = <T extends { alternativa?: T }>(l: readonly T[]): T | undefined => l.reduceRight<T | undefined>((dentro, m) => (dentro ? { ...m, alternativa: dentro } : m), undefined);
+const SIN_VECTORES: Longitudes = { u: 0, reacciones: 0, esfuerzosBarras: 0, esfuerzosLaminas: 0 };
+/** Lo que miden los vectores de los modos de un análisis: los de los casos o, si sólo lleva su anejo, nada. */
+const longitudesDe = (m: ResultadoModal, longitudes: Longitudes): Longitudes => (m.modos.length && m.modos[0]!.u.length === 0 ? SIN_VECTORES : longitudes);
 const largoBloque = (m: ResultadoModal, longitudes: Longitudes): number => respuestasModales(m).length * largoModo(m, m.nudosMasa?.length ?? 0, m.modos[0]?.anejo?.length ?? 0, longitudes);
 
 const LITTLE_ENDIAN = new Uint8Array(new Uint16Array([1]).buffer)[0] === 1;
@@ -301,7 +308,7 @@ export function empaquetarResultados(
   const longitudes = { u: c0?.u.length ?? 0, reacciones: c0?.reacciones.length ?? 0, esfuerzosBarras: c0?.esfuerzosBarras.length ?? 0, esfuerzosLaminas: c0?.esfuerzosLaminas.length ?? 0 };
   const porCaso = CAMPOS.reduce((s, k) => s + longitudes[k], 0);
   const modales = analisis(modal);
-  const datos = new Float64Array(porCaso * casos.length + modales.reduce((s, m) => s + largoBloque(m, longitudes), 0));
+  const datos = new Float64Array(porCaso * casos.length + modales.reduce((s, m) => s + largoBloque(m, longitudesDe(m, longitudes)), 0));
   casos.forEach((c, k) => {
     let o = k * porCaso;
     for (const campo of CAMPOS) {
@@ -312,11 +319,12 @@ export function empaquetarResultados(
   });
   let desde = porCaso * casos.length;
   const cabeceras = modales.map((m) => {
-    const c = empaquetarModal(m, longitudes, datos, desde);
-    desde += largoBloque(m, longitudes);
-    return c;
+    const suyas = longitudesDe(m, longitudes);
+    const c = empaquetarModal(m, suyas, datos, desde);
+    desde += largoBloque(m, suyas);
+    return suyas === SIN_VECTORES && longitudes.u > 0 ? { ...c, soloAnejo: true as const } : c;
   });
-  const cabeceraModal: CabeceraModal | undefined = cabeceras[1] ? { ...cabeceras[0]!, alternativa: cabeceras[1] } : cabeceras[0];
+  const cabeceraModal: CabeceraModal | undefined = encadenar(cabeceras);
   return {
     cabecera: {
       formato: FORMATO_RESULTADOS,
@@ -353,12 +361,11 @@ export function desempaquetarResultados(cabecera: CabeceraResultados, bytes: Uin
   const modales = analisis(cm);
   const cargasModos = modales.map((x) => [...x.modos, ...(x.complementos ?? [])].map((m) => deCabecera(m.cargas)));
   if (cargasCasos.some((c) => c === null) || cargasModos.flat().some((c) => c === null)) return { motivo: "no llevan la resultante de las cargas y el trabajo P·δ de cada caso (los guardó una versión anterior al segundo orden, o a la R6, que separa lo que cae en los apoyos)" };
-  const largos = modales.map((x) => (x.modos.length + (x.complementos?.length ?? 0)) * largoModo(x, x.nudosMasa?.length ?? 0, x.anejo ?? 0, cabecera.longitudes));
+  const largos = modales.map((x) => (x.modos.length + (x.complementos?.length ?? 0)) * largoModo(x, x.nudosMasa?.length ?? 0, x.anejo ?? 0, x.soloAnejo ? SIN_VECTORES : cabecera.longitudes));
   if (bytes.byteLength !== 8 * largos.reduce((s, x) => s + x, porCaso * cabecera.casos.length)) return { motivo: "resultados.bin no casa con su cabecera" };
   // Copia alineada: los bytes de un fichero no tienen por qué empezar en múltiplo de 8
   const datos = new Float64Array(bytes.slice().buffer);
-  const [propio, alternativa] = modales.map((x, i) => desempaquetarModal(x, cabecera.longitudes, datos, porCaso * cabecera.casos.length + (i ? largos[0]! : 0), cargasModos[i] as CargasCaso[]));
-  const modal = propio && alternativa ? { ...propio, alternativa } : propio;
+  const modal = encadenar(modales.map((x, i) => desempaquetarModal(x, x.soloAnejo ? SIN_VECTORES : cabecera.longitudes, datos, porCaso * cabecera.casos.length + largos.slice(0, i).reduce((s, y) => s + y, 0), cargasModos[i] as CargasCaso[])));
   return {
     ...(modal ? { modal } : {}),
     casos: cabecera.casos.map((c, k) => {

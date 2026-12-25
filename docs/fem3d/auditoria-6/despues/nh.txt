@@ -1,0 +1,3 @@
+U: rellanos sobre el murete, G + 0,5·Q = 88.8 kN, el 2.7 % de los 3250 kN que cuentan como masa
+L: rellanos sobre el murete, G + 0,5·Q = 58.0 kN, el 7.5 % de los 772 kN que cuentan como masa
+C: rellanos sobre el murete, G + 0,5·Q = 78.3 kN, el 10.2 % de los 764 kN que cuentan como masa

@@ -97,7 +97,7 @@ Flexión, cortante, fisuración y flecha de la losa, con las comprobaciones de l
 4. Las tablas y límites del §3, contrastados en una prueba con el texto oficial.
 5. El armado propuesto cumple, y uno menos no.
 6. El murete da lo mismo que un muro de FA con las mismas cargas.
-7. Un edificio con sismo y la escalera sin deslizar no sale nunca como «cumple».
+7. Un edificio con sismo y la escalera sin deslizar no sale nunca como «cumple». *(Cambiado con ES4, por decisión del usuario: si no se pide tenerla en cuenta, sólo se avisa.)*
 8. Girar o reflejar el edificio da lo mismo.
 9. La puerta de uso, del usuario.
 
@@ -129,7 +129,7 @@ La escalera es un dato del modelo (`escaleras`, `Escalera` en `src/compilador/fi
   - un murete baja lo de todos los rellanos y su peso hasta su pie; en el terreno, sólo se da en la consulta;
   - en un muro del modelo, la carga entra en la planta de encima del rellano, y así la lleva también el medio tramo de muro que hay entre los dos;
   - una viga entre dos pilares da a cada uno su parte, a la altura del rellano.
-- **Frente al sismo** (ES-d): sin `deslizante`, el aviso `escalera/sismo`. Su masa sí cuenta.
+- **Frente al sismo** (ES-d): sin `deslizante`, el aviso `escalera/sismo`. Su masa cuenta en las plantas en que apoya; la de los rellanos que un murete baja al terreno, desde la auditoría 6 (§15.4).
 - **DB SUA 1:** las medidas que no cumplen, en el aviso `escalera/sua` (ES-g).
 - **`fem consultar escaleras`** (también en el MCP), la guía del agente y las operaciones del editor (mover, girar, reflejar, estirar, renombrar, borrar).
 
@@ -330,5 +330,14 @@ El desplazamiento de la cabeza, a menos del 2 % en la recta y del 9 % en la de i
 - Los modos de Resultados · Modal son los de sin ella; de los de con ella se dan el periodo y el cortante en la base.
 - **Coste:** se calcula dos veces. En el edificio de 7 plantas con una escalera, 64 s por la terminal y los resultados pasan de unos 730 MB a 1 085.
 - Los bancos de Chrome no se han pasado. Mirado a mano en la app con un edificio de tres plantas.
+
+### 15.4 Después de la auditoría (`auditoria-6.md` §7)
+
+- **El murete no tira:** hay un tercer cálculo de los modos sin él, y la escalera que se levantaría se comprueba con los dos. El edificio sigue con los dos de antes.
+- **La masa** de los rellanos que un murete baja al terreno, con la del murete, cuenta en las dos plantas que une cada subida (`masaRellanos`); si desliza en su llegada, en la de abajo. Cambia el sismo de cualquier obra con una escalera así, con la opción puesta o no.
+- **El aprovechamiento** de la flexión con sismo es el inverso de lo que se pueden multiplicar a la vez las cargas y el sismo.
+- **Se suma** el momento de los quiebros, y el segundo orden en los tramos esbeltos que el sismo aprieta.
+- **Sin margen de más para la escalera** (decidido por el usuario, A6-2): la NCSE-02 (4.2.4) pide resistencia adicional sin decir cuánta.
+- **Avisos con cifras:** lo que tira y empuja el arranque, lo que recibe el borde de los forjados y lo que tiene que abrir la junta si desliza.
 
 **Confirmadas por el usuario el mismo día:** ES4-a, el murete sólo sujeta en vertical; ES4-b, el momento en el plano se reparte entre todas las barras; ES4-c, el límite del 10 % al apretón.

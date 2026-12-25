@@ -9,7 +9,8 @@ import { areaCada } from "../comprobar/chapas.ts";
 import { CUANTIA_REPARTO, type FilaEscalera, type OrigenEscalera } from "../escaleras.ts";
 import type { BarrasCada } from "../armado.ts";
 import type { FilaFabrica, OrigenFabrica } from "../fabrica/comprobar.ts";
-import type { OrigenSismoEscalera } from "../escalerasSismo.ts";
+import { rcElasticModulusMPa } from "../concreta/lib/frame-core/sections.ts";
+import { pandeoTramo, type OrigenSismoEscalera } from "../escalerasSismo.ts";
 import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { origenDe } from "../origenFila.ts";
 import { Desarrollo, NoCuadra } from "./desarrollo.ts";
@@ -162,11 +163,15 @@ function sismo(o: OrigenSismoEscalera): { d: Desarrollo; u: number; limita?: str
     d.bloque("Comparación");
     return { d, u: o.VRd > 0 ? d.paso("u", "η", "V/VR", "", uso) : Infinity };
   }
-  const { abajo, tira, otra, n, r } = o;
+  const { abajo, tira, otra, n, r, veces } = o;
+  const uFinal = () => d.paso("u", "η", "1/k", "", uso);
+  d.bloque("Cuánto aguanta", { nota: "El axil crece con el momento, así que no basta con comparar uno de los dos: se busca por cuánto se pueden multiplicar a la vez las cargas y el sismo hasta agotar la sección. Lo que sigue es con todo ya multiplicado." });
+  d.dato("k", "λ", veces, "", { que: "Veces que aguanta las cargas y el sismo" });
+  if (!(veces > 0)) return { d, u: Infinity };
   d.bloque("Momento", { nota });
   d.dato("Mc", "M_{cargas}", abajo ? c.inferior : c.superior, "kN·m/m", { que: `De las cargas que acompañan al sismo, en la cara de ${abajo ? "abajo" : "arriba"}${abajo ? "" : "; en un forjado, al menos un cuarto del del vano"}` });
   d.dato("Ms", "M_{sismo}", c.m, "kN·m/m", { que: "Del sismo, con lo que retuerce la losa" });
-  d.paso("M", "M_{Ed}", "Mc + Ms", "kN·m/m");
+  d.paso("M0", "M_{0}", "k*(Mc + Ms)", "kN·m/m");
   d.bloque("Lo que el sismo tira o aprieta", { nota: "En el plano de la losa trabaja como una viga muy ancha: las barras de todo su ancho se reparten el tiro y el momento." });
   d.dato("n", "n", c.n, "kN/m", { que: "Axil medio del corte" });
   d.dato("mz", "m_{z}", c.mz, "kN/m", { que: "Momento en el plano de la losa, entre el cuadrado de su ancho" });
@@ -174,26 +179,32 @@ function sismo(o: OrigenSismoEscalera): { d: Desarrollo; u: number; limita?: str
   d.dato("h", "h", h, "mm", { que: "Canto" });
   d.dato("fcd", "f_{cd}", m.fcd, "N/mm²", { que: `Hormigón de f_{ck} = ${fck} N/mm², con γ_{c} = 1,5` });
   d.paso("F", "F_{c}", "0.8*fcd*h", "kN/m", { que: "Lo que resiste comprimido el hormigón" });
-  if (!Number.isFinite(n)) {
-    d.paso("dm", "2·m_{z}", "2*mz", "kN/m", { que: "Pasa de lo que resiste el hormigón: ninguna armadura basta" });
-    return { d, u: Infinity };
-  }
-  d.paso("a", "N_{Ed}", "max(n + n12, (n + 2*mz)/(1 - 2*mz/F))", "kN/m", { que: n < 0 ? "Tiro por metro" : "Apretón por metro", articulo: `${A}§6.1`, modulo: Math.abs(n) });
+  d.paso("a", "N_{Ed}", "max(k*(n + n12), k*(n + 2*mz)/(1 - 2*k*mz/F))", "kN/m", { que: n < 0 ? "Tiro por metro" : "Apretón por metro", articulo: `${A}§6.1`, modulo: Math.abs(n) });
+  const p = n < 0 ? null : pandeoTramo(veces * c.n, c.largo, h, fck, m.fcd);
+  if (p) {
+    d.bloque("Segundo orden", { nota: "El apretón, en un tramo esbelto, aumenta el momento." });
+    d.dato("l", "l_{0}", c.largo, "m", { que: "Largo del tramo, por la losa" });
+    d.paso("esb", "λ_{t}", "l*sqrt(12)/(h/1000)", "", { que: "Esbeltez del tramo", modulo: p.esbeltez });
+    d.paso("lim", "λ_{lim}", "20*0.7*1.1*0.7/sqrt(k*n/(fcd*h))", "", { que: "La que no necesita segundo orden", articulo: `${A}§5.8.3.1`, modulo: p.limite });
+    d.dato("Ecm", "E_{cm}", rcElasticModulusMPa(fck), "N/mm²", { que: "Módulo del hormigón" });
+    d.paso("EI", "EI", "0.3*1000*Ecm/1.2*(h/1000)^3/12", "kN·m²/m", { que: "Rigidez nominal", articulo: `${A}§5.8.7.2(3)`, modulo: p.EI });
+    d.paso("NB", "N_{B}", "3.141592653589793^2*EI/l^2", "kN/m", { que: "Carga de pandeo", modulo: p.NB });
+    d.paso("M", "M_{Ed}", "(M0 + k*n*l/400)/(1 - k*n/NB)", "kN·m/m", { que: "Con una imperfección de l/400", articulo: `${A}§5.8.7.3`, modulo: o.M });
+  } else d.paso("M", "M_{Ed}", "M0", "kN·m/m", { modulo: o.M });
   d.bloque("Sección de 1 m de losa");
   barras("As", "", tira.b, `Las barras de ${abajo ? "abajo" : "arriba"}`);
   d.dato("d", "d", tira.d, "mm", { que: "Su canto útil" });
   barras("Ao", ",otra", otra.b, `Las de ${abajo ? "arriba" : "abajo"}`);
   d.dato("do", "d_{otra}", otra.d, "mm", { que: "Su canto útil, desde la cara contraria" });
   d.paso("fyd", "f_{yd}", `${o.fyk}/1.15`, "N/mm²", { que: "Acero", modulo: getFyd(o.fyk) });
-  if (n < 0) d.paso("NRt", "N_{Rt}", "(As + Ao)*fyd/1000", "kN/m", { que: "El tiro que agota solo todas las barras", modulo: r!.NtRd });
-  if (r!.mode !== "ok" || !(r!.MRd > 0)) {
-    d.bloque("Agotamiento de la sección", { nota: `${n < 0 ? "El tiro" : "El apretón"} solo ya agota la sección: no queda momento que resistir.` });
-    return { d, u: Infinity };
-  }
+  if (n < 0) d.paso("NRt", "N_{Rt}", "(As + Ao)*fyd/1000", "kN/m", { que: "El tiro que agota solo todas las barras", modulo: r.NtRd });
+  if (r.mode !== "ok" || !(r.MRd > 0)) throw new NoCuadra("con el sismo en su límite, la sección no tiene momento");
+  // Si el momento es casi nulo, la agota el tiro solo
+  const soloTiro = n < 0 && d.valor("a") / d.valor("NRt") > 0.98 && o.M < 0.9 * r.MRd;
   const R = bloqueAgotamiento(d, { b: 1000, h, fcd: m.fcd, fyd: getFyd(o.fyk), epsC2: m.eps_c2, epsCu: m.eps_cu, nExp: m.n, barras: [{ v: h / 2 - tira.d, w: 0, area: areaCada(tira.b) }, { v: otra.d - h / 2, w: 0, area: areaCada(otra.b) }] }, n, 1, 0, { por: "/m", nombres: [abajo ? "Las de abajo" : "Las de arriba", abajo ? "Las de arriba" : "Las de abajo"], dibujo: false });
-  if (Math.abs(R - r!.MRd) > 2e-3 * R + 0.01) throw new NoCuadra(`el momento de la sección es ${R} y la comprobación toma ${r!.MRd}`);
-  d.dato("MR", "M_{Rd}", r!.MRd, "kN·m/m", { que: "El de la comprobación" });
+  if (Math.abs(R - r.MRd) > 2e-3 * R + 0.01) throw new NoCuadra(`el momento de la sección es ${R} y la comprobación toma ${r.MRd}`);
+  if (!soloTiro && Math.abs(o.M - r.MRd) > 5e-3 * r.MRd + 0.01) throw new NoCuadra(`con todo multiplicado por ${veces}, el momento es ${o.M} y la sección resiste ${r.MRd}`);
+  d.dato("MR", "M_{Rd}", r.MRd, "kN·m/m", { que: "El de la comprobación: el mismo que M_{Ed}, así que λ agota la sección" });
   d.bloque("Comparación");
-  const u = d.paso("u", "η", n < 0 ? "max(M/MR, a/NRt)" : "M/MR", "", uso);
-  return { d, u, limita: n < 0 && d.valor("a") / d.valor("NRt") > d.valor("M") / r!.MRd ? "el tiro solo, en todas las barras" : "la flexión con su axil" };
+  return { d, u: uFinal(), limita: soloTiro ? "el tiro solo, en todas las barras" : "la flexión con su axil" };
 }

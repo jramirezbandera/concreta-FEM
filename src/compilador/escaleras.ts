@@ -598,6 +598,18 @@ export function calcularEscalera(m: ModeloFisico, e: Escalera): { ok: true; valo
   return { ok: true, valor: { escalera: e, pisos, murete, casos, cargas, arranque: pieTerreno, avisos } };
 }
 
+/**
+ * Lo que un tramo pide arriba donde llega a un rellano que lo sujeta (en una esquina o entre lados) y la viga no ve, kN·m/m por caso: q·R²/8,
+ * y en qué x de su franja. null si no lo hay. En una C ancha y corta, con el ancho: medido con la malla.
+ */
+export function empotradoEnQuiebro(e: Escalera, f: FranjaEscalera): { m: number[]; xs: number[] } | null {
+  if (f.id === "rellano" || !(enEsquina(e.forma) || e.rellano?.en === "lados")) return null;
+  const enMedio = e.forma === "C" && f.id === "2";
+  const t = f.viga.trozos[enMedio ? 1 : 0]!;
+  const R = Math.max(t.x1 - t.x0, e.forma === "C" ? e.ancho : 0);
+  return { m: t.q.map((y) => (y * R ** 2) / 8), xs: enMedio ? [t.x0, t.x1] : [t.x1] };
+}
+
 /** Si se han pedido las escaleras en el cálculo del sismo (`acciones.sismo.escaleras`). */
 export const escalerasPedidas = (m: ModeloFisico): boolean => m.acciones?.sismo?.escaleras === true;
 /** Lo que se dice de una escalera unida a los forjados que el sismo no cuenta. */
@@ -699,5 +711,5 @@ export function resolverEscaleras(m: ModeloFisico): { modelo: ModeloFisico; calc
 export function hipotesisEscaleras(calculadas: readonly EscaleraCalculada[]): string | null {
   if (!calculadas.length) return null;
   const una = calculadas.length === 1;
-  return `${una ? "La escalera" : "Las escaleras"} ${calculadas.map((x) => x.escalera.id).join(", ")} no ${una ? "está" : "están"} en la malla: ${una ? "se calcula" : "se calculan"} aparte, como franjas de 1 m que apoyan sin empuje en los forjados y en su rellano, y sus reacciones pasan al edificio como cargas en los casos ${[...new Set(calculadas.flatMap((x) => x.casos))].join(", ")}. Frente a esas cargas no ${una ? "rigidiza" : "rigidizan"} el edificio.`;
+  return `${una ? "La escalera" : "Las escaleras"} ${calculadas.map((x) => x.escalera.id).join(", ")} no ${una ? "está" : "están"} en la malla: ${una ? "se calcula" : "se calculan"} aparte, como franjas de 1 m que apoyan sin empuje en los forjados y en su rellano, y sus reacciones pasan al edificio como cargas en los casos ${[...new Set(calculadas.flatMap((x) => x.casos))].join(", ")}. ${calculadas.some((x) => x.murete.some((w) => w.terreno)) ? "En el sismo, el peso de los rellanos que baja por un murete al terreno cuenta como masa en las plantas que une la escalera. " : ""}Frente a esas cargas no ${una ? "rigidiza" : "rigidizan"} el edificio.`;
 }

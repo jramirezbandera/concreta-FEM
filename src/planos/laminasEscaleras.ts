@@ -45,7 +45,7 @@ function cuadros(p: ProyectoPlanos, suyas: readonly EscaleraPlano[], kg: Readonl
     "Los peldaños se hormigonan a la vez que la losa. El reparto dobla en los cantos de la losa.",
     "Las esperas entran en el forjado o en el cimiento del arranque; en un forjado, hasta su cara de abajo. El cimiento del arranque y del murete no está en este plano.",
     ...(suyas.some((x) => x.e.rellano?.apoyo === "muro") ? ["El rellano se une al muro con esperas que hay que dejar en él: no están en este despiece."] : []),
-    ...(desliza.length ? [`${desliza.join(", ")}: desliza en su llegada. Ninguna barra cruza esa junta.`] : []),
+    ...(desliza.length ? [`${desliza.join(", ")}: desliza en su llegada. Ninguna barra cruza esa junta, que tiene que abrir lo que se muevan entre sí los dos forjados con el sismo.`] : []),
   ];
   return [
     {
