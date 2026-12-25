@@ -29,7 +29,7 @@ import type { ProgresoTarea } from "./comprobaciones.ts";
 import type { MensajeDelWorker, Pedido } from "./protocolo.ts";
 
 /** Sólo los pedidos que devuelven arrays recién hechos van por Transferable (los de la sesión se quedan en ella). */
-const TRANSFERIR = new Set(["geometria", "deformada", "escena", "alzado", "elegir", "alambrico", "losas", "pilares", "paquete"]);
+const TRANSFERIR = new Set(["geometria", "deformada", "escena", "alzado", "elegir", "alambrico", "losas", "pilares", "paquete", "hojas"]);
 
 /** Lo que dura un turno de una tarea, ms: lo que puede esperar un pedido que llega mientras tanto. */
 export const REBANADA = 40;
@@ -146,6 +146,7 @@ export class Cola {
     const interno = (e: unknown): Contestacion => ({ ok: false, diagnosticos: fallo("visor/error-interno", `Error interno del visor: ${e instanceof Error ? e.message : String(e)}`) });
     let g: Generator<ProgresoTarea, Contestacion> | null;
     try {
+      await this.at.preparar(m.pedido);
       g = this.at.tarea(m.pedido);
     } catch (e) {
       // El motor nunca lanza por un dato del modelo (E6); lo que llegue aquí es un fallo del visor

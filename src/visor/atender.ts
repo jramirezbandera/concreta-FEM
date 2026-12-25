@@ -4,6 +4,7 @@
  *
  * Puro: el núcleo WASM ya iniciado por quien lo crea.
  */
+import { letrasHojas, pasosHojas, pdfHojas, type Letras } from "./hojas.ts";
 import { pasosProbar } from "./probarSeccion.ts";
 import type { ArmadoProyecto } from "../agente/armaduraBase.ts";
 import type { DatosArmado as DatosArmadoObra } from "../comprobaciones/armado.ts";
@@ -97,6 +98,8 @@ export class Atendedor {
         return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(datosComprobacion(s, p.de, p.clave, p.armado)));
       case "justificacion":
         return this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => de(datosJustificacion(s, p.de, p.clave, p.fila, p.armado)));
+      case "hojas":
+        return this.hojas(s, p);
       case "punzonamiento-3d":
         return this.conAlDia(s, p.datos, "punzonamiento", p.armado, undefined, () => de(punzonamiento3D(s, p.armado)));
       case "nudos":
@@ -174,6 +177,34 @@ export class Atendedor {
     return fin(comprobadas);
   }
 
+  /** Los TTF de las hojas en PDF: se cargan con el primer pedido (`preparar`). */
+  private letras: Letras | null = null;
+
+  /** Lo que un pedido necesita cargar antes de atenderse: una tarea va por pasos y no puede esperarlo. */
+  async preparar(p: Pedido): Promise<void> {
+    if (p.tipo === "hojas") this.letras ??= await letrasHojas();
+  }
+
+  /** JU6: las hojas de unas piezas, desarrollo a desarrollo. */
+  private *hojas(s: Sesion, p: Extract<Pedido, { tipo: "hojas" }>): Generator<ProgresoTarea, Contestacion> {
+    const lista = yield* this.conAlDia(s, p.datos, p.de, p.armado, p.obraZapatas, () => bien("hojas", { bytes: new Uint8Array(), paginas: 0 }));
+    if (!lista.ok) return lista;
+    const q = s.q;
+    if (!q || !this.letras) return sin("No hay resultados de esta huella.");
+    const g = pasosHojas(s, p.claves.map((clave) => ({ tipo: p.de, clave })), p.alcance, p.armado);
+    for (;;) {
+      const r = g.next();
+      if (r.done) {
+        const { hojas, diagnosticos } = r.value;
+        return hojas.length ? bien("hojas", pdfHojas(hojas, this.letras, { ...(p.obra ? { obra: p.obra } : {}), huella: s.huella })) : { ok: false, diagnosticos };
+      }
+      yield { fase: "desarrollo", hecho: r.value.hechas, total: r.value.total, unidad: "comprobaciones", pieza: r.value.pieza, tipo: p.de };
+      if (this.obsoleta(s, q)) return OBSOLETA;
+      if (p.datos !== undefined) s.datosArmado = p.datos;
+      ponerObraZapatas(s, p.obraZapatas);
+    }
+  }
+
   /** CO6: las comprobaciones del armado del informe de revisión, por pasos (en la caché de Comprobación). */
   private *revisionArmado(s: Sesion, p: Extract<Pedido, { tipo: "revision-armado" }>): Generator<ProgresoTarea, Contestacion> {
     const q = s.q;
@@ -234,6 +265,7 @@ export class Atendedor {
 
   /** `alProgreso`: las fases del cálculo según terminan (sólo en `calcular`; R-25). */
   async atender(p: Pedido, alProgreso?: (fase: string, ms: number) => void): Promise<Contestacion> {
+    await this.preparar(p);
     // Una tarea, de una vez (los tests y la CLI; el worker las lleva por turnos, `cola.ts`)
     const tarea = p.tipo === "abrir" ? null : this.tarea(p);
     if (tarea) return agotar(tarea);
@@ -394,6 +426,7 @@ export class Atendedor {
       case "comprobaciones":
       case "comprobacion":
       case "justificacion":
+      case "hojas":
       case "punzonamiento-3d":
       case "comprobacion-solido":
       case "armar":

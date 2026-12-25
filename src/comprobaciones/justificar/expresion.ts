@@ -116,8 +116,8 @@ const constante = (v: number): string => {
 export function escribir(n: Nodo, simbolo: (id: string) => string): string {
   const con = (x: Nodo, minimo: number): string => {
     const s = escribir(x, simbolo);
-    // Un valor negativo o en potencia de diez, dentro de una operación, entre paréntesis
-    const suelto = x.t === "sim" && minimo > 1 && (s.startsWith("−") || s.includes("·10^"));
+    // Un valor negativo o en potencia de diez, o un símbolo que ya es una resta («ε_{sm} − ε_{cm}»), dentro de una operación, entre paréntesis
+    const suelto = x.t === "sim" && minimo > 1 && (s.startsWith("−") || s.includes("·10^") || / [−+] /.test(s));
     return peso(x) < minimo || suelto ? `(${s})` : s;
   };
   switch (n.t) {

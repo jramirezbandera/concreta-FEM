@@ -10,6 +10,7 @@ import { iniciarNucleo } from "../nucleo/index.ts";
 import { Atendedor } from "../visor/atender.ts";
 import type { DatosComprobaciones, DatosJustificacion, FichaComprobacion, FilaModulo } from "../visor/comprobaciones.ts";
 import type { Pedido } from "../visor/protocolo.ts";
+import type { Sesion } from "../visor/sesion.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
 
@@ -85,5 +86,7 @@ export async function abrirArmado(nombre: string | { modelo: ModeloFisico; obra?
     return r;
   };
   const justificar = (de: TipoJustificado, clave: string, fila: FilaModulo) => at.atender({ tipo: "justificacion", de, clave, fila, armado }, () => {});
-  return { pedir, fichas, justificar, armado };
+  /** La sesión del worker, para lo que no va por pedidos. */
+  const sesion = () => (at as unknown as { sesion: Sesion }).sesion;
+  return { pedir, fichas, justificar, armado, sesion };
 }

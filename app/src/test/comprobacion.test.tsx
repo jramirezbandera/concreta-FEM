@@ -375,6 +375,17 @@ describe("CO6 · DOM: Comprobación", () => {
     await waitFor(() => expect(ancha.querySelectorAll("[data-desglose] tbody tr").length).toBeGreaterThan(0), { timeout: 60_000 });
     fireEvent.click(abrir);
     expect(ancha.querySelector("[data-justificacion]")).toBeNull();
+    // JU6: la hoja en PDF de la pieza, con el armado que se ve
+    const bajados: Blob[] = [];
+    const [crear, revocar] = [URL.createObjectURL, URL.revokeObjectURL];
+    URL.createObjectURL = (b) => (bajados.push(b as Blob), "blob:hoja");
+    URL.revokeObjectURL = () => {};
+    fireEvent.click(document.querySelector("[data-hoja-pdf]")!);
+    fireEvent.click(screen.getByRole("menuitem", { name: "Con las que mandan" }));
+    await waitFor(() => expect(bajados).toHaveLength(1), { timeout: 60_000 });
+    expect(bajados[0]!.type).toBe("application/pdf");
+    expect(reg.pedidos.find((p) => p.tipo === "hojas")).toMatchObject({ de: "pilares", claves: [tabla.partes[0]!.clave], alcance: "mandan", armado: armado() });
+    [URL.createObjectURL, URL.revokeObjectURL] = [crear, revocar];
     await waitFor(() => expect(document.querySelectorAll("[data-ternas-tramo] tbody tr").length).toBe(8), { timeout: 60_000 });
     expect(document.querySelector('[data-ternas-tramo] [data-terna="cabeza N-"]')!.textContent).toMatch(/ELU/);
     // §8.11: el croquis de la sección, con las barras del armado, que sigue a lo que se escribe; §8.55: se guarda solo y queda fijado

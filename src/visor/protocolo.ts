@@ -6,6 +6,7 @@
  * Abrir otro proyecto, o el mismo cambiado, es crear otro worker: así cancelar es `terminate`, una
  * respuesta tardía de la sesión anterior no puede llegar, y la memoria de la anterior se libera.
  */
+import type { AlcanceHoja, PdfHojas } from "./hojas.ts";
 import type { MotivosBorrador } from "../planos/estado.ts";
 import type { DatosPlanos, FicheroPlanos, PedidoPlanos } from "./planos.ts";
 import type { DatosProbar, PedidoProbar } from "./probarSeccion.ts";
@@ -143,6 +144,8 @@ export type Pedido =
   | { tipo: "comprobacion"; de: TipoComprobacion; clave: string; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas }
   /** JU: la justificación de una fila de una ficha: lo solicitado por hipótesis y su desarrollo. */
   | { tipo: "justificacion"; de: TipoComprobacion; clave: string; fila: FilaPedida; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas }
+  /** JU6: las hojas en PDF de unas piezas de un tipo, con su desarrollo (una tarea). `obra`, el nombre que llevan arriba. */
+  | { tipo: "hojas"; de: TipoComprobacion; claves: string[]; alcance: AlcanceHoja; obra?: string; armado?: ArmadoProyecto; datos?: DatosArmadoObra; obraZapatas?: ObraZapatas }
   /** CO6 (§8.13): el pórtico de una viga (las vigas alineadas con ella), para su despiece. No depende del armado. */
   | { tipo: "portico"; viga: string; datos?: DatosArmadoObra }
   /** §8.14: las envolventes de ELU para dibujarlas con el armado: las de un pórtico (My, Vz) o las de un tramo de pilar. */
@@ -223,6 +226,7 @@ export interface Respuestas {
   "probar-secciones": DatosProbar;
   planos: DatosPlanos;
   "planos-fichero": FicheroPlanos;
+  hojas: PdfHojas;
   "planos-estado": MotivosBorrador;
   armar: DatosArmar;
 }

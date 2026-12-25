@@ -69,4 +69,4 @@ export function carasMuro(f: Fisico, w: Pick<Muro, "id" | "puntos" | "espesor" |
 export const caraCorta = (nombre: string): string => ({ interior: "Int.", exterior: "Ext.", "de tierras": "Tierras", izquierda: "Izq.", derecha: "Dcha." })[nombre] ?? nombre;
 
 /** Un texto de las comprobaciones, con el nombre de cada cara en lugar de «cara izquierda» y «cara derecha». */
-export const conNombresDeCaras = (texto: string, n: NombresCaras): string => (n.izquierda === "izquierda" ? texto : texto.replace(/\bcara (izquierda|derecha)\b/g, (_, c: CaraMuro) => `cara ${n[c]}`));
+export const conNombresDeCaras = (texto: string, n: NombresCaras): string => (n.izquierda === "izquierda" ? texto : texto.replace(/\b([Cc]ara) (izquierda|derecha)\b/g, (_, cara: string, c: CaraMuro) => `${cara} ${n[c]}`));

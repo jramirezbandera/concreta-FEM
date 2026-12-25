@@ -47,6 +47,7 @@ import { ALTO_DOCK_MINIMIZADO, altoMedioDock, Chip, Disposicion, Herramienta, Me
 import { Situacion } from "../armazon/Situacion.tsx";
 import { corta, NavComprobacion } from "./NavComprobacion.tsx";
 import { CuadroPilares } from "./CuadroPilares.tsx";
+import { HojaPieza } from "./HojaPieza.tsx";
 import { JustificacionFila, Justificar, type ConQueJustificar } from "./Justificacion.tsx";
 import { PanelNudos } from "./Nudos.tsx";
 import type { NudoVista } from "../../../src/visor/nudos.ts";
@@ -903,6 +904,7 @@ function BancoArmado({
   };
   const deLosaConElementos = tipo === "losas" && parte.tipo === "losas" && !!(parte.armado?.refuerzos?.length || parte.armado?.cercos?.length);
   const formulario = { grupos, armado: armadoVivo, borrador, onCambio: cambiar, onSalir: confirmar, onFijar: (g: (typeof grupos)[number], si: boolean) => void (armadoVivo && escribir(fijar(armadoVivo, g, si), `${si ? "Fijar" : "Soltar"} ${g.titulo.toLowerCase()} de ${ficha.clave}`)), activo, onActivo: setActivo };
+  const hoja = !noAplica && ficha.filas.length > 0 && <HojaPieza con={ficha === propia ? conQueJustificar : null} clave={ficha.clave} obra={ed?.proyecto.nombre} onError={setError} />;
   return (
     <div ref={banco} className="banco-armado" data-banco-armado data-tipo={tipo}>
       <header className="banco-cabecera">
@@ -915,6 +917,7 @@ function BancoArmado({
         </span>
         {ficha.seccion && <small className="text-text-tertiary">Sección {ficha.seccion}</small>}
         {!noAplica && <span className="banco-texto mono">{(ficha.armado.tipo === "losas" && ficha.armado.armado ? textoLosa(ficha.armado.armado) : ficha.texto) ?? (ficha.origen === "sin-armadura" ? "Sin armadura de punzonamiento" : "Sin armado")}</span>}
+        {!editable && hoja && <span className="banco-botones">{hoja}</span>}
         {editable && (
           <span className="banco-botones">
             {fijados.length > 0 && (
@@ -926,6 +929,7 @@ function BancoArmado({
                 </button>
               </small>
             )}
+            {hoja}
             <button type="button" className="btn" disabled={ocupado || !ed} onClick={proponer} title={fijados.length ? "Vuelve a proponer lo que no ha fijado usted, contando con lo suyo" : "El primer armado de las tablas con el que todo cumple"}>
               {fijados.length ? "Proponer lo demás" : "Proponer"}
             </button>

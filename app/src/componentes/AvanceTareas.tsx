@@ -44,7 +44,8 @@ export function quedan(t: TareaEnMarcha, ahora: number): string | null {
 export function tituloTarea(t: TareaEnMarcha): string {
   const a = t.avance;
   if (t.pedido.tipo === "armar") return `Proponiendo el armado${a.partes && a.partes > 1 ? ` · ${a.parte} de ${a.partes}: ${NOMBRE[a.tipo]}` : ` · ${NOMBRE[a.tipo]}`}`;
-  return a.tipo === "punzonamiento" ? "Comprobando el punzonamiento" : `Comprobando ${a.tipo === "vigas" ? "las vigas" : a.tipo === "losas" ? "las losas" : "los pilares"}`;
+  if (t.pedido.tipo === "hojas" && a.fase === "desarrollo") return "Haciendo la hoja en PDF";
+  return `Comprobando ${a.tipo === "punzonamiento" ? "el" : /^(vigas|losas|escaleras|zapatas)$/.test(a.tipo) ? "las" : "los"} ${NOMBRE[a.tipo]}`;
 }
 
 /** Por dónde va: «armado de la tabla · 12 de 80 pilares · P13». */

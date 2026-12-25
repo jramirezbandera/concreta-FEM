@@ -11,7 +11,7 @@
  *
  * El color de cada capa es el de su pluma (`CAPAS`): se traza con una tabla de plumas por color.
  */
-import { cajaDe, CAPAS, mPorMm, partesCota, TRAZOS, type Capa, type DefCapa, type Dibujo, type Lamina, type Primitiva, type TextoPlano, type Vec2 } from "./dibujo.ts";
+import { cajaDe, CAPAS, defCapa, mPorMm, partesCota, TRAZOS, type Capa, type DefCapa, type Dibujo, type Lamina, type Primitiva, type TextoPlano, type Vec2 } from "./dibujo.ts";
 
 const ESTILO = "EST";
 const ESTILO_NEGRITA = "EST-NEGRITA";
@@ -102,7 +102,7 @@ export function dxfLaminas(laminas: readonly Lamina[], op: OpcionesDxf = {}): st
     for (const [x, y] of q) p(10, x, 20, y);
   };
   const texto = (e: Espacio, t: TextoPlano) => {
-    entidad("TEXT", e, CAPAS[t.capa].nombre, "AcDbText");
+    entidad("TEXT", e, defCapa(t.capa).nombre, "AcDbText");
     const [x, y] = [t.p[0] + e.d[0], t.p[1] + e.d[1]];
     const ha = t.anclaH === "centro" ? 1 : t.anclaH === "derecha" ? 2 : 0;
     const va = t.anclaV === "medio" ? 2 : t.anclaV === "arriba" ? 3 : 0;
@@ -111,7 +111,7 @@ export function dxfLaminas(laminas: readonly Lamina[], op: OpcionesDxf = {}): st
     p(100, "AcDbText", 73, va);
   };
   const sombreado = (e: Espacio, x: Extract<Primitiva, { tipo: "relleno" | "rayado" }>) => {
-    entidad("HATCH", e, CAPAS[x.capa].nombre, "AcDbHatch");
+    entidad("HATCH", e, defCapa(x.capa).nombre, "AcDbHatch");
     const solido = x.tipo === "relleno";
     p(10, 0, 20, 0, 30, 0, 210, 0, 220, 0, 230, 1, 2, solido ? "SOLID" : "_USER", 70, solido ? 1 : 0, 71, 0, 91, x.anillos.length);
     x.anillos.forEach((a, i) => {
@@ -135,11 +135,11 @@ export function dxfLaminas(laminas: readonly Lamina[], op: OpcionesDxf = {}): st
     const antes = salida;
     salida = [];
     const dentro: Espacio = { ...e, br, papel: false };
-    for (const l of x.lineas) linea(dentro, CAPAS[c.capa].nombre, l);
+    for (const l of x.lineas) linea(dentro, defCapa(c.capa).nombre, l);
     texto(dentro, x.texto);
     bloques.push({ nombre, br, lineas: salida });
     salida = antes;
-    entidad("DIMENSION", e, CAPAS[c.capa].nombre, "AcDbDimension");
+    entidad("DIMENSION", e, defCapa(c.capa).nombre, "AcDbDimension");
     const L = Math.hypot(c.b[0] - c.a[0], c.b[1] - c.a[1]);
     // La cifra, «<>» si es la que pondría el CAD: así sigue a la cota al editarla
     const propia = c.texto !== L.toFixed(2).replace(".", ",");
@@ -148,7 +148,7 @@ export function dxfLaminas(laminas: readonly Lamina[], op: OpcionesDxf = {}): st
   };
   const primitivas = (e: Espacio, ps: readonly Primitiva[]) => {
     for (const x of ps) {
-      const capa = CAPAS[x.capa].nombre;
+      const capa = defCapa(x.capa).nombre;
       if (x.tipo === "linea") linea(e, capa, x.puntos, x.cerrada);
       else if (x.tipo === "circulo") {
         entidad("CIRCLE", e, capa, "AcDbCircle");

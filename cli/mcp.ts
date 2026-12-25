@@ -141,6 +141,15 @@ export const HERRAMIENTAS: Herramienta[] = [
     ),
   },
   {
+    name: "justificar",
+    description:
+      "La hoja en PDF de unas piezas (pilares, vigas, losas, muros, escaleras, zapatas…, o una parte, «V1/0»), en la carpeta «hojas» junto al proyecto: si cumple, la tabla de sus comprobaciones y el desarrollo paso a paso de la que manda de cada clase y de las que no cumplen (con «todas», de todas): de qué hipótesis sale lo que se solicita, y con qué fórmulas, números y artículos sale lo que aguanta. Con «pasos», el desarrollo también en la respuesta: es de donde se explica por qué una pieza cumple o no, nunca de memoria. En el tipo «vigas» van también las barras y los forjados de viguetas.",
+    inputSchema: obj(
+      { proyecto: PROYECTO, piezas: { type: "array", items: { type: "string" } }, tipo: { enum: ["pilares", "vigas", "losas", "punzonamiento", "muros", "escaleras", "zapatas", "encepados"] }, todas: { type: "boolean" }, pasos: { type: "boolean" }, salida: ruta("El fichero .pdf, absoluto."), recalcular: { type: "boolean" } },
+      ["proyecto", "piezas"],
+    ),
+  },
+  {
     name: "comprobar",
     description:
       "Comprueba los pilares, las vigas y las losas (macizas y reticulares) de hormigón con el armado del proyecto (armado.pilares, armado.vigas, armado.forjados): por tramo de pilar, por vano de viga y por losa, si cumple, su aprovechamiento y la fila y la combinación que mandan. Los encepados de micropilotes (armado.encepados, con el micropilote de la obra en armado.micropilote y el terreno por capas en obra.terreno.capas) salen en «encepados», y los corridos de los muros (armado.encepadosCorridos.<muro>) en «encepadosCorridos». Con «piezas» (ids de pilares, de vigas o de losas), todas las filas de ésas; «tipo», sólo pilares, vigas, losas, muros, punzonamiento o zapatas. Una pieza sin armado no cumple. Las escaleras (armado.escaleras.<id>) salen en «escaleras», con su losa, su murete y la viga de su rellano. Las viguetas de cada forjado unidireccional (de madera, metálicas o de hormigón, éstas con armado.viguetas.<forjado>) y los de chapa colaborante (con armado.chapas.<forjado>: puntales, malla y negativos) salen en «viguetas», con la peor de cada comprobación. Los muros de hormigón (armado.muros), por sus franjas de 1 m: flexocompresión, pandeo entre forjados, cortante fuera del plano, fisuración, mínimos y el cortante en el plano de cada machón. El punzonamiento de cada losa junto a cada pilar (lo que la losa le pasa por su huella, con β de la fórmula general) sale en «punzonamiento», con la armadura de armado.punzonamiento si la lleva; con un pilar en «piezas», también el suyo. Las zapatas aisladas de los pilares (armado.zapatas, con el terreno en obra.terreno: la tensión admisible es obligatoria) salen en «zapatas»: presión, vuelco y deslizamiento con las combinaciones GEO, y flexión, cortante, punzonamiento y anclajes con las de ELU. Con ellas, en «vigasCimentacion», las vigas centradoras (las de zapata.centradoras) y las de atado de armado.vigasCimentacion: flexión, cortante, fisuración y el axil de atado de la NCSE-02 §4.3.2. Las zapatas corridas de los muros (armado.zapatasCorridas.<muro>: un vuelo a cada lado, 0 en el del lindero) salen en «zapatasCorridas», por metro con lo que el muro da en su base: terreno, vuelos, arranque del muro en medianería y sus vigas centradoras; un muro que encierra un recinto (un núcleo) puede llevar una zapata común a todo él (comun: { vuelo }), como sólido rígido; con un muro en «piezas», también la suya.",
@@ -408,6 +417,7 @@ export async function llamar(nombre: string, a: Record<string, unknown> = {}): P
     case "planos":
     case "seleccion":
     case "comprobar":
+    case "justificar":
     case "armar":
     case "faldones":
     case "fachadas":
@@ -417,7 +427,7 @@ export async function llamar(nombre: string, a: Record<string, unknown> = {}): P
       const f = absoluta(a.proyecto, "proyecto");
       if (typeof f !== "string") return fallo(f.error);
       // Las piezas de comprobar y armar: pilares o vigas (`pilares`, el nombre de antes de CO2)
-      const pilares = nombre === "comprobar" || nombre === "armar" || nombre === "balastos" ? [...(Array.isArray(a.piezas) ? a.piezas : []), ...(Array.isArray(a.pilares) ? a.pilares : [])].map(String) : [];
+      const pilares = nombre === "comprobar" || nombre === "justificar" || nombre === "armar" || nombre === "balastos" ? [...(Array.isArray(a.piezas) ? a.piezas : []), ...(Array.isArray(a.pilares) ? a.pilares : [])].map(String) : [];
       const pos = [f, ...(nombre === "consultar" ? [String(a.consulta ?? ""), ...(typeof a.id === "string" ? [a.id] : [])] : []), ...pilares];
       const exacto = a.exacto === true;
       const r = await orden(argv(nombre, { ...a, exacto: false }, pos), dirname(f));

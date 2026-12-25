@@ -27,6 +27,8 @@ describe("las fórmulas de una justificación", () => {
   it("un valor negativo o en potencia de diez va entre paréntesis dentro de un producto", () => {
     const v = { a: -2.5, b: 1.23e-5 };
     expect(escribir(leer("3*a*b"), (id) => cifra(con(v)(id)))).toBe("3 · (−2,5) · (1,23·10^{−5})");
+    // Un símbolo que ya es una resta, también
+    expect(escribir(leer("s*e"), (id) => ({ s: "s", e: "a − b" })[id]!)).toBe("s · (a − b)");
   });
 
   it("lo que no se entiende es un error, no otra cosa", () => {

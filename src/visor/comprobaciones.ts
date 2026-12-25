@@ -110,8 +110,16 @@ export interface ObraZapatas {
 }
 const OBRA_ZAPATAS = new WeakMap<Sesion, ObraZapatas>();
 
+/** Lo que hace falta para comprobar sin sesión (la CLI): las consultas y lo de la obra. */
+export interface ComprobacionSuelta {
+  q: Consultas;
+  datosArmado: DatosArmado | undefined;
+  obraZapatas: ObraZapatas;
+}
+
 /** Lo de la obra con lo que se comprueban las zapatas: lo último que llegó en un pedido o, si no, lo del proyecto abierto. */
-export function obraZapatasDe(s: Sesion): ObraZapatas {
+export function obraZapatasDe(s: Sesion | ComprobacionSuelta): ObraZapatas {
+  if ("obraZapatas" in s) return s.obraZapatas;
   const o = OBRA_ZAPATAS.get(s);
   if (o) return o;
   return obraZapatasDeObra(s.proyecto.obra);
@@ -1307,7 +1315,7 @@ export function* pasosFichas(q: Consultas, tipo: "pilares" | "vigas", ids: reado
 type AlDia = Resultado<{ fichas: FichaComprobacion[]; diagnosticos: Diagnostico[]; comprobadas: number }>;
 
 /** Lo comprobado de un tipo con el armado dado, de la caché donde vale: las fichas de todas sus piezas, en el orden del modelo. */
-export function alDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): AlDia {
+export function alDia(s: Sesion | ComprobacionSuelta, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): AlDia {
   return agotar(pasosAlDia(s, tipo, armado));
 }
 
@@ -1338,7 +1346,7 @@ function faltanQ(q: Consultas, tipo: TipoComprobacion, armado: ArmadoProyecto | 
  * la sesión al empezar; lo comprobado entra en la caché al acabar (si se deja a medias, quedan las
  * demandas de las piezas ya hechas, que es lo que más tarda).
  */
-export function* pasosAlDia(s: Sesion, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): Generator<Paso, AlDia> {
+export function* pasosAlDia(s: Sesion | ComprobacionSuelta, tipo: TipoComprobacion, armado: ArmadoProyecto | undefined): Generator<Paso, AlDia> {
   const q = s.q;
   if (!q) return no("visor/sin-resultados", "No hay resultados de esta huella.");
   return yield* pasosAlDiaQ(q, tipo, armado, s.datosArmado, obraZapatasDe(s));
@@ -1628,16 +1636,15 @@ function diagnosticosEncepados(s: Sesion, fichas: readonly FichaComprobacion[], 
   return [...(empuje ? [empuje] : []), ...avisosConjunto(s.q, armado, obraDeDatos(s.datosArmado, obraZapatasDe(s)), suyos.map((f) => ({ pilar: f.pieza, ...(f.geometria.tipo === "encepado" && f.geometria.contorno ? { contorno: f.geometria.contorno as [number, number][] } : {}) })))];
 }
 
-/** La ficha de una parte (pedido `comprobacion`): todas sus filas. */
 /** Las comprobaciones que dependen de los esfuerzos, de cada tipo (`AGOTAMIENTO` de su módulo); las demás son reglas de armado. */
 const DE_ESFUERZOS: Record<TipoComprobacion, readonly RegExp[]> = {
   pilares: [AG_PILARES],
-  vigas: [AG_VIGAS],
+  vigas: [AG_VIGAS, /\/sup-empotramiento$/],
   losas: [AG_LOSAS],
   punzonamiento: [AG_PUNZONAMIENTO],
-  muros: [AG_MUROS],
+  muros: [AG_MUROS, /^dintel\/.*\/(tirante-|biela$|cercos$|anclaje-)/],
   escaleras: [/\/(bending|shear|cracking)$/, /^losa\/(sujeta|sismo-|flecha-)/, /^murete\/compresion\//],
-  zapatas: [AG_ZAPATAS, AG_CORRIDAS, AG_VIGAS],
+  zapatas: [AG_ZAPATAS, AG_CORRIDAS, AG_VIGAS, /^deslizamiento-giro$/],
   encepados: [/^(micropilote-|horizontal$|momento-lado$|strut-|node-column$|tie-steel|anchorage|top-steel|stirrups-v|traccion-|largo-|arranque-muro$)/, AG_VIGAS],
 };
 const conReglas = (tipo: TipoComprobacion, f: FichaComprobacion): FichaComprobacion => ({
@@ -1646,7 +1653,8 @@ const conReglas = (tipo: TipoComprobacion, f: FichaComprobacion): FichaComprobac
   filas: f.filas.map((x) => (x.informativa || f.origen === "fabrica" || DE_ESFUERZOS[tipo].some((r) => r.test(x.id)) || (tipo === "escaleras" && AG_VIGAS.test(x.id.replace(/^viga\//, ""))) ? x : { ...x, regla: true as const })),
 });
 
-export function datosComprobacion(s: Sesion, tipo: TipoComprobacion, clave: string, armado: ArmadoProyecto | undefined): Resultado<FichaComprobacion> {
+/** La ficha de una parte (pedido `comprobacion`): todas sus filas. */
+export function datosComprobacion(s: Sesion | ComprobacionSuelta, tipo: TipoComprobacion, clave: string, armado: ArmadoProyecto | undefined): Resultado<FichaComprobacion> {
   const r = alDia(s, tipo, armado);
   if (!r.valido) return r;
   const guardada = r.valor.fichas.find((x) => x.clave === clave);
@@ -1678,7 +1686,7 @@ export interface DatosJustificacion extends Justificacion {
   fila: FilaModulo;
 }
 
-export function datosJustificacion(s: Sesion, tipo: TipoComprobacion, clave: string, pedida: FilaPedida, armado: ArmadoProyecto | undefined): Resultado<DatosJustificacion> {
+export function datosJustificacion(s: Sesion | ComprobacionSuelta, tipo: TipoComprobacion, clave: string, pedida: FilaPedida, armado: ArmadoProyecto | undefined): Resultado<DatosJustificacion> {
   const f = datosComprobacion(s, tipo, clave, armado);
   if (!f.valido) return f;
   const iguales = f.valor.filas.filter((x) => x.id === pedida.id && x.lugar === pedida.lugar && x.s === pedida.s && x.comb === pedida.comb && x.trozo === pedida.trozo);

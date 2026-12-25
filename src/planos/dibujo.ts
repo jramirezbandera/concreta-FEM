@@ -63,8 +63,18 @@ export const CAPAS = {
   simbolos: { nombre: "EST-SIMBOLOS", color: 7, pluma: 0.13 },
   borrador: { nombre: "EST-BORRADOR", color: 9, pluma: 0.05, gris: 0.86 },
 } as const satisfies Record<string, DefCapa>;
-export type Capa = keyof typeof CAPAS;
-export const defCapa = (c: Capa): DefCapa => CAPAS[c];
+/** Las de una hoja de comprobación (`src/hojas/`), que sólo va a PDF. */
+const CAPAS_HOJA = {
+  hojaTexto: { nombre: "Texto", color: 7, pluma: 0.13 },
+  hojaGris: { nombre: "Texto secundario", color: 8, pluma: 0.13, gris: 0.38 },
+  hojaFilete: { nombre: "Filetes", color: 8, pluma: 0.1, gris: 0.72 },
+  hojaFondo: { nombre: "Fondos", color: 9, pluma: 0.1, gris: 0.93 },
+  hojaComprimido: { nombre: "Hormigón comprimido", color: 9, pluma: 0.1, gris: 0.8 },
+  hojaDibujo: { nombre: "Dibujos", color: 7, pluma: 0.2 },
+  hojaTrazos: { nombre: "Fibra neutra", color: 7, pluma: 0.13, linea: "trazos" },
+} as const satisfies Record<string, DefCapa>;
+export type Capa = keyof typeof CAPAS | keyof typeof CAPAS_HOJA;
+export const defCapa = (c: Capa): DefCapa => (c in CAPAS ? CAPAS[c as keyof typeof CAPAS] : CAPAS_HOJA[c as keyof typeof CAPAS_HOJA]);
 
 /** Los tipos de línea, en mm de papel: trazo, hueco, trazo, hueco… */
 export const TRAZOS: Record<"eje" | "trazos", number[]> = { eje: [8, 1.5, 1, 1.5], trazos: [2, 1] };
@@ -174,7 +184,7 @@ export interface PorticoLamina {
 export interface Lamina {
   id: string;
   /** El apartado del juego al que pertenece. */
-  tipo: "generales" | "replanteo" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros" | "escaleras" | "detalles";
+  tipo: "generales" | "replanteo" | "forjados" | "porticos" | "pilares" | "cimentacion" | "muros" | "escaleras" | "detalles" | "hoja";
   /** La planta que dibuja (la primera, si son varias) y todas las suyas. */
   planta?: string;
   plantas?: string[];

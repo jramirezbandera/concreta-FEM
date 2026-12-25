@@ -1829,7 +1829,12 @@
   - **Corregido (JU3-1):** un pilar con cercos de otro diámetro en el pie o la cabeza se comprobaba a tracción y a torsión con las barras de la primera sección.
   - **JU4, las losas y las zapatas aisladas, el mismo día** (§9).
   - **JU5, lo demás, el mismo día** (§10): el acero, la madera, las viguetas y las chapas, los muros de hormigón y de fábrica, toda la cimentación, los encepados y las escaleras.
-  - **Sin desarrollo:** el incendio. Sigue JU6 (la hoja de la pieza en PDF y en `fem`). Los bancos de Chrome no se han pasado.
+  - **Sin desarrollo:** el incendio. Los bancos de Chrome no se han pasado.
+- **2026-12-25: JU6 hecho, la hoja en PDF de cada pieza** (`docs/fem3d/justificacion.md` §11). El cálculo no cambia.
+  - **«Hoja en PDF»** en el banco de armado de Comprobación y `fem justificar` (también en el MCP; con `--pasos`, el desarrollo en la respuesta): la tabla de sus comprobaciones y el desarrollo de la que manda de cada clase, o de todas.
+  - **`src/hojas/`** (puro) la compone y el PDF es el de los planos. Un carácter que su letra no tiene es un error: se cambia en `SIN_LETRA` (`flujo.ts`).
+  - **Quien añada una comprobación que dependa de los esfuerzos** la pone en `DE_ESFUERZOS` (`src/visor/comprobaciones.ts`): si no, sale como regla de armado y no se desarrolla.
+  - **Por confirmar por el usuario:** JU6-a, que por defecto vaya sólo la que manda de cada clase. Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

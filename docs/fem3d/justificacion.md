@@ -67,7 +67,7 @@ PDF como anejo.
 - **JU4. Losas y zapatas.**
 - **JU5. Lo demás:** acero, madera, muros, fábrica, zapatas combinadas y corridas, vigas de cimentación, encepados y
   escaleras.
-- **JU6. La hoja de la pieza,** su PDF y `fem justificar` (también en el MCP).
+- **JU6. La hoja de la pieza,** su PDF y `fem justificar` (también en el MCP). Hecha (§11).
 
 ## 5. Dificultades
 
@@ -242,3 +242,34 @@ el worker por su lado, y al desplegar una fila decía que había cambiado. Se pi
 - en una escalera, el momento mínimo de arriba en los apoyos, que no es el de esa sección (el desarrollo lo dice), y lo del sismo.
 
 **No hecho:** los bancos de Chrome y el incendio, que va aparte del «cumple». Una sección a prueba tampoco lo enseña hasta que se usa.
+
+## 11. JU6, la hoja de la pieza, hecho el 2026-12-25
+
+El cálculo y las comprobaciones no cambian. La hoja es lo que se ve en Comprobación, en páginas A4: para revisarla con
+calma, imprimirla o llevarla de anejo.
+
+- **Qué lleva:** la pieza con su armado, su sección a escala (pilares y vigas) y si cumple; lo que queda sin comprobar;
+  la tabla de sus comprobaciones; y el desarrollo de cada una, con la misma forma que en pantalla (§3), sus tablas y sus
+  dibujos. Al pie, la nota del periodo de validación y la huella del modelo.
+- **Dos alcances** (`filasDeHoja`, `src/visor/hojas.ts`): **con las que mandan** (por defecto), de cada clase de
+  comprobación la peor, y todas las que no cumplen; o **con todas**. La clase no distingue zonas de una viga, tramos,
+  machones ni dinteles de un muro. Las reglas de armado van en la tabla y sólo se desarrollan si no cumplen (JU-b).
+  Un vano de viga son unas 12 páginas, o 25 con todas; un pilar, 15; un muro con huecos, 22.
+- **En la app:** «Hoja en PDF», en la cabecera del banco de armado. La hace el worker (pedido `hojas`, una tarea con su
+  avance) en décimas de segundo.
+- **`fem justificar proyecto.json pieza…`** y la herramienta `justificar` del MCP: una o varias piezas, en la carpeta
+  «hojas» junto al proyecto; `--tipo`, `--todas`, `--salida` y `--pasos`, que da el desarrollo también en la respuesta,
+  para que el agente explique una pieza sin sacar nada de memoria.
+- **Cómo está hecha:** `src/hojas/` (puro). `flujo.ts` escribe de arriba abajo con subíndices, parte las líneas y pasa de
+  página; `hoja.ts` compone; el PDF es el de los planos, con su letra. **Un carácter que la letra no tiene es un error**,
+  no un hueco: se cambia en `SIN_LETRA` («‰», «por mil»). Los textos de la app que usa también la hoja (`fmt`,
+  `textoApp`) están ahora en `src/visor/textos.ts`.
+- **Corregido de paso, también en la app:** el ancho de fisura se escribía sin los paréntesis de (ε_sm − ε_cm); y los
+  tirantes, bielas y cercos de los dinteles de gran canto, el momento mínimo en los apoyos de las vigas y el
+  deslizamiento con giro de las zapatas salían como «regla de armado», cuando dependen de los esfuerzos.
+- **Validación** (`src/hojas/`): en hormigón, acero, madera, losas, punzonamiento, muros, zapatas, corridas, encepados y
+  escaleras, cada paso está escrito con su valor, nada se sale de los márgenes ni se pisa y el PDF sale con los mismos
+  bytes cada vez; la CLI, el pedido del worker y el botón, con sus pruebas. Mirada a mano en vigas, pilares, muros y losas.
+- **No hace:** la hoja de toda una pestaña de una vez desde la app (con `fem justificar`, dando las piezas), el
+  incendio, ni el dibujo de la armadura de losas, muros y zapatas.
+- **Por confirmar por el usuario:** JU6-a, que por defecto vaya sólo la que manda de cada clase.

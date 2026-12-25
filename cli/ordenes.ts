@@ -28,7 +28,10 @@ import { juegoPlanos } from "../src/planos/juego.ts";
 import { pdfLaminas } from "../src/planos/pdf.ts";
 import { desempaquetarResultados, empaquetarResultados, type CabeceraResultados } from "../src/agente/resultados.ts";
 import { revisar, type Revision } from "../src/agente/revision.ts";
-import { comprobacionesInforme, obraZapatasDeObra } from "../src/visor/comprobaciones.ts";
+import type { Justificacion } from "../src/comprobaciones/justificar/index.ts";
+import { sinMarcas } from "../src/comprobaciones/justificar/expresion.ts";
+import { alDia, comprobacionesInforme, obraZapatasDeObra, TIPOS_COMPROBACION, type ComprobacionSuelta, type TipoComprobacion } from "../src/visor/comprobaciones.ts";
+import { letrasHojas, pasosHojas, pdfHojas, type PiezaHoja } from "../src/visor/hojas.ts";
 import { CAMPOS, conjuntoPorDefecto, escalaDeTexto, escenaASvg, esfuerzoDeVista, necesitaCalculo, nombreFigura, propositoDe, ResultadosRender, VISTAS, vistaArmado, vistaAxiles, vistaBandas, vistaCampo, vistaReacciones, vistaCargas, vistaDiagnosticos, vistaDiagramas, vistaMalla, vistaModelo, vistaMuro, vistaMurosPlanta, type MagnitudMuro, type Armadura, type Campo, type Envolvente, type Escena, type Vista } from "../src/agente/render/index.ts";
 import { sensatezPrevia } from "../src/agente/sensatez.ts";
 import { importarDxf, type OpcionesImportar } from "../src/agente/importarDxf.ts";
@@ -100,7 +103,7 @@ export interface Argumentos {
 }
 
 const BANDERAS_CON_VALOR = new Set(["modelo", "situacion", "combinacion", "caso", "planta", "tipo", "top", "objeto", "losa", "muro", "cifras", "vista", "escala", "armadura", "envolvente", "salida", "capa-pilares", "capa-losas", "capa-ejes", "unidades", "planta-losas", "material", "espesor", "lado-maximo", "nombre", "tolerancia", "ancho", "canto", "balastos", "formato", "cajetin"]);
-const BANDERAS_SIN_VALOR = new Set(["exacto", "casos", "recalcular", "todos", "estaciones", "ayuda", "escribir"]);
+const BANDERAS_SIN_VALOR = new Set(["exacto", "casos", "recalcular", "todos", "todas", "pasos", "estaciones", "ayuda", "escribir"]);
 
 export function analizarArgumentos(argv: readonly string[]): Argumentos | { error: string } {
   const [orden = "ayuda", ...resto] = argv;
@@ -165,6 +168,10 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
       vano de viga, por forjado de viguetas (las de hormigón, con armado.viguetas; los de chapa colaborante, con armado.chapas), por losa, por unión de pilar y losa y por zapata, si cumple, su aprovechamiento y la fila y la combinación que
       mandan; las escaleras, con armado.escaleras: su losa, su murete y la viga de su rellano; con una o más piezas, todas sus filas. Una pieza sin armado no cumple (por defecto lista los --top peores tramos y los
       --top peores vanos, 10; con --todos, todos)
+  fem justificar <proyecto.json> pieza… [--tipo pilares|vigas|losas|punzonamiento|muros|escaleras|zapatas|encepados] [--todas] [--pasos] [--salida hoja.pdf] [--recalcular]
+      la hoja en PDF de unas piezas (o de una parte, «V1/0»), en la carpeta «hojas» junto al proyecto: sus comprobaciones y el desarrollo paso a paso
+      de la que manda de cada clase y de las que no cumplen (con --todas, de todas): de qué hipótesis sale lo que se solicita y cómo sale lo que aguanta.
+      --pasos: el desarrollo, también en la respuesta. En «vigas» van las barras y los forjados de viguetas
   fem armar <proyecto.json> [pieza…] [--tipo pilares|vigas|viguetas|losas|muros|punzonamiento|zapatas|encepados|escaleras] [--top N] [--todos] [--escribir] [--recalcular]
       propone el armado de cada tramo de pilar, de cada vano de viga, de las viguetas de hormigón de cada forjado (en uno de chapa colaborante, sus puntales, su malla y sus negativos), de cada losa y su punzonamiento, y la zapata de cada pilar (lado,
       canto y parrillas, con su posición del proyecto; las aisladas que se pisan con sus pilares alineados, unidas en una combinada):
@@ -717,6 +724,8 @@ export async function ejecutar(argv: readonly string[]): Promise<Salida> {
     case "comprobar":
     case "armar":
       return comprobarOrden(a, mal, orden === "armar");
+    case "justificar":
+      return justificarOrden(a, mal);
     case "balastos":
       return balastosOrden(a, mal);
     case "seleccion": {
@@ -864,6 +873,112 @@ function alinearOrden(a: Argumentos, mal: (m: string) => Salida): Salida {
  * El punzonamiento (CO4) va con el armado de las losas: el del proyecto o, al armar, el que se acaba
  * de proponer. Con un pilar dado, además de sus tramos, su punzonamiento y su zapata (CO5).
  */
+/** Un desarrollo, en renglones: «MRd = Fc·(d − zc) = 185,8·… = 80,48 kN·m (CE Anejo 19 §6.1)». */
+function pasosEnTexto(j: Justificacion): string[] {
+  const r: string[] = [];
+  if (j.solicitacion) {
+    const s = j.solicitacion;
+    r.push(`De dónde sale (${s.comb}, ${s.donde}): ${s.columnas.map((c, i) => `${c.nombre} = ${Number(s.suma[i]!.toPrecision(6))}${s.amplitud ? ` ± ${Number(s.amplitud[i]!.toPrecision(6))}` : ""} ${c.unidad}`).join(", ")}`);
+    for (const h of s.hipotesis) r.push(`  ${h.caso} × ${Number(h.factor.toPrecision(4))}${h.segundoOrden !== undefined ? ` × ${Number(h.segundoOrden.toPrecision(4))}` : ""}: ${h.productos.map((p) => Number(p.toPrecision(6))).join(", ")}`);
+  }
+  for (const b of j.bloques) {
+    r.push(`${b.titulo}:`);
+    for (const p of b.pasos) r.push(`  ${sinMarcas([p.simbolo, p.formula, p.sustitucion, `${p.valor}${p.unidad ? ` ${p.unidad}` : ""}`].filter(Boolean).join(" = "))}${p.articulo ? ` (${p.articulo})` : ""}${p.que ? ` · ${sinMarcas(p.que)}` : ""}`);
+  }
+  if (j.limita) r.push(`Limita ${j.limita}.`);
+  if (j.sinDesarrollo) r.push("Sin desarrollo paso a paso.");
+  return r;
+}
+
+/** `fem justificar` (JU6, `docs/fem3d/justificacion.md` §11): la hoja en PDF de unas piezas. */
+async function justificarOrden(a: Argumentos, mal: (m: string) => Salida): Promise<Salida> {
+  const orden = "justificar";
+  const l = leer(orden, a.posicionales[0]);
+  if ("codigo" in l) return l;
+  const ids = a.posicionales.slice(1);
+  if (!ids.length) return mal("fem justificar necesita al menos una pieza (un pilar, una viga, una losa, un muro…).");
+  const tipo = a.banderas.get("tipo")?.[0];
+  if (tipo !== undefined && !(TIPOS_COMPROBACION as readonly string[]).includes(tipo)) return mal(`--tipo tiene que ser ${TIPOS_COMPROBACION.join(", ")}`);
+  const errores = [...comprobarArmado(l.proyecto.armado, l.proyecto.modelo), ...comprobarObra(l.proyecto.obra, l.proyecto.modelo)].filter((d) => d.severidad === "error");
+  if (errores.length) return { codigo: CODIGO.errores, json: { orden, ok: false, ...listaDiagnosticos(errores) } };
+  const r = await calculado(orden, l, a.banderas.has("recalcular"));
+  if ("codigo" in r) return r;
+  const suelta: ComprobacionSuelta = { q: consultasDe(l, r), datosArmado: l.proyecto.obra?.armado, obraZapatas: obraZapatasDeObra(l.proyecto.obra) };
+  // Los tipos en los que puede salir cada pieza: comprobar uno son todas sus piezas
+  const m = l.proyecto.modelo;
+  const hay = (xs: readonly { id: string }[] | undefined, id: string) => (xs ?? []).some((x) => x.id === id);
+  const tiposDe = (pieza: string): readonly TipoComprobacion[] => {
+    const id = pieza.split("/")[0]!;
+    if (hay(m.pilares, id)) return ["pilares", "punzonamiento", "zapatas", "encepados"];
+    if (hay(m.vigas, id) || hay(m.barras, id) || hay(m.panos, id)) return ["vigas"];
+    if (hay(m.losas, id)) return ["losas"];
+    if (hay(m.muros, id)) return ["muros", "punzonamiento", "zapatas", "encepados"];
+    if (hay(m.escaleras, id)) return ["escaleras"];
+    return ["zapatas", "encepados", "punzonamiento"];
+  };
+  const tipos = TIPOS_COMPROBACION.filter((t) => (tipo === undefined || t === tipo) && ids.some((id) => tiposDe(id).includes(t)));
+  const piezas: PiezaHoja[] = [];
+  const vistas = new Set<string>();
+  const diagnosticos: Diagnostico[] = [];
+  for (const t of tipos) {
+    const x = alDia(suelta, t, l.proyecto.armado);
+    if (!x.valido) return { codigo: CODIGO.errores, json: { orden, ok: false, huella: r.compilacion.huella, ...listaDiagnosticos(x.diagnosticos) } };
+    for (const f of x.valor.fichas) {
+      const suyas = ids.filter((id) => f.pieza === id || f.clave === id || f.clave.split(/[/:]/).includes(id));
+      if (!suyas.length) continue;
+      for (const id of suyas) vistas.add(id);
+      if (f.filas.length) piezas.push({ tipo: t, clave: f.clave });
+      else if (f.origen === "sin-armado") diagnosticos.push({ codigo: "justificar/sin-armado", severidad: "aviso", mensaje: `${f.pieza} · ${f.parte} no tiene armado: no hay nada que justificar (en ${t}).`, ids: [f.pieza] });
+    }
+  }
+  const ajenas = ids.filter((id) => !vistas.has(id));
+  if (ajenas.length) return { codigo: CODIGO.errores, json: { orden, ok: false, huella: r.compilacion.huella, ...listaDiagnosticos([{ codigo: "consulta/no-existe", severidad: "error", mensaje: `No hay ninguna comprobación de ${ajenas.map((x) => `«${x}»`).join(", ")}${tipo ? ` en ${tipo}` : ""}.`, ids: ajenas }]) } };
+  if (!piezas.length) return { codigo: CODIGO.errores, json: { orden, ok: false, huella: r.compilacion.huella, ...listaDiagnosticos(diagnosticos.map((d) => ({ ...d, severidad: "error" as const }))) } };
+  const g = pasosHojas(suelta, piezas, a.banderas.has("todas") ? "todas" : "mandan", l.proyecto.armado);
+  let x = g.next();
+  while (!x.done) x = g.next();
+  const { hojas } = x.value;
+  diagnosticos.push(...x.value.diagnosticos);
+  const pdf = pdfHojas(hojas, await letrasHojas(), { ...(l.proyecto.nombre ? { obra: l.proyecto.nombre } : {}), huella: r.compilacion.huella });
+  const limpio = (t: string) => t.replace(/[^\p{L}\p{N}.,_-]+/gu, "-");
+  const fichero = a.banderas.get("salida")?.[0] ? resolve(a.banderas.get("salida")![0]!) : join(dirname(l.ruta), "hojas", `${basename(l.ruta).replace(/\.json$/i, "")}-${ids.length > 4 ? `${ids.length}-piezas` : limpio(ids.join("-"))}.pdf`);
+  if (!/\.pdf$/i.test(fichero)) return mal("--salida tiene que ser un fichero .pdf");
+  mkdirSync(dirname(fichero), { recursive: true });
+  writeFileSync(fichero, pdf.bytes);
+  const pasos = a.banderas.has("pasos");
+  return {
+    codigo: CODIGO.bien,
+    json: {
+      orden,
+      ok: true,
+      huella: r.compilacion.huella,
+      fichero: rel(fichero),
+      paginas: pdf.paginas,
+      piezas: hojas.map((h) => ({
+        tipo: h.tipo,
+        clave: h.ficha.clave,
+        pieza: `${h.ficha.pieza} · ${h.ficha.parte}`,
+        cumple: h.ficha.cumple,
+        aprovechamiento: h.ficha.aprovechamiento,
+        ...(h.ficha.pendientes.length ? { pendientes: h.ficha.pendientes } : {}),
+        comprobaciones: h.total,
+        desarrolladas: h.desarrolladas.map(({ fila: f, justificacion: j }) => ({
+          id: f.id,
+          descripcion: f.descripcion,
+          articulo: f.articulo,
+          ...(f.valor ? { valor: f.valor } : {}),
+          ...(f.limite ? { limite: f.limite } : {}),
+          aprovechamiento: f.aprovechamiento,
+          ...(f.comb ? { comb: f.comb } : {}),
+          ...(f.lugar ? { lugar: f.lugar } : {}),
+          ...("error" in j ? { error: j.error } : pasos ? { pasos: pasosEnTexto(j) } : {}),
+        })),
+      })),
+      ...listaDiagnosticos(diagnosticos),
+    },
+  };
+}
+
 async function comprobarOrden(a: Argumentos, mal: (m: string) => Salida, armar: boolean): Promise<Salida> {
   const orden = armar ? "armar" : "comprobar";
   const l = leer(orden, a.posicionales[0]);

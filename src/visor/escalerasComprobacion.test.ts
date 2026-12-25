@@ -19,6 +19,7 @@ import { iniciarNucleo } from "../nucleo/index.ts";
 import { Atendedor } from "./atender.ts";
 import { clasesSolido, vistaAlzadoComprobacion } from "./comprobacionVistas.ts";
 import { comprobacionesInforme, type DatosArmar, type DatosComprobaciones, type FichaComprobacion } from "./comprobaciones.ts";
+import type { PdfHojas } from "./hojas.ts";
 import type { Pedido } from "./protocolo.ts";
 import type { Solido } from "./solido.ts";
 import type { Sesion } from "./sesion.ts";
@@ -82,6 +83,9 @@ describe("ES3: las escaleras en el worker", () => {
     expect(f.cumple).toBe(true);
     expect(f.filas.map((y) => [y.id, y.aprovechamiento])).toEqual(x.filas!.map((y) => [y.id, y.aprovechamiento]));
     expect(f.geometria).toMatchObject({ tipo: "escaleras", fck: 25, fyk: 500, pisos: [{ abajo: "P0", arriba: "P1", alto: 3 }, { abajo: "P1", arriba: "P2", alto: 3 }] });
+    // JU6: su hoja en PDF
+    const h = await pedir<PdfHojas>({ tipo: "hojas", de: "escaleras", claves: ["ES1"], alcance: "todas", armado: propuesto.armado });
+    expect([h.paginas > 5, new TextDecoder().decode(h.bytes.slice(0, 5))]).toEqual([true, "%PDF-"]);
     // Las reglas de armado van aparte de lo que sale de un esfuerzo
     const regla = (re: RegExp) => f.filas.filter((y) => re.test(y.id)).map((y) => !!y.regla);
     expect(new Set(regla(/bending|shear|cracking|flecha|murete\/compresion/))).toEqual(new Set([false]));
