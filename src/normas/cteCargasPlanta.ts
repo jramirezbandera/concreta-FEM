@@ -51,7 +51,7 @@ export interface PermanentePlanta {
 }
 
 export const PERMANENTES_PLANTA: readonly PermanentePlanta[] = [
-  { clave: "solado", nombre: "Solado sobre plastón", q: 1, en: "planta", descripcion: "Pavimento de madera, cerámico o hidráulico sobre plastón; grueso total de menos de 8 cm (tabla C.5)" },
+  { clave: "solado", nombre: "Solado sobre mortero", q: 1, en: "planta", descripcion: "Pavimento de madera, cerámico o hidráulico sobre capa de mortero; grueso total de menos de 8 cm (tabla C.5)" },
   { clave: "tabiqueria", nombre: "Tabiquería", q: 1, en: "planta", descripcion: "En viviendas, 1,0 kN por m² de superficie construida (art. 2.1-3)" },
   { clave: "lamina", nombre: "Lámina o moqueta", q: 0.5, en: "planta", descripcion: "Lámina pegada o moqueta; grueso total de menos de 3 cm (tabla C.5)" },
   { clave: "piedra", nombre: "Piedra o peldañeado", q: 1.5, en: "planta", descripcion: "Placas de piedra, o peldañeado; grueso total de menos de 15 cm (tabla C.5)" },

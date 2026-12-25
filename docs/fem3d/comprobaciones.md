@@ -2184,3 +2184,9 @@ De la prueba de uso «casa 1»: un porche con un faldón al 30 % cuyo empuje rec
 **CO2-o, confirmada por el usuario el 2026-12-25.** Sustituye a la parte lateral de CO2-h.
 
 **Las zapatas de ese modelo:** sólo 4 de los 12 pilares tenían propuesta porque la tensión admisible estaba a 20 kPa (0,2 kg/cm²). Por debajo de 50 kPa se avisa de la unidad (`avisoTension`, `comprobacion/tension-admisible-baja`), en Datos de la obra y en Comprobación, y el motivo de cada zapata la dice. Zapata, Zapata corrida y Encepado van también en el 3D: un clic en el pilar o en el muro (en una medianera, en la cara del lindero) o una ventana (`cimentacion3d.test.ts`).
+
+### 8.65 «Proponer», en la barra (2026-12-25)
+
+De la prueba de uso: con la tensión admisible cambiada, parecía que había que volver a proponer las zapatas de una en una. «Todo» ya estaba, pero sólo encima de la tabla de «Comprobaciones», y desde «Armado» no se veía.
+
+**«Proponer ▾» en la barra de Comprobación,** desde cualquier pestaña: todo el tipo que se mira (pregunta antes de sustituir y respeta lo fijado), lo que falta en él o lo que falta en toda la obra. Pasa a la tabla, donde se dice lo propuesto. El botón no cambia de ancho mientras se propone: con el «Proponiendo…» de antes la vista parpadeaba (§8.16). El cálculo y lo propuesto no cambian.

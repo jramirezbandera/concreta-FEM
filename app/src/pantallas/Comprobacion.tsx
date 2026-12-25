@@ -4,7 +4,8 @@
  *
  * - **El armado viene propuesto** (§8.14): al entrar con un cálculo, lo que no tiene armado recibe el
  *   de las tablas (el primero que cumple), en toda la obra, una vez por cálculo; es un paso de deshacer.
- *   «Proponer» lo vuelve a pedir: en lo que falta, en todo el tipo, en la pieza o en toda la obra.
+ *   «Proponer» lo vuelve a pedir: en la barra, en todo el tipo, en lo que falta o en toda la obra; en el
+ *   banco, en su pieza.
  * - Abajo, la tabla del tipo elegido: una fila por tramo, vano, losa o unión de pilar y losa, con su
  *   armado, el aprovechamiento, la comprobación que manda y su combinación. Un clic elige la pieza
  *   en las vistas; doble clic (o Intro) abre su armado.
@@ -24,7 +25,7 @@
  * llaman a lo que da la orden de comprobar del agente. El armado va en cada pedido.
  */
 import { TablaEnColumnas } from "../componentes/TablaEnColumnas.tsx";
-import { Lock } from "lucide-react";
+import { ChevronDown, Lock, Wand2 } from "lucide-react";
 import { startTransition, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import type { ArmadoProyecto } from "../../../src/agente/armaduraBase.ts";
 import { avisoTension, type ObraProyecto } from "../../../src/agente/obra.ts";
@@ -40,7 +41,7 @@ import { COLOR_APROVECHAMIENTO, obraZapatasDeObra, PIEZA_MICROPILOTE, type Datos
 import { CLASES } from "../../../src/visor/comprobacionVistas.ts";
 import type { PiezasArmadas } from "../../../src/visor/armaduras3d.ts";
 import type { TipoElegible } from "../../../src/visor/protocolo.ts";
-import { ALTO_DOCK_MINIMIZADO, altoMedioDock, Chip, Disposicion, Herramienta, Segmentado, Separador } from "../armazon/Disposicion.tsx";
+import { ALTO_DOCK_MINIMIZADO, altoMedioDock, Chip, Disposicion, Herramienta, MenuFlotante, Segmentado, Separador } from "../armazon/Disposicion.tsx";
 import { Situacion } from "../armazon/Situacion.tsx";
 import { corta, NavComprobacion } from "./NavComprobacion.tsx";
 import { CuadroPilares } from "./CuadroPilares.tsx";
@@ -141,6 +142,16 @@ const TIPOS: { id: TipoComprobacion; nombre: string; title: string; icono: Icono
 const TIPOS_SIN_ENCEPADOS = TIPOS.filter((t) => t.id !== "encepados");
 /** Una fila en palabras: las corridas y los encepados corridos, por su muro («EC:M2»). */
 const nombreClave = (c: string) => (c.startsWith("EC:") ? `encepado de ${c.slice(3)}` : c.startsWith("ZK:") ? `zapata corrida de ${c.slice(3)}` : c);
+/** Volver a proponerlo todo, en el menú «Proponer» (pregunta antes si ya hay armado). */
+const TODO_EL_TIPO: Record<TipoComprobacion, string> = {
+  pilares: "Todos los pilares…",
+  vigas: "Todas las vigas…",
+  losas: "Todas las losas…",
+  punzonamiento: "Todo el punzonamiento…",
+  muros: "Todos los muros…",
+  zapatas: "Todas las zapatas…",
+  encepados: "Todos los encepados…",
+};
 const PARTE: Record<TipoComprobacion, [string, string]> = {
   pilares: ["tramo", "tramos"],
   vigas: ["vano", "vanos"],
@@ -1735,6 +1746,7 @@ export function ModoComprobacion({
   const tareaArmar = tareas.find((t) => t.pedido.tipo === "armar");
   const tareaTabla = [...tareas].reverse().find((t) => t.pedido.tipo !== "armar");
   const proponerFalta = () => void proponer([tipo], { soloSinArmado: true }, tipo === "punzonamiento" ? "Armado propuesto: punzonamiento sin armadura escrita" : `Armado propuesto: ${varios} sin armado`);
+  const proponerObra = () => void proponer(tiposObra, { soloSinArmado: true }, "Armado propuesto: lo que falta en la obra");
   const proponerTodo = () => void proponer([tipo], {}, `Armado propuesto: ${nombreTipo}`);
   /** CO6-b: «Todo» pregunta antes de sustituir el armado que ya tengan (escrito a mano o propuesto antes). */
   const pedirTodo = () => {
@@ -1750,6 +1762,44 @@ export function ModoComprobacion({
     const peso = (p: ParteComprobada) => (p.cumple ? 0 : 1e9) + (p.aprovechamiento ?? 1e6);
     return [...d.partes].sort((a, b) => peso(b) - peso(a));
   }, [d, peores]);
+
+  /** Desde la barra: con la tabla delante, que es donde se dice lo propuesto (el cuadro de pilares lo dice en el suyo). */
+  const desdeBarra = (f: () => void) => () => {
+    if (!enCuadro) pan.abrirPestana("tabla");
+    f();
+  };
+  // §8.65: volver a proponer, a la vista desde cualquier pestaña. El botón no cambia de ancho mientras se
+  // propone: con «Proponiendo…» aquí, la barra se recolocaba y la vista parpadeaba (§8.16)
+  const menuProponer = !sinArmado && (
+    <>
+      {modo && <Separador />}
+      <MenuFlotante
+        etiqueta="Proponer armado"
+        boton={({ abierto, alternar, ref }) => (
+          <button ref={ref} type="button" className="herr" data-on={abierto} data-menu-proponer aria-haspopup="menu" aria-expanded={abierto} aria-label="Proponer armado" disabled={!ed || ocupado || !activo} title="Proponer armado: volver a pedir el de las tablas, por ejemplo tras cambiar el terreno o un material" onClick={alternar}>
+            <Wand2 size={20} strokeWidth={1.6} />
+            <span>
+              Proponer <ChevronDown size={11} className="inline" aria-hidden="true" />
+            </span>
+          </button>
+        )}
+      >
+        {modo && (
+          <>
+            <button type="button" disabled={faltanDatos} title={faltanDatos ? "Faltan los datos del terreno, en Datos de la obra" : "De nuevo desde cero: sustituye lo que tengan (lo pregunta antes) y respeta lo que ha fijado usted"} onClick={desdeBarra(pedirTodo)}>
+              {TODO_EL_TIPO[tipo]}
+            </button>
+            <button type="button" disabled={faltanDatos} title={faltanDatos ? "Faltan los datos del terreno, en Datos de la obra" : "Lo ya armado se queda"} onClick={desdeBarra(proponerFalta)}>
+              Sólo lo que falta en {nombreTipo}
+            </button>
+          </>
+        )}
+        <button type="button" title="Lo ya armado se queda" onClick={desdeBarra(proponerObra)}>
+          Lo que falta en toda la obra
+        </button>
+      </MenuFlotante>
+    </>
+  );
 
   const herramientas = (
     <>
@@ -1804,6 +1854,7 @@ export function ModoComprobacion({
           )}
         </div>
       )}
+      {menuProponer}
       {!enCuadro && (
         <>
           <Separador />
@@ -1813,7 +1864,7 @@ export function ModoComprobacion({
     </>
   );
 
-  // §8.16: el armado viene propuesto solo, así que volver a pedirlo no va en la barra: va encima de la tabla
+  // Lo mismo que el menú «Proponer» de la barra, encima de la tabla
   const barraProponer = (
     <div role="group" aria-label="Proponer armado" className="barra-proponer" data-barra-proponer>
       <span className="text-[12px] text-text-secondary">Volver a proponer el armado:</span>
@@ -1828,7 +1879,7 @@ export function ModoComprobacion({
         className="btn"
         style={{ height: 24 }}
         disabled={!ed || ocupado || !activo}
-        onClick={() => void proponer(tiposObra, { soloSinArmado: true }, "Armado propuesto: lo que falta en la obra")}
+        onClick={proponerObra}
         title="Lo que falta: propone el armado de lo que no lo tiene; lo ya armado se queda"
       >
         Toda la obra
@@ -2303,8 +2354,8 @@ export function ModoComprobacion({
       }
     >
       <p data-sustituir>
-        {sustituir} de {plural(d?.partes.length ?? 0, uno, varios)} ya {sustituir === 1 ? "tiene" : "tienen"} {tipo === "punzonamiento" ? "armadura de punzonamiento" : "armado"} en el proyecto, escrito a mano o propuesto antes. «Todo» {sustituir === 1 ? "lo" : "los"} sustituye por el de las tablas
-        {tipo === "punzonamiento" ? " y quita la armadura que ya no haga falta" : ""}. Lo que ha fijado usted (el candado) se respeta. Se deshace con Ctrl+Z.
+        {sustituir} de {plural(d?.partes.length ?? 0, uno, varios)} ya {sustituir === 1 ? "tiene" : "tienen"} {tipo === "punzonamiento" ? "armadura de punzonamiento" : "armado"} en el proyecto, escrito a mano o propuesto antes. Se {sustituir === 1 ? "sustituye" : "sustituyen"} por lo que salga ahora de las tablas
+        {tipo === "punzonamiento" ? " y se quita la armadura que ya no haga falta" : ""}. Lo que ha fijado usted (el candado) se respeta. Se deshace con Ctrl+Z.
       </p>
     </Dialogo>
   );

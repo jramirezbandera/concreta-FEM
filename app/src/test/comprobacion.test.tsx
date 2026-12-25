@@ -238,6 +238,29 @@ describe("CO6 · DOM: Comprobación", () => {
     await waitFor(() => expect(reabierto.ediciones.length).toBe(1), { timeout: 180_000 });
   }, 240_000);
 
+  it("§8.65: «Proponer», en la barra: vuelve a proponer todo el tipo desde la pestaña «Armado» y enseña la tabla", async () => {
+    const reg = montar();
+    await waitFor(() => expect(filasTabla().length).toBeGreaterThan(0));
+    fireEvent.click(screen.getByRole("tab", { name: /^Armado/ }));
+    await waitFor(() => expect(document.querySelector("[data-tabla-comprobacion]")).toBeNull());
+    const abrir = () => fireEvent.click(screen.getByRole("button", { name: "Proponer armado" }));
+    abrir();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Todos los pilares…" }));
+    await waitFor(() => expect(reg.ediciones.length).toBe(1), { timeout: 60_000 });
+    expect(reg.pedidos.some((p) => p.tipo === "armar" && p.tipos.join() === "pilares" && !p.soloSinArmado && !p.ids)).toBe(true);
+    // Lo propuesto se lee encima de la tabla
+    await waitFor(() => expect(document.querySelector("[data-propuesta]")!.textContent).toContain("con propuesta"));
+    expect(filasTabla().length).toBeGreaterThan(0);
+    // Con todo ya armado, pregunta antes de sustituir
+    await waitFor(() => expect((screen.getByRole("button", { name: "Proponer armado" }) as HTMLButtonElement).disabled).toBe(false));
+    await waitFor(() => expect(filasTabla().every((tr) => celdas(tr).at(-1) !== "Sin armado")).toBe(true), { timeout: 60_000 });
+    abrir();
+    fireEvent.click(screen.getByRole("menuitem", { name: "Todos los pilares…" }));
+    await waitFor(() => expect(document.querySelector("[data-sustituir]")).not.toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(reg.ediciones.length).toBe(1);
+  }, 240_000);
+
   it("sin armado nada cumple; «Todo» propone y escribe el armado, y la tabla es la del worker con él", async () => {
     const reg = montar();
     const sin = await pedir<DatosComprobaciones>({ tipo: "comprobaciones", de: "pilares" });

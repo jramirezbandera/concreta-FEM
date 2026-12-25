@@ -66,7 +66,7 @@ describe("Cargas por plantas", () => {
     fireEvent.click(screen.getByRole("button", { name: /^CUB/ }), { ctrlKey: true });
     escribir("Sobrecarga de uso de PL1, kN/m²", "2");
     // Las dos elegidas; la cubierta, sin uso escrito, con el de conservación
-    fireEvent.click(screen.getByRole("button", { name: /Solado sobre plastón/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Solado sobre mortero/ }));
     fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
     const l = leido(h.modelo!);
     expect(l.PL1).toEqual([[4, 2], [1, 2]]);
