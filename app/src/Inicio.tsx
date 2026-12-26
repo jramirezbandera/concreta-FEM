@@ -5,7 +5,7 @@
  * de su estructura (`inicio/estampa.ts`); el último, en grande. También abre lo que diga la URL:
  *   ?local=<id>                                          (un proyecto del navegador)
  *   ?proyecto=<url del proyecto en el servidor local>   (se vigila, como una carpeta)
- *   ?ejemplo=<nombre>                                    (uno de EJEMPLOS)
+ *   ?ejemplo=<nombre>                                    (uno de EJEMPLOS o de BASICOS)
  */
 import { useCallback, useEffect, useRef, useState } from "react";
 import { AlertTriangle, ArrowRight, Copy, Download, FolderOpen, History, Loader2, Moon, MoreHorizontal, Plus, Search, Sun, Terminal, Trash2, Upload, X } from "lucide-react";
@@ -32,7 +32,12 @@ import "./inicio/inicio.css";
  * (`src/agente/ejemplosApp.test.ts` lo comprueba). Las escribe `scripts/ejemplos-app.ts` en `ejemplos/app/`;
  * no se tocan a mano.
  */
-export const EJEMPLOS: Record<string, { titulo: string; detalle: string; cargar: () => Promise<string> }> = {
+interface Ejemplar {
+  titulo: string;
+  detalle: string;
+  cargar: () => Promise<string>;
+}
+export const EJEMPLOS: Record<string, Ejemplar> = {
   casa: { titulo: "Casa entre medianeras", detalle: "Hormigón, forjados de viguetas, zapatas de medianera y escalera.", cargar: () => import("../../ejemplos/app/casa.json?raw").then((m) => m.default) },
   vivienda: { titulo: "Vivienda unifamiliar", detalle: "Proyecto real: cubiertas reticulares a dos alturas y pérgola.", cargar: () => import("../../ejemplos/app/vivienda.json?raw").then((m) => m.default) },
   pareadas: { titulo: "Viviendas pareadas con sótano", detalle: "Muro de sótano, losa de cimentación, reticular y cubierta inclinada.", cargar: () => import("../../ejemplos/app/pareadas.json?raw").then((m) => m.default) },
@@ -42,6 +47,23 @@ export const EJEMPLOS: Record<string, { titulo: string; detalle: string; cargar:
   cultural: { titulo: "Centro cultural con graderío", detalle: "Forjado inclinado, vigas peraltadas, escalera en C y micropilotes.", cargar: () => import("../../ejemplos/app/cultural.json?raw").then((m) => m.default) },
   edificio: { titulo: "Edificio de viviendas con garaje", detalle: "El grande: siete plantas, dos portales y rampa de garaje. Tarda más en calcular.", cargar: () => import("../../ejemplos/app/edificio.json?raw").then((m) => m.default) },
 };
+
+/**
+ * Casos básicos, de manual: una viga, un pórtico, una cercha… Su descripción dice qué mirar y cuánto tiene que
+ * dar (`src/agente/ejemplosBasicos.test.ts` lo comprueba). También los escribe `scripts/ejemplos-app.ts`.
+ */
+export const BASICOS: Record<string, Ejemplar> = {
+  vigas: { titulo: "Viga metálica", detalle: "Biapoyada, empotrada y en voladizo: cómo cambia el momento.", cargar: () => import("../../ejemplos/basicos/vigas.json?raw").then((m) => m.default) },
+  continua: { titulo: "Viga continua de hormigón", detalle: "Tres vanos: el armado sigue la gráfica de momentos.", cargar: () => import("../../ejemplos/basicos/continua.json?raw").then((m) => m.default) },
+  portico: { titulo: "Pórtico de nudos rígidos", detalle: "Acero, con carga vertical y un empuje de lado.", cargar: () => import("../../ejemplos/basicos/portico.json?raw").then((m) => m.default) },
+  arriostrado: { titulo: "Estructura arriostrada", detalle: "Cuatro plantas de acero articuladas y sus diagonales.", cargar: () => import("../../ejemplos/basicos/arriostrado.json?raw").then((m) => m.default) },
+  cercha: { titulo: "Cercha metálica", detalle: "16 m de luz: cordones, montantes y diagonales.", cargar: () => import("../../ejemplos/basicos/cercha.json?raw").then((m) => m.default) },
+  nudillo: { titulo: "Cubierta de par y nudillo", detalle: "Madera, con la teja y la nieve en los faldones.", cargar: () => import("../../ejemplos/basicos/nudillo.json?raw").then((m) => m.default) },
+  losa: { titulo: "Losa apoyada en sus lados", detalle: "Trabaja en las dos direcciones; las esquinas se levantan.", cargar: () => import("../../ejemplos/basicos/losa.json?raw").then((m) => m.default) },
+  muro: { titulo: "Muro de contención", detalle: "En ménsula, con el empuje de tierras y su zapata.", cargar: () => import("../../ejemplos/basicos/muro.json?raw").then((m) => m.default) },
+};
+/** El ejemplo de `?ejemplo=<nombre>`: una obra o un caso básico. */
+const ejemplar = (k: string): Ejemplar | undefined => EJEMPLOS[k] ?? BASICOS[k];
 
 /** La extensión de Claude Desktop (`scripts/paquete-mcpb.ts`), publicada junto a la app en GitHub Pages. */
 export const URL_EXTENSION = "https://jramirezbandera.github.io/concreta-FEM/concreta-fem.mcpb";
@@ -63,7 +85,8 @@ export async function abrirDesdeUrl(p: ProyectoAbierto): Promise<void> {
   const url = q.get("proyecto");
   if (url) return p.abrirOrigen(origenUrl(url));
   const ej = q.get("ejemplo");
-  if (ej && EJEMPLOS[ej]) p.abrirTexto(await EJEMPLOS[ej].cargar(), `${ej}.json`);
+  const x = ej ? ejemplar(ej) : undefined;
+  if (x) p.abrirTexto(await x.cargar(), `${ej}.json`);
 }
 
 const mensaje = (e: unknown) => (e instanceof Error ? e.message : String(e));
@@ -181,7 +204,7 @@ function Proyecto({ x, a, ocupado }: { x: Ficha; a: Acciones; ocupado: boolean }
 }
 
 function Ejemplo({ k, abrir, ocupado }: { k: string; abrir: () => void; ocupado: boolean }) {
-  const x = EJEMPLOS[k]!;
+  const x = ejemplar(k)!;
   const e = useEstampa(`ejemplo:${k}`, x.cargar);
   return (
     <li className="ini-ficha">
@@ -485,6 +508,18 @@ export function Inicio({ proyecto }: { proyecto: ProyectoAbierto }) {
           <ul className={n ? "ini-fichas" : "ini-fichas ini-solas"}>
             {Object.keys(EJEMPLOS).map((k) => (
               <Ejemplo key={k} k={k} ocupado={ocupado} abrir={() => abrirEjemplo(k, EJEMPLOS[k]!)} />
+            ))}
+          </ul>
+        </section>
+
+        <section aria-label="Casos básicos">
+          <div className="ini-titulo">
+            <h2>Casos básicos</h2>
+            <span className="ini-cuenta">Su descripción dice cuánto tiene que dar cada uno</span>
+          </div>
+          <ul className={n ? "ini-fichas" : "ini-fichas ini-solas"}>
+            {Object.keys(BASICOS).map((k) => (
+              <Ejemplo key={k} k={k} ocupado={ocupado} abrir={() => abrirEjemplo(k, BASICOS[k]!)} />
             ))}
           </ul>
         </section>

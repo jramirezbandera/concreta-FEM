@@ -1,9 +1,10 @@
 /**
  * Los ejemplos de la app (`app/src/Inicio.tsx`):
  *
- *   bun scripts/ejemplos-app.ts [nombre…]          escribe ejemplos/app/<nombre>.json (sin nombres, todos)
+ *   bun scripts/ejemplos-app.ts [nombre…]          escribe los que se pidan (sin nombres, todos)
  *
- * Son obras enteras, cada una con su módulo en `scripts/ejemplos/`, que entre todas usan lo que el programa
+ * Los de `ejemplos/basicos/` son casos de manual (`scripts/ejemplos/basicos.ts`), con la cuenta que tiene que
+ * dar en su descripción. Los de `ejemplos/app/` son obras enteras, cada una con su módulo en `scripts/ejemplos/`, que entre todas usan lo que el programa
  * sabe hacer (lo vigila `src/agente/ejemplosApp.test.ts`). Las cargas, el terreno y las secciones son de
  * ejemplo, no de un estudio.
  *
@@ -13,6 +14,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { serializar } from "../src/editor/serializar.ts";
+import { BASICOS } from "./ejemplos/basicos.ts";
 import { casa } from "./ejemplos/casa.ts";
 import type { J } from "./ejemplos/comun.ts";
 import { cultural } from "./ejemplos/cultural.ts";
@@ -27,11 +29,13 @@ export const OBRAS: Record<string, () => J> = { casa, vivienda, pareadas, pueblo
 
 if (import.meta.main) {
   const pedidos = process.argv.slice(2);
-  const salida = join(import.meta.dirname, "..", "ejemplos", "app");
-  mkdirSync(salida, { recursive: true });
-  for (const k of pedidos.length ? pedidos : Object.keys(OBRAS)) {
-    if (!OBRAS[k]) throw new Error(`No hay ningún ejemplo «${k}»: ${Object.keys(OBRAS).join(", ")}.`);
-    console.log(`ejemplos/app/${k}.json`);
-    writeFileSync(join(salida, `${k}.json`), serializar(OBRAS[k]()));
+  const raiz = join(import.meta.dirname, "..", "ejemplos");
+  const todos = Object.entries({ app: OBRAS, basicos: BASICOS }).flatMap(([carpeta, xs]) => Object.entries(xs).map(([k, hacer]) => ({ carpeta, k, hacer })));
+  for (const k of pedidos) if (!todos.some((x) => x.k === k)) throw new Error(`No hay ningún ejemplo «${k}»: ${todos.map((x) => x.k).join(", ")}.`);
+  for (const { carpeta, k, hacer } of todos) {
+    if (pedidos.length && !pedidos.includes(k)) continue;
+    console.log(`ejemplos/${carpeta}/${k}.json`);
+    mkdirSync(join(raiz, carpeta), { recursive: true });
+    writeFileSync(join(raiz, carpeta, `${k}.json`), serializar(hacer()));
   }
 }

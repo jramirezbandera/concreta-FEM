@@ -1,0 +1,1567 @@
+{
+  "esquema": "concreta-fem/proyecto@1",
+  "nombre": "Cercha metálica",
+  "descripcion": "Dos cerchas de 16 m de luz y 2 m de canto, unidas por correas cada 2 m. Cada correa deja 8 kN en cada cercha con el caso CM. En Resultados · Barras, en el alzado del eje 1: el cordón de arriba va comprimido, con M/h = (4·16²/8)/2 = 64 kN en el centro, y el de abajo, traccionado, con 60; las diagonales, a tracción, llevan el cortante, y la primera es la más cargada: 28/sen 45° = 39,6 kN. Las diagonales entre las dos sólo las sujetan de lado.",
+  "modelo": {
+    "plantas": [
+      {
+        "id": "CUB",
+        "nombre": "Apoyo de las cerchas",
+        "altura": null,
+        "diafragma": "ninguno"
+      }
+    ],
+    "materiales": [
+      {
+        "id": "S275",
+        "tipo": "acero"
+      }
+    ],
+    "secciones": [
+      {
+        "id": "SHS120x6",
+        "material": "S275",
+        "forma": "perfil",
+        "serie": "SHS",
+        "perfil": {
+          "A": 26.433,
+          "Iy": 562.16,
+          "Iz": 562.16,
+          "It": 913.46,
+          "h": 120,
+          "b": 120,
+          "tf": 6,
+          "tw": 6
+        }
+      },
+      {
+        "id": "SHS80x5",
+        "material": "S275",
+        "forma": "perfil",
+        "serie": "SHS",
+        "perfil": {
+          "A": 14.356,
+          "Iy": 131.44,
+          "Iz": 131.44,
+          "It": 217.83,
+          "h": 80,
+          "b": 80,
+          "tf": 5,
+          "tw": 5
+        }
+      },
+      {
+        "id": "HEA140",
+        "material": "S275",
+        "forma": "I",
+        "perfil": {
+          "A": 31.4,
+          "Iy": 1033,
+          "Iz": 389,
+          "It": 8.03,
+          "h": 133,
+          "b": 140,
+          "tf": 8.5,
+          "tw": 5.5
+        }
+      },
+      {
+        "id": "CHS88.9x4",
+        "material": "S275",
+        "forma": "perfil",
+        "serie": "CHS",
+        "perfil": {
+          "A": 10.669,
+          "Iy": 96.34,
+          "Iz": 96.34,
+          "It": 192.68,
+          "h": 88.9,
+          "b": 88.9,
+          "tf": 4,
+          "tw": 4
+        }
+      }
+    ],
+    "barras": [
+      {
+        "id": "C1-CS",
+        "nombre": "Cordón superior",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "SHS120x6"
+      },
+      {
+        "id": "C1-CI",
+        "nombre": "Cordón inferior",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 0
+        },
+        "seccion": "SHS120x6"
+      },
+      {
+        "id": "C1-M1",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-M2",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-M3",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 4,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 4,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-M4",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 6,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 6,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-M5",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-M6",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 10,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 10,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-M7",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 12,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 12,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-M8",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-M9",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-D1",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 0
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-D2",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 4,
+          "y": 0
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-D3",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 4,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 6,
+          "y": 0
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-D4",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 6,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 0
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-D5",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 10,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 0
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-D6",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 12,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 10,
+          "y": 0
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-D7",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 12,
+          "y": 0
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C1-D8",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 0
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-CS",
+        "nombre": "Cordón superior",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 4,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "SHS120x6"
+      },
+      {
+        "id": "C2-CI",
+        "nombre": "Cordón inferior",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 4
+        },
+        "seccion": "SHS120x6"
+      },
+      {
+        "id": "C2-M1",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-M2",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-M3",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 4,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 4,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-M4",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 6,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 6,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-M5",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-M6",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 10,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 10,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-M7",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 12,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 12,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-M8",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-M9",
+        "nombre": "Montante",
+        "inicio": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-D1",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 4,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 4
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-D2",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 4,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 4,
+          "y": 4
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-D3",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 4,
+          "y": 4,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 6,
+          "y": 4
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-D4",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 6,
+          "y": 4,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 4
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-D5",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 10,
+          "y": 4,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 4
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-D6",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 12,
+          "y": 4,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 10,
+          "y": 4
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-D7",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 4,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 12,
+          "y": 4
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "C2-D8",
+        "nombre": "Diagonal",
+        "inicio": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 4,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 4
+        },
+        "seccion": "SHS80x5",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "RV1",
+        "nombre": "Arriostramiento",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "CHS88.9x4",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "RV2",
+        "nombre": "Arriostramiento",
+        "inicio": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "CHS88.9x4",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "RV3",
+        "nombre": "Arriostramiento",
+        "inicio": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "CHS88.9x4",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "RV4",
+        "nombre": "Arriostramiento",
+        "inicio": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 4
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 0,
+          "dz": 2
+        },
+        "seccion": "CHS88.9x4",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "RB1",
+        "nombre": "Arriostramiento",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 4
+        },
+        "seccion": "CHS88.9x4",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "RB2",
+        "nombre": "Arriostramiento",
+        "inicio": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 4
+        },
+        "seccion": "CHS88.9x4",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "RB3",
+        "nombre": "Arriostramiento",
+        "inicio": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 0
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 4
+        },
+        "seccion": "CHS88.9x4",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "RH1",
+        "nombre": "Arriostramiento",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "CHS88.9x4",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "RH2",
+        "nombre": "Arriostramiento",
+        "inicio": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "CHS88.9x4",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "CO1",
+        "nombre": "Correa",
+        "inicio": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 0,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "HEA140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "CO2",
+        "nombre": "Correa",
+        "inicio": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 2,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "HEA140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "CO3",
+        "nombre": "Correa",
+        "inicio": {
+          "planta": "CUB",
+          "x": 4,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 4,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "HEA140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "CO4",
+        "nombre": "Correa",
+        "inicio": {
+          "planta": "CUB",
+          "x": 6,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 6,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "HEA140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "CO5",
+        "nombre": "Correa",
+        "inicio": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 8,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "HEA140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "CO6",
+        "nombre": "Correa",
+        "inicio": {
+          "planta": "CUB",
+          "x": 10,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 10,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "HEA140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "CO7",
+        "nombre": "Correa",
+        "inicio": {
+          "planta": "CUB",
+          "x": 12,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 12,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "HEA140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "CO8",
+        "nombre": "Correa",
+        "inicio": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 14,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "HEA140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "CO9",
+        "nombre": "Correa",
+        "inicio": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 0,
+          "dz": 2
+        },
+        "fin": {
+          "planta": "CUB",
+          "x": 16,
+          "y": 4,
+          "dz": 2
+        },
+        "seccion": "HEA140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      }
+    ],
+    "apoyos": [
+      {
+        "id": "A1",
+        "planta": "CUB",
+        "x": 0,
+        "y": 0,
+        "coartados": [true, true, true, false, false, false]
+      },
+      {
+        "id": "A2",
+        "planta": "CUB",
+        "x": 16,
+        "y": 0,
+        "coartados": [false, true, true, false, false, false]
+      },
+      {
+        "id": "A3",
+        "planta": "CUB",
+        "x": 0,
+        "y": 4,
+        "coartados": [true, true, true, false, false, false]
+      },
+      {
+        "id": "A4",
+        "planta": "CUB",
+        "x": 16,
+        "y": 4,
+        "coartados": [false, true, true, false, false, false]
+      }
+    ],
+    "casos": [
+      {
+        "id": "G",
+        "nombre": "Peso propio",
+        "pesoPropio": true,
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "CM",
+        "nombre": "Cargas muertas",
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "Q",
+        "nombre": "Mantenimiento",
+        "accion": {
+          "tipo": "Q",
+          "psi": "uso-G1"
+        }
+      },
+      {
+        "id": "S",
+        "nombre": "Nieve",
+        "accion": {
+          "tipo": "S",
+          "psi": "nieve-hasta-1000"
+        }
+      }
+    ],
+    "cargas": [
+      {
+        "tipo": "barra",
+        "id": "CM-CO1",
+        "caso": "CM",
+        "barra": "CO1",
+        "ejes": "global",
+        "q": [0, 0, -2]
+      },
+      {
+        "tipo": "barra",
+        "id": "Q-CO1",
+        "caso": "Q",
+        "barra": "CO1",
+        "ejes": "global",
+        "q": [0, 0, -0.4]
+      },
+      {
+        "tipo": "barra",
+        "id": "S-CO1",
+        "caso": "S",
+        "barra": "CO1",
+        "ejes": "global",
+        "q": [0, 0, -0.6]
+      },
+      {
+        "tipo": "barra",
+        "id": "CM-CO2",
+        "caso": "CM",
+        "barra": "CO2",
+        "ejes": "global",
+        "q": [0, 0, -4]
+      },
+      {
+        "tipo": "barra",
+        "id": "Q-CO2",
+        "caso": "Q",
+        "barra": "CO2",
+        "ejes": "global",
+        "q": [0, 0, -0.8]
+      },
+      {
+        "tipo": "barra",
+        "id": "S-CO2",
+        "caso": "S",
+        "barra": "CO2",
+        "ejes": "global",
+        "q": [0, 0, -1.2]
+      },
+      {
+        "tipo": "barra",
+        "id": "CM-CO3",
+        "caso": "CM",
+        "barra": "CO3",
+        "ejes": "global",
+        "q": [0, 0, -4]
+      },
+      {
+        "tipo": "barra",
+        "id": "Q-CO3",
+        "caso": "Q",
+        "barra": "CO3",
+        "ejes": "global",
+        "q": [0, 0, -0.8]
+      },
+      {
+        "tipo": "barra",
+        "id": "S-CO3",
+        "caso": "S",
+        "barra": "CO3",
+        "ejes": "global",
+        "q": [0, 0, -1.2]
+      },
+      {
+        "tipo": "barra",
+        "id": "CM-CO4",
+        "caso": "CM",
+        "barra": "CO4",
+        "ejes": "global",
+        "q": [0, 0, -4]
+      },
+      {
+        "tipo": "barra",
+        "id": "Q-CO4",
+        "caso": "Q",
+        "barra": "CO4",
+        "ejes": "global",
+        "q": [0, 0, -0.8]
+      },
+      {
+        "tipo": "barra",
+        "id": "S-CO4",
+        "caso": "S",
+        "barra": "CO4",
+        "ejes": "global",
+        "q": [0, 0, -1.2]
+      },
+      {
+        "tipo": "barra",
+        "id": "CM-CO5",
+        "caso": "CM",
+        "barra": "CO5",
+        "ejes": "global",
+        "q": [0, 0, -4]
+      },
+      {
+        "tipo": "barra",
+        "id": "Q-CO5",
+        "caso": "Q",
+        "barra": "CO5",
+        "ejes": "global",
+        "q": [0, 0, -0.8]
+      },
+      {
+        "tipo": "barra",
+        "id": "S-CO5",
+        "caso": "S",
+        "barra": "CO5",
+        "ejes": "global",
+        "q": [0, 0, -1.2]
+      },
+      {
+        "tipo": "barra",
+        "id": "CM-CO6",
+        "caso": "CM",
+        "barra": "CO6",
+        "ejes": "global",
+        "q": [0, 0, -4]
+      },
+      {
+        "tipo": "barra",
+        "id": "Q-CO6",
+        "caso": "Q",
+        "barra": "CO6",
+        "ejes": "global",
+        "q": [0, 0, -0.8]
+      },
+      {
+        "tipo": "barra",
+        "id": "S-CO6",
+        "caso": "S",
+        "barra": "CO6",
+        "ejes": "global",
+        "q": [0, 0, -1.2]
+      },
+      {
+        "tipo": "barra",
+        "id": "CM-CO7",
+        "caso": "CM",
+        "barra": "CO7",
+        "ejes": "global",
+        "q": [0, 0, -4]
+      },
+      {
+        "tipo": "barra",
+        "id": "Q-CO7",
+        "caso": "Q",
+        "barra": "CO7",
+        "ejes": "global",
+        "q": [0, 0, -0.8]
+      },
+      {
+        "tipo": "barra",
+        "id": "S-CO7",
+        "caso": "S",
+        "barra": "CO7",
+        "ejes": "global",
+        "q": [0, 0, -1.2]
+      },
+      {
+        "tipo": "barra",
+        "id": "CM-CO8",
+        "caso": "CM",
+        "barra": "CO8",
+        "ejes": "global",
+        "q": [0, 0, -4]
+      },
+      {
+        "tipo": "barra",
+        "id": "Q-CO8",
+        "caso": "Q",
+        "barra": "CO8",
+        "ejes": "global",
+        "q": [0, 0, -0.8]
+      },
+      {
+        "tipo": "barra",
+        "id": "S-CO8",
+        "caso": "S",
+        "barra": "CO8",
+        "ejes": "global",
+        "q": [0, 0, -1.2]
+      },
+      {
+        "tipo": "barra",
+        "id": "CM-CO9",
+        "caso": "CM",
+        "barra": "CO9",
+        "ejes": "global",
+        "q": [0, 0, -2]
+      },
+      {
+        "tipo": "barra",
+        "id": "Q-CO9",
+        "caso": "Q",
+        "barra": "CO9",
+        "ejes": "global",
+        "q": [0, 0, -0.4]
+      },
+      {
+        "tipo": "barra",
+        "id": "S-CO9",
+        "caso": "S",
+        "barra": "CO9",
+        "ejes": "global",
+        "q": [0, 0, -0.6]
+      }
+    ],
+    "ejes": [
+      {
+        "id": "A",
+        "desde": [0, -1.5],
+        "hasta": [0, 5.5]
+      },
+      {
+        "id": "B",
+        "desde": [8, -1.5],
+        "hasta": [8, 5.5]
+      },
+      {
+        "id": "C",
+        "desde": [16, -1.5],
+        "hasta": [16, 5.5]
+      },
+      {
+        "id": "1",
+        "desde": [-1.5, 0],
+        "hasta": [17.5, 0]
+      },
+      {
+        "id": "2",
+        "desde": [-1.5, 4],
+        "hasta": [17.5, 4]
+      }
+    ]
+  },
+  "vistas": [
+    {
+      "nombre": "Alzado de la cercha",
+      "tipo": "alzado",
+      "eje": "1",
+      "modoAlzado": "solido"
+    }
+  ],
+  "armado": {
+    "acero": {
+      "CO1": {
+        "lcrSup": 0
+      },
+      "CO2": {
+        "lcrSup": 0
+      },
+      "CO3": {
+        "lcrSup": 0
+      },
+      "CO4": {
+        "lcrSup": 0
+      },
+      "CO5": {
+        "lcrSup": 0
+      },
+      "CO6": {
+        "lcrSup": 0
+      },
+      "CO7": {
+        "lcrSup": 0
+      },
+      "CO8": {
+        "lcrSup": 0
+      },
+      "CO9": {
+        "lcrSup": 0
+      }
+    }
+  },
+  "obra": {
+    "uso": "A",
+    "materiales": {
+      "perfiles": "S275"
+    },
+    "armado": {
+      "fyk": 500,
+      "recubrimiento": 30,
+      "exposicion": "XC2",
+      "flechaActiva": 400,
+      "recubrimientoZapatas": 50,
+      "recubrimientoTierras": 40
+    },
+    "terreno": {
+      "tensionAdmisible": 200,
+      "pesoEspecifico": 18,
+      "rozamiento": 0.5,
+      "tierras": 0.5
+    }
+  }
+}

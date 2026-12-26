@@ -1,0 +1,1029 @@
+{
+  "esquema": "concreta-fem/proyecto@1",
+  "nombre": "Cubierta de madera de par y nudillo",
+  "descripcion": "Pares de madera cada 80 cm, que se apoyan uno contra otro en la hilera, con un nudillo que los une a media altura. La teja y la nieve se ponen por m² en los faldones y el programa las reparte entre los pares. En Resultados · Barras se ve lo propio de esta cubierta: los pares, comprimidos y flectados, y el nudillo, comprimido, porque impide que se cierren. En los apoyos, el empuje hacia fuera que tienen que aguantar los muros o un tirante.",
+  "modelo": {
+    "plantas": [
+      {
+        "id": "ALE",
+        "nombre": "Aleros",
+        "altura": null,
+        "diafragma": "ninguno"
+      }
+    ],
+    "materiales": [
+      {
+        "id": "C24",
+        "tipo": "madera",
+        "clase": "C24"
+      }
+    ],
+    "secciones": [
+      {
+        "id": "V100x200",
+        "material": "C24",
+        "forma": "rectangular",
+        "b": 0.1,
+        "h": 0.2
+      },
+      {
+        "id": "V100x140",
+        "material": "C24",
+        "forma": "rectangular",
+        "b": 0.1,
+        "h": 0.14
+      },
+      {
+        "id": "V120x120",
+        "material": "C24",
+        "forma": "rectangular",
+        "b": 0.12,
+        "h": 0.12
+      }
+    ],
+    "barras": [
+      {
+        "id": "PI1",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 0,
+          "y": 0
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 0,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PD1",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 7,
+          "y": 0
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 0,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "NU1",
+        "nombre": "Nudillo",
+        "inicio": {
+          "planta": "ALE",
+          "x": 2.2857142857142856,
+          "y": 0,
+          "dz": 1.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 4.714285714285714,
+          "y": 0,
+          "dz": 1.6
+        },
+        "seccion": "V100x140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PI2",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 0,
+          "y": 0.8
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 0.8,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PD2",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 7,
+          "y": 0.8
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 0.8,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "NU2",
+        "nombre": "Nudillo",
+        "inicio": {
+          "planta": "ALE",
+          "x": 2.2857142857142856,
+          "y": 0.8,
+          "dz": 1.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 4.714285714285714,
+          "y": 0.8,
+          "dz": 1.6
+        },
+        "seccion": "V100x140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PI3",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 0,
+          "y": 1.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 1.6,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PD3",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 7,
+          "y": 1.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 1.6,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "NU3",
+        "nombre": "Nudillo",
+        "inicio": {
+          "planta": "ALE",
+          "x": 2.2857142857142856,
+          "y": 1.6,
+          "dz": 1.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 4.714285714285714,
+          "y": 1.6,
+          "dz": 1.6
+        },
+        "seccion": "V100x140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PI4",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 0,
+          "y": 2.4
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 2.4,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PD4",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 7,
+          "y": 2.4
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 2.4,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "NU4",
+        "nombre": "Nudillo",
+        "inicio": {
+          "planta": "ALE",
+          "x": 2.2857142857142856,
+          "y": 2.4,
+          "dz": 1.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 4.714285714285714,
+          "y": 2.4,
+          "dz": 1.6
+        },
+        "seccion": "V100x140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PI5",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 0,
+          "y": 3.2
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 3.2,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PD5",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 7,
+          "y": 3.2
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 3.2,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "NU5",
+        "nombre": "Nudillo",
+        "inicio": {
+          "planta": "ALE",
+          "x": 2.2857142857142856,
+          "y": 3.2,
+          "dz": 1.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 4.714285714285714,
+          "y": 3.2,
+          "dz": 1.6
+        },
+        "seccion": "V100x140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PI6",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 0,
+          "y": 4
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 4,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PD6",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 7,
+          "y": 4
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 4,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "NU6",
+        "nombre": "Nudillo",
+        "inicio": {
+          "planta": "ALE",
+          "x": 2.2857142857142856,
+          "y": 4,
+          "dz": 1.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 4.714285714285714,
+          "y": 4,
+          "dz": 1.6
+        },
+        "seccion": "V100x140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PI7",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 0,
+          "y": 4.8
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 4.8,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PD7",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 7,
+          "y": 4.8
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 4.8,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "NU7",
+        "nombre": "Nudillo",
+        "inicio": {
+          "planta": "ALE",
+          "x": 2.2857142857142856,
+          "y": 4.8,
+          "dz": 1.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 4.714285714285714,
+          "y": 4.8,
+          "dz": 1.6
+        },
+        "seccion": "V100x140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PI8",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 0,
+          "y": 5.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 5.6,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "PD8",
+        "nombre": "Par",
+        "inicio": {
+          "planta": "ALE",
+          "x": 7,
+          "y": 5.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 5.6,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "NU8",
+        "nombre": "Nudillo",
+        "inicio": {
+          "planta": "ALE",
+          "x": 2.2857142857142856,
+          "y": 5.6,
+          "dz": 1.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 4.714285714285714,
+          "y": 5.6,
+          "dz": 1.6
+        },
+        "seccion": "V100x140",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "HI1",
+        "nombre": "Hilera",
+        "inicio": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 0,
+          "dz": 2.45
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 0.8,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "HI2",
+        "nombre": "Hilera",
+        "inicio": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 0.8,
+          "dz": 2.45
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 1.6,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "HI3",
+        "nombre": "Hilera",
+        "inicio": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 1.6,
+          "dz": 2.45
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 2.4,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "HI4",
+        "nombre": "Hilera",
+        "inicio": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 2.4,
+          "dz": 2.45
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 3.2,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "HI5",
+        "nombre": "Hilera",
+        "inicio": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 3.2,
+          "dz": 2.45
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 4,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "HI6",
+        "nombre": "Hilera",
+        "inicio": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 4,
+          "dz": 2.45
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 4.8,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "HI7",
+        "nombre": "Hilera",
+        "inicio": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 4.8,
+          "dz": 2.45
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 5.6,
+          "dz": 2.45
+        },
+        "seccion": "V100x200",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "R1",
+        "nombre": "Riostra",
+        "inicio": {
+          "planta": "ALE",
+          "x": 0,
+          "y": 0
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 2.4,
+          "dz": 2.45
+        },
+        "seccion": "V120x120",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "R2",
+        "nombre": "Riostra",
+        "inicio": {
+          "planta": "ALE",
+          "x": 0,
+          "y": 5.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 3.2,
+          "dz": 2.45
+        },
+        "seccion": "V120x120",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "R3",
+        "nombre": "Riostra",
+        "inicio": {
+          "planta": "ALE",
+          "x": 7,
+          "y": 0
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 2.4,
+          "dz": 2.45
+        },
+        "seccion": "V120x120",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      },
+      {
+        "id": "R4",
+        "nombre": "Riostra",
+        "inicio": {
+          "planta": "ALE",
+          "x": 7,
+          "y": 5.6
+        },
+        "fin": {
+          "planta": "ALE",
+          "x": 3.5,
+          "y": 3.2,
+          "dz": 2.45
+        },
+        "seccion": "V120x120",
+        "liberaciones": {
+          "inicio": [false, false, false, false, true, true],
+          "fin": [false, false, false, true, true, true]
+        }
+      }
+    ],
+    "apoyos": [
+      {
+        "id": "AI1",
+        "planta": "ALE",
+        "x": 0,
+        "y": 0,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AD1",
+        "planta": "ALE",
+        "x": 7,
+        "y": 0,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AI2",
+        "planta": "ALE",
+        "x": 0,
+        "y": 0.8,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AD2",
+        "planta": "ALE",
+        "x": 7,
+        "y": 0.8,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AI3",
+        "planta": "ALE",
+        "x": 0,
+        "y": 1.6,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AD3",
+        "planta": "ALE",
+        "x": 7,
+        "y": 1.6,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AI4",
+        "planta": "ALE",
+        "x": 0,
+        "y": 2.4,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AD4",
+        "planta": "ALE",
+        "x": 7,
+        "y": 2.4,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AI5",
+        "planta": "ALE",
+        "x": 0,
+        "y": 3.2,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AD5",
+        "planta": "ALE",
+        "x": 7,
+        "y": 3.2,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AI6",
+        "planta": "ALE",
+        "x": 0,
+        "y": 4,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AD6",
+        "planta": "ALE",
+        "x": 7,
+        "y": 4,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AI7",
+        "planta": "ALE",
+        "x": 0,
+        "y": 4.8,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AD7",
+        "planta": "ALE",
+        "x": 7,
+        "y": 4.8,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AI8",
+        "planta": "ALE",
+        "x": 0,
+        "y": 5.6,
+        "coartados": [true, true, true, false, false, true]
+      },
+      {
+        "id": "AD8",
+        "planta": "ALE",
+        "x": 7,
+        "y": 5.6,
+        "coartados": [true, true, true, false, false, true]
+      }
+    ],
+    "faldones": [
+      {
+        "id": "FA1",
+        "planta": "ALE",
+        "contorno": [[0, 0], [3.5, 0], [3.5, 5.6], [0, 5.6]],
+        "apoya": ["PI1", "PI2", "PI3", "PI4", "PI5", "PI6", "PI7", "PI8"]
+      },
+      {
+        "id": "FA2",
+        "planta": "ALE",
+        "contorno": [[3.5, 0], [7, 0], [7, 5.6], [3.5, 5.6]],
+        "apoya": ["PD1", "PD2", "PD3", "PD4", "PD5", "PD6", "PD7", "PD8"]
+      }
+    ],
+    "casos": [
+      {
+        "id": "G",
+        "nombre": "Peso propio",
+        "pesoPropio": true,
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "CM",
+        "nombre": "Cargas muertas",
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "Q",
+        "nombre": "Mantenimiento",
+        "accion": {
+          "tipo": "Q",
+          "psi": "uso-G1"
+        }
+      },
+      {
+        "id": "S",
+        "nombre": "Nieve",
+        "accion": {
+          "tipo": "S",
+          "psi": "nieve-hasta-1000"
+        }
+      }
+    ],
+    "cargas": [
+      {
+        "tipo": "superficie",
+        "id": "CM-FA1",
+        "caso": "CM",
+        "planta": "ALE",
+        "q": [0, 0, -1],
+        "faldon": "FA1"
+      },
+      {
+        "tipo": "superficie",
+        "id": "Q-FA1",
+        "caso": "Q",
+        "planta": "ALE",
+        "q": [0, 0, -0.4],
+        "faldon": "FA1"
+      },
+      {
+        "tipo": "superficie",
+        "id": "S-FA1",
+        "caso": "S",
+        "planta": "ALE",
+        "q": [0, 0, -0.6],
+        "faldon": "FA1"
+      },
+      {
+        "tipo": "superficie",
+        "id": "CM-FA2",
+        "caso": "CM",
+        "planta": "ALE",
+        "q": [0, 0, -1],
+        "faldon": "FA2"
+      },
+      {
+        "tipo": "superficie",
+        "id": "Q-FA2",
+        "caso": "Q",
+        "planta": "ALE",
+        "q": [0, 0, -0.4],
+        "faldon": "FA2"
+      },
+      {
+        "tipo": "superficie",
+        "id": "S-FA2",
+        "caso": "S",
+        "planta": "ALE",
+        "q": [0, 0, -0.6],
+        "faldon": "FA2"
+      }
+    ],
+    "ejes": [
+      {
+        "id": "A",
+        "desde": [0, -1],
+        "hasta": [0, 6.6000000000000005]
+      },
+      {
+        "id": "B",
+        "desde": [3.5, -1],
+        "hasta": [3.5, 6.6000000000000005]
+      },
+      {
+        "id": "C",
+        "desde": [7, -1],
+        "hasta": [7, 6.6000000000000005]
+      },
+      {
+        "id": "1",
+        "desde": [-1, 0],
+        "hasta": [8, 0]
+      },
+      {
+        "id": "2",
+        "desde": [-1, 5.6000000000000005],
+        "hasta": [8, 5.6000000000000005]
+      }
+    ]
+  },
+  "vistas": [
+    {
+      "nombre": "Alzado de un par",
+      "tipo": "alzado",
+      "eje": "1",
+      "modoAlzado": "solido"
+    }
+  ],
+  "obra": {
+    "uso": "A",
+    "materiales": {},
+    "armado": {
+      "fyk": 500,
+      "recubrimiento": 30,
+      "exposicion": "XC2",
+      "flechaActiva": 400,
+      "recubrimientoZapatas": 50,
+      "recubrimientoTierras": 40
+    },
+    "terreno": {
+      "tensionAdmisible": 200,
+      "pesoEspecifico": 18,
+      "rozamiento": 0.5,
+      "tierras": 0.5
+    },
+    "madera": {
+      "claseServicio": 1
+    }
+  }
+}

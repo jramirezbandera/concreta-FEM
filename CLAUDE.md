@@ -1879,6 +1879,7 @@
   - **Los escribe `bun scripts/ejemplos-app.ts`** desde `scripts/ejemplos/<obra>.ts`; no se tocan a mano. `edificio` es el grande, para medir tiempos.
   - **Los de antes, en `validacion/ejemplos/app/`,** para las pruebas y los bancos que comparan con ellos.
   - **Corregido:** el alzado dibujaba horizontales las vigas de una rampa. Los fallos que quedan abiertos, en su §4.
+  - **Los casos básicos (2026-12-26, pedido por el usuario):** ocho de manual (viga, pórtico, cercha, par y nudillo…) en `ejemplos/basicos/`, con la cuenta que tienen que dar en su descripción. **La descripción y `src/agente/ejemplosBasicos.test.ts` llevan los mismos números:** se cambian a la vez.
 - **2026-12-26: las plantas de cubierta y la tabla de perfiles en los planos** (pedido por el usuario; `docs/fem3d/planos.md` §22 y §23). Con esto, PL8 está hecho. El cálculo no cambia.
   - **Las barras que van en el plano de un faldón salen del replanteo** y van en su lámina de cubierta, salvo que el usuario la quite: quien dibuje barras en planta tiene que mirar `cubiertas(f)`.
   - **La medición** (`src/comprobaciones/medicionPerfiles.ts`) va a ejes, sin uniones, y no cuenta las secciones escritas por sus propiedades.

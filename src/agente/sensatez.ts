@@ -1136,6 +1136,7 @@ const GRUESO_FALDON = 0.3;
  * eso sólo es verdad si el faldón está arriostrado. Avisa del faldón (pares en un mismo plano inclinado, con
  * barras que les llegan de lado) sin ninguna diagonal en su plano, sin un forjado inclinado encima y sin que sus
  * correas acaben en un muro. Con todo articulado suele ser ya un mecanismo; con uniones rígidas, no se notaba.
+ * La diagonal de una cercha no es un par: va de cordón a cordón, y las correas le llegan sólo en sus nudos.
  */
 function faldonesSinArriostrar(f: ModeloFisico): Registro[] {
   const inc = inclinacionFisico(f);
@@ -1151,6 +1152,13 @@ function faldonesSinArriostrar(f: ModeloFisico): Registro[] {
     correas: Set<string>;
   }
   const faldones: Faldon[] = [];
+  /** Un cordón: horizontal, en el plano vertical de la diagonal y pasando por su punta. */
+  const cordonEn = (p: (typeof ejes)[number], P: Vec3, h: readonly number[]) =>
+    ejes.some((c) => {
+      if (c === p || Math.abs(c.e.u[2]) > 0.087 || Math.abs(punto(c.e.u, h)) > 0.087) return false;
+      const t = Math.max(0, Math.min(c.e.L, punto(c.e.u, P) - punto(c.e.u, c.e.A)));
+      return Math.hypot(...[0, 1, 2].map((i) => c.e.A[i]! + t * c.e.u[i]! - P[i]!)) <= eps;
+    });
   for (const p of ejes) {
     // Una diagonal o un par sólo a tracción no necesita que nadie lo sujete
     if (p.b.soloTraccion || !inclinada(p.e.u)) continue;
@@ -1163,6 +1171,8 @@ function faldonesSinArriostrar(f: ModeloFisico): Registro[] {
       return !!x && x.d <= eps && x.sp >= -eps && x.sp <= p.e.L + eps && x.sq >= -eps && x.sq <= c.e.L + eps && (c.b.descansa || p.b.descansa || Math.min(x.sp, p.e.L - x.sp, x.sq, c.e.L - x.sq) <= eps);
     });
     if (!correas.length) continue;
+    const enPuntas = correas.every((c) => ((s) => Math.min(s, p.e.L - s) <= eps)(cruceEjes(p.e, c.e)!.sp));
+    if (enPuntas && cordonEn(p, p.e.A, h) && cordonEn(p, p.e.B, h)) continue;
     const n: Vec3 = [p.e.u[1] * h[2]! - p.e.u[2] * h[1]!, p.e.u[2] * h[0]! - p.e.u[0] * h[2]!, p.e.u[0] * h[1]! - p.e.u[1] * h[0]!];
     const d = punto(n, p.e.A);
     let x = faldones.find((y) => Math.abs(punto(y.n, n)) > Math.cos(Math.PI / 36) && Math.abs(punto(y.n, p.e.A) - y.d) <= GRUESO_FALDON && Math.abs(punto(y.n, p.e.B) - y.d) <= GRUESO_FALDON);

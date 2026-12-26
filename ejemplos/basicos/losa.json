@@ -1,0 +1,125 @@
+{
+  "esquema": "concreta-fem/proyecto@1",
+  "nombre": "Losa apoyada en sus cuatro lados",
+  "descripcion": "Una losa maciza de 6 × 6 m y 20 cm, apoyada en todo su borde, con 5 kN/m² de uso. En Resultados · Losas, con el caso Q: los momentos del centro son iguales en las dos direcciones, 0,044·q·L² = 8 kN·m por metro, un tercio de los 22,5 de una losa que trabajase en una sola, y la flecha, 0,00406·q·L⁴/D = 1,2 mm. En M12 se ven las esquinas, que se retuercen y tiran del apoyo hacia arriba: por eso se arman.",
+  "modelo": {
+    "plantas": [
+      {
+        "id": "LOS",
+        "nombre": "Losa",
+        "altura": null,
+        "diafragma": "ninguno"
+      }
+    ],
+    "materiales": [
+      {
+        "id": "HA-25",
+        "tipo": "hormigon",
+        "fck": 25
+      }
+    ],
+    "secciones": [],
+    "losas": [
+      {
+        "id": "L1",
+        "planta": "LOS",
+        "contorno": [[0, 0], [6, 0], [6, 6], [0, 6]],
+        "espesor": 0.2,
+        "material": "HA-25"
+      }
+    ],
+    "apoyosLineales": [
+      {
+        "id": "AL1",
+        "planta": "LOS",
+        "puntos": [[0, 0], [6, 0], [6, 6], [0, 6], [0, 0]],
+        "coartados": [true, true, true, false, false, false]
+      }
+    ],
+    "casos": [
+      {
+        "id": "G",
+        "nombre": "Peso propio",
+        "pesoPropio": true,
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "CM",
+        "nombre": "Cargas muertas",
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "Q",
+        "nombre": "Uso, 5 kN/m²",
+        "accion": {
+          "tipo": "Q",
+          "psi": "uso-C"
+        }
+      }
+    ],
+    "cargas": [
+      {
+        "tipo": "superficie",
+        "id": "CM-L1",
+        "caso": "CM",
+        "planta": "LOS",
+        "q": [0, 0, -1.5],
+        "losa": "L1"
+      },
+      {
+        "tipo": "superficie",
+        "id": "Q-L1",
+        "caso": "Q",
+        "planta": "LOS",
+        "q": [0, 0, -5],
+        "losa": "L1"
+      }
+    ],
+    "ejes": [
+      {
+        "id": "A",
+        "desde": [0, -1],
+        "hasta": [0, 7]
+      },
+      {
+        "id": "B",
+        "desde": [6, -1],
+        "hasta": [6, 7]
+      },
+      {
+        "id": "1",
+        "desde": [-1, 0],
+        "hasta": [7, 0]
+      },
+      {
+        "id": "2",
+        "desde": [-1, 6],
+        "hasta": [7, 6]
+      }
+    ]
+  },
+  "obra": {
+    "uso": "A",
+    "materiales": {
+      "zapatas": "HA-25"
+    },
+    "armado": {
+      "fyk": 500,
+      "recubrimiento": 30,
+      "exposicion": "XC2",
+      "flechaActiva": 400,
+      "recubrimientoZapatas": 50,
+      "recubrimientoTierras": 40
+    },
+    "terreno": {
+      "tensionAdmisible": 200,
+      "pesoEspecifico": 18,
+      "rozamiento": 0.5,
+      "tierras": 0.5
+    }
+  }
+}

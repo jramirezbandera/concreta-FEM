@@ -5,15 +5,15 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { EJEMPLOS } from "../Inicio.tsx";
+import { BASICOS, EJEMPLOS } from "../Inicio.tsx";
 import { encuadrar, hacerEstampa, marcasNiveles, proyectar, type Estampa } from "../inicio/estampa.ts";
 import { proyectoNuevo } from "../../../src/editor/plantilla.ts";
 import { serializar } from "../../../src/editor/serializar.ts";
 
-const texto = (k: string) => readFileSync(join(__dirname, "..", "..", "..", "ejemplos", "app", `${k}.json`), "utf8");
+const texto = (k: string) => readFileSync(join(__dirname, "..", "..", "..", "ejemplos", k in BASICOS ? "basicos" : "app", `${k}.json`), "utf8");
 const M = { arriba: 36, derecha: 150, abajo: 36, izquierda: 24 };
 
-describe.each(Object.keys(EJEMPLOS))("la estampa de «%s»", (k) => {
+describe.each([...Object.keys(EJEMPLOS), ...Object.keys(BASICOS)])("la estampa de «%s»", (k) => {
   const e = hacerEstampa(texto(k))!;
 
   it("cabe entera en su hueco y lo llena en una dirección, en la portada y en una miniatura", () => {
@@ -52,7 +52,7 @@ describe.each(Object.keys(EJEMPLOS))("la estampa de «%s»", (k) => {
     expect(e.resumen.piezas.pilares).toBe(m.pilares?.length ?? 0);
     expect(e.resumen.piezas.forjados).toBe((m.losas?.length ?? 0) + (m.panos?.length ?? 0));
     expect(e.resumen.plantas).toBe(m.plantas.length - 1);
-    expect(e.resumen.municipio).toBe(m.acciones.emplazamiento.municipio);
+    expect(e.resumen.municipio).toBe(m.acciones?.emplazamiento?.municipio ?? null);
     expect(e.resumen.materiales.length).toBeGreaterThan(0);
   });
 });

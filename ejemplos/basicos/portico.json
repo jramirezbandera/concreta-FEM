@@ -1,0 +1,210 @@
+{
+  "esquema": "concreta-fem/proyecto@1",
+  "nombre": "Pórtico de acero de nudos rígidos",
+  "descripcion": "Dos pilares HEB 200 de 4 m empotrados abajo y una IPE 400 de 8 m unida a ellos con nudos rígidos. Con el caso CM (15 kN/m), la viga da 96 kN·m en el centro y no los q·L²/8 = 120 de una biapoyada: lo que falta está en los nudos y pasa a los pilares. Con el caso W (20 kN en un nudo) el pórtico se mueve de lado, cada pilar se lleva 10 kN y se dobla en S. Pruebe a articular la viga con «Uniones», en Modelo, o a cambiar la base de los pilares, y vuelva a calcular.",
+  "modelo": {
+    "plantas": [
+      {
+        "id": "CUB",
+        "nombre": "Dintel",
+        "altura": null,
+        "diafragma": "ninguno"
+      },
+      {
+        "id": "CIM",
+        "nombre": "Cimentación",
+        "altura": 4
+      }
+    ],
+    "materiales": [
+      {
+        "id": "S275",
+        "tipo": "acero"
+      },
+      {
+        "id": "HA-25",
+        "tipo": "hormigon",
+        "fck": 25
+      }
+    ],
+    "secciones": [
+      {
+        "id": "HEB200",
+        "material": "S275",
+        "forma": "I",
+        "perfil": {
+          "A": 78.1,
+          "Iy": 5696,
+          "Iz": 2003,
+          "It": 59.3,
+          "h": 200,
+          "b": 200,
+          "tf": 15,
+          "tw": 9
+        }
+      },
+      {
+        "id": "IPE400",
+        "material": "S275",
+        "forma": "I",
+        "perfil": {
+          "A": 84.5,
+          "Iy": 23130,
+          "Iz": 1318,
+          "It": 51.1,
+          "h": 400,
+          "b": 180,
+          "tf": 13.5,
+          "tw": 8.6
+        }
+      }
+    ],
+    "pilares": [
+      {
+        "id": "P1",
+        "x": 0,
+        "y": 0,
+        "desde": "CIM",
+        "hasta": "CUB",
+        "seccion": "HEB200"
+      },
+      {
+        "id": "P2",
+        "x": 8,
+        "y": 0,
+        "desde": "CIM",
+        "hasta": "CUB",
+        "seccion": "HEB200"
+      }
+    ],
+    "vigas": [
+      {
+        "id": "V1",
+        "planta": "CUB",
+        "puntos": [[0, 0], [8, 0]],
+        "seccion": "IPE400"
+      }
+    ],
+    "casos": [
+      {
+        "id": "G",
+        "nombre": "Peso propio",
+        "pesoPropio": true,
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "CM",
+        "nombre": "Cargas muertas",
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "Q",
+        "nombre": "Uso",
+        "accion": {
+          "tipo": "Q",
+          "psi": "uso-G1"
+        }
+      },
+      {
+        "id": "W",
+        "nombre": "Viento, 20 kN en el nudo",
+        "accion": {
+          "tipo": "W",
+          "direccion": "X",
+          "signo": 1,
+          "psi": "viento"
+        }
+      }
+    ],
+    "cargas": [
+      {
+        "tipo": "viga",
+        "id": "CM-V1",
+        "caso": "CM",
+        "viga": "V1",
+        "ejes": "global",
+        "q": [0, 0, -15]
+      },
+      {
+        "tipo": "viga",
+        "id": "Q-V1",
+        "caso": "Q",
+        "viga": "V1",
+        "ejes": "global",
+        "q": [0, 0, -5]
+      },
+      {
+        "tipo": "puntual",
+        "id": "W-1",
+        "caso": "W",
+        "planta": "CUB",
+        "x": 0,
+        "y": 0,
+        "F": [20, 0, 0]
+      }
+    ],
+    "ejes": [
+      {
+        "id": "A",
+        "desde": [0, -1.5],
+        "hasta": [0, 1.5]
+      },
+      {
+        "id": "B",
+        "desde": [8, -1.5],
+        "hasta": [8, 1.5]
+      },
+      {
+        "id": "1",
+        "desde": [-1.5, 0],
+        "hasta": [9.5, 0]
+      }
+    ]
+  },
+  "vistas": [
+    {
+      "nombre": "Alzado del pórtico",
+      "tipo": "alzado",
+      "eje": "1",
+      "modoAlzado": "solido"
+    }
+  ],
+  "armado": {
+    "zapatas": {
+      "P1": {},
+      "P2": {}
+    },
+    "acero": {
+      "V1": {
+        "betaZ": 0.25,
+        "lcrSup": 2,
+        "lcrInf": 2
+      }
+    }
+  },
+  "obra": {
+    "uso": "A",
+    "materiales": {
+      "perfiles": "S275",
+      "zapatas": "HA-25"
+    },
+    "armado": {
+      "fyk": 500,
+      "recubrimiento": 30,
+      "exposicion": "XC2",
+      "flechaActiva": 400,
+      "recubrimientoZapatas": 50,
+      "recubrimientoTierras": 40
+    },
+    "terreno": {
+      "tensionAdmisible": 200,
+      "pesoEspecifico": 18,
+      "rozamiento": 0.5,
+      "tierras": 0.5
+    }
+  }
+}

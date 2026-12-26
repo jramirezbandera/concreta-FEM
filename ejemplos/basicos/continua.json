@@ -1,0 +1,159 @@
+{
+  "esquema": "concreta-fem/proyecto@1",
+  "nombre": "Viga continua de hormigón",
+  "descripcion": "Tres vanos de 5 m con 20 kN/m de cargas muertas y 10 de uso. En Resultados · Vigas, con el caso CM: 0,10·q·L² = 50 kN·m en los apoyos del centro, 0,08·q·L² = 40 en los vanos de los extremos y 0,025·q·L² = 12,5 en el del medio. En Comprobación se ve cómo el armado sigue esa gráfica: arriba en los apoyos, abajo en los vanos.",
+  "modelo": {
+    "plantas": [
+      {
+        "id": "VIG",
+        "nombre": "Viga",
+        "altura": null,
+        "diafragma": "ninguno"
+      }
+    ],
+    "materiales": [
+      {
+        "id": "HA-25",
+        "tipo": "hormigon",
+        "fck": 25
+      }
+    ],
+    "secciones": [
+      {
+        "id": "V30x50",
+        "material": "HA-25",
+        "forma": "rectangular",
+        "b": 0.3,
+        "h": 0.5
+      }
+    ],
+    "vigas": [
+      {
+        "id": "V1",
+        "planta": "VIG",
+        "puntos": [[0, 0], [5, 0], [10, 0], [15, 0]],
+        "seccion": "V30x50"
+      }
+    ],
+    "apoyos": [
+      {
+        "id": "A1",
+        "planta": "VIG",
+        "x": 0,
+        "y": 0,
+        "coartados": [true, true, true, true, false, true]
+      },
+      {
+        "id": "A2",
+        "planta": "VIG",
+        "x": 5,
+        "y": 0,
+        "coartados": [false, true, true, true, false, true]
+      },
+      {
+        "id": "A3",
+        "planta": "VIG",
+        "x": 10,
+        "y": 0,
+        "coartados": [false, true, true, true, false, true]
+      },
+      {
+        "id": "A4",
+        "planta": "VIG",
+        "x": 15,
+        "y": 0,
+        "coartados": [false, true, true, true, false, true]
+      }
+    ],
+    "casos": [
+      {
+        "id": "G",
+        "nombre": "Peso propio",
+        "pesoPropio": true,
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "CM",
+        "nombre": "Cargas muertas",
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "Q",
+        "nombre": "Uso",
+        "accion": {
+          "tipo": "Q",
+          "psi": "uso-A"
+        }
+      }
+    ],
+    "cargas": [
+      {
+        "tipo": "viga",
+        "id": "CM-V1",
+        "caso": "CM",
+        "viga": "V1",
+        "ejes": "global",
+        "q": [0, 0, -20]
+      },
+      {
+        "tipo": "viga",
+        "id": "Q-V1",
+        "caso": "Q",
+        "viga": "V1",
+        "ejes": "global",
+        "q": [0, 0, -10]
+      }
+    ],
+    "ejes": [
+      {
+        "id": "A",
+        "desde": [0, -1],
+        "hasta": [0, 1]
+      },
+      {
+        "id": "B",
+        "desde": [5, -1],
+        "hasta": [5, 1]
+      },
+      {
+        "id": "C",
+        "desde": [10, -1],
+        "hasta": [10, 1]
+      },
+      {
+        "id": "D",
+        "desde": [15, -1],
+        "hasta": [15, 1]
+      },
+      {
+        "id": "1",
+        "desde": [-1, 0],
+        "hasta": [16, 0]
+      }
+    ]
+  },
+  "obra": {
+    "uso": "A",
+    "materiales": {
+      "zapatas": "HA-25"
+    },
+    "armado": {
+      "fyk": 500,
+      "recubrimiento": 30,
+      "exposicion": "XC2",
+      "flechaActiva": 400,
+      "recubrimientoZapatas": 50,
+      "recubrimientoTierras": 40
+    },
+    "terreno": {
+      "tensionAdmisible": 200,
+      "pesoEspecifico": 18,
+      "rozamiento": 0.5,
+      "tierras": 0.5
+    }
+  }
+}

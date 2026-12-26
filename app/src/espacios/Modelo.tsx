@@ -1478,6 +1478,8 @@ function NavCargas({ caso, setCaso }: { caso: string; setCaso: (c: string) => vo
  */
 function ResumenObra() {
   const { proyecto } = useVisor();
+  /** La descripción, entera: en los casos básicos dice qué mirar y cuánto tiene que dar. */
+  const [entera, setEntera] = useState(false);
   const p = proyecto.edicion!.proyecto;
   const emp = p.modelo.acciones?.emplazamiento;
   const lugar = emp?.municipio ?? (emp?.provincia ? provinciaPorIne(emp.provincia)?.nombre : undefined);
@@ -1487,7 +1489,12 @@ function ResumenObra() {
       <button type="button" className="block w-full truncate text-left text-[13px] font-semibold hover:underline" title="Datos de la obra" onClick={() => abrirGestor({ coleccion: "obra" })}>
         {p.nombre || "Sin nombre"}
       </button>
-      {p.descripcion && <p className="mt-0.5 line-clamp-2 text-[12px] leading-snug text-text-secondary">{p.descripcion}</p>}
+      {p.descripcion && <p className={`mt-0.5 text-[12px] leading-snug text-text-secondary${entera ? "" : " line-clamp-2"}`}>{p.descripcion}</p>}
+      {(p.descripcion?.length ?? 0) > 80 && (
+        <button type="button" className="enlace text-[12px]" aria-expanded={entera} onClick={() => setEntera(!entera)}>
+          {entera ? "Menos" : "Leer entera"}
+        </button>
+      )}
       <p className="mt-0.5 text-[12px] text-text-secondary">
         {[lugar ?? "sin emplazamiento", p.obra?.uso ? `uso ${p.obra.uso}` : null, mats.length ? mats.join(", ") : null].filter(Boolean).join(" · ")}
       </p>

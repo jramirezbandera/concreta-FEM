@@ -1,0 +1,223 @@
+{
+  "esquema": "concreta-fem/proyecto@1",
+  "nombre": "Viga metálica: cuatro maneras de apoyarla",
+  "descripcion": "La misma IPE 300 con 10 kN/m, cambiando sólo sus apoyos. En Resultados · Vigas, con el caso Q: la biapoyada de 6 m da q·L²/8 = 45 kN·m en el centro; empotrada en un lado, q·L²/8 = 45 en el empotramiento y 25,3 en el vano; empotrada en los dos, q·L²/12 = 30 y q·L²/24 = 15; y el voladizo de 3 m, q·L²/2 = 45. La flecha de la biapoyada, 5·q·L⁴/(384·E·I) = 9,6 mm, es cinco veces la de la biempotrada (el programa suma un poco más: la deformación por cortante).",
+  "modelo": {
+    "plantas": [
+      {
+        "id": "VIG",
+        "nombre": "Vigas",
+        "altura": null,
+        "diafragma": "ninguno"
+      }
+    ],
+    "materiales": [
+      {
+        "id": "S275",
+        "tipo": "acero"
+      }
+    ],
+    "secciones": [
+      {
+        "id": "IPE300",
+        "material": "S275",
+        "forma": "I",
+        "perfil": {
+          "A": 53.8,
+          "Iy": 8356,
+          "Iz": 603.8,
+          "It": 20.1,
+          "h": 300,
+          "b": 150,
+          "tf": 10.7,
+          "tw": 7.1
+        }
+      }
+    ],
+    "vigas": [
+      {
+        "id": "V1",
+        "nombre": "Biapoyada",
+        "planta": "VIG",
+        "puntos": [[0, 0], [6, 0]],
+        "seccion": "IPE300"
+      },
+      {
+        "id": "V2",
+        "nombre": "Empotrada y apoyada",
+        "planta": "VIG",
+        "puntos": [[0, 2], [6, 2]],
+        "seccion": "IPE300"
+      },
+      {
+        "id": "V3",
+        "nombre": "Biempotrada",
+        "planta": "VIG",
+        "puntos": [[0, 4], [6, 4]],
+        "seccion": "IPE300"
+      },
+      {
+        "id": "V4",
+        "nombre": "Voladizo",
+        "planta": "VIG",
+        "puntos": [[0, 6], [3, 6]],
+        "seccion": "IPE300"
+      }
+    ],
+    "apoyos": [
+      {
+        "id": "A1",
+        "planta": "VIG",
+        "x": 0,
+        "y": 0,
+        "coartados": [true, true, true, true, false, true]
+      },
+      {
+        "id": "A2",
+        "planta": "VIG",
+        "x": 6,
+        "y": 0,
+        "coartados": [false, true, true, true, false, true]
+      },
+      {
+        "id": "A3",
+        "planta": "VIG",
+        "x": 0,
+        "y": 2,
+        "coartados": [true, true, true, true, true, true]
+      },
+      {
+        "id": "A4",
+        "planta": "VIG",
+        "x": 6,
+        "y": 2,
+        "coartados": [false, true, true, true, false, true]
+      },
+      {
+        "id": "A5",
+        "planta": "VIG",
+        "x": 0,
+        "y": 4,
+        "coartados": [true, true, true, true, true, true]
+      },
+      {
+        "id": "A6",
+        "planta": "VIG",
+        "x": 6,
+        "y": 4,
+        "coartados": [true, true, true, true, true, true]
+      },
+      {
+        "id": "A7",
+        "planta": "VIG",
+        "x": 0,
+        "y": 6,
+        "coartados": [true, true, true, true, true, true]
+      }
+    ],
+    "casos": [
+      {
+        "id": "G",
+        "nombre": "Peso propio",
+        "pesoPropio": true,
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "Q",
+        "nombre": "Uso, 10 kN/m",
+        "accion": {
+          "tipo": "Q",
+          "psi": "uso-A"
+        }
+      }
+    ],
+    "cargas": [
+      {
+        "tipo": "viga",
+        "id": "Q-V1",
+        "caso": "Q",
+        "viga": "V1",
+        "ejes": "global",
+        "q": [0, 0, -10]
+      },
+      {
+        "tipo": "viga",
+        "id": "Q-V2",
+        "caso": "Q",
+        "viga": "V2",
+        "ejes": "global",
+        "q": [0, 0, -10]
+      },
+      {
+        "tipo": "viga",
+        "id": "Q-V3",
+        "caso": "Q",
+        "viga": "V3",
+        "ejes": "global",
+        "q": [0, 0, -10]
+      },
+      {
+        "tipo": "viga",
+        "id": "Q-V4",
+        "caso": "Q",
+        "viga": "V4",
+        "ejes": "global",
+        "q": [0, 0, -10]
+      }
+    ],
+    "ejes": [
+      {
+        "id": "A",
+        "desde": [0, -1],
+        "hasta": [0, 7]
+      },
+      {
+        "id": "B",
+        "desde": [6, -1],
+        "hasta": [6, 7]
+      },
+      {
+        "id": "1",
+        "desde": [-1, 0],
+        "hasta": [7, 0]
+      },
+      {
+        "id": "2",
+        "desde": [-1, 2],
+        "hasta": [7, 2]
+      },
+      {
+        "id": "3",
+        "desde": [-1, 4],
+        "hasta": [7, 4]
+      },
+      {
+        "id": "4",
+        "desde": [-1, 6],
+        "hasta": [7, 6]
+      }
+    ]
+  },
+  "obra": {
+    "uso": "A",
+    "materiales": {
+      "perfiles": "S275"
+    },
+    "armado": {
+      "fyk": 500,
+      "recubrimiento": 30,
+      "exposicion": "XC2",
+      "flechaActiva": 400,
+      "recubrimientoZapatas": 50,
+      "recubrimientoTierras": 40
+    },
+    "terreno": {
+      "tensionAdmisible": 200,
+      "pesoEspecifico": 18,
+      "rozamiento": 0.5,
+      "tierras": 0.5
+    }
+  }
+}
