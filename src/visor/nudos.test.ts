@@ -11,7 +11,7 @@ import { barrasPilares } from "./armaduras/pilares.ts";
 import { barrasVigas } from "./armaduras/vigas.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
-const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
+const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
 
 /** La distancia entre dos segmentos, mm (por búsqueda ternaria anidada: sin las cuentas del programa). */
 function distancia(a: readonly [V3, V3], b: readonly [V3, V3]): number {

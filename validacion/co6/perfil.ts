@@ -54,7 +54,7 @@ const { comprobarLosas } = await import("../../src/comprobaciones/losas.ts");
 const RAIZ = join(import.meta.dirname, "..", "..");
 const WASM = readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.wasm"));
 await iniciarNucleo(WASM);
-const texto = readFileSync(join(RAIZ, "ejemplos", "app", "edificio.json"), "utf8");
+const texto = readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "edificio.json"), "utf8");
 const a = Sesion.abrir(texto, sha256(new Uint8Array(WASM)), {});
 if (!a.valido) throw new Error("no abre");
 const s = a.sesion;

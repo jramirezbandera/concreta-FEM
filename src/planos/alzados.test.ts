@@ -9,7 +9,7 @@ import { cajaDe, type Primitiva } from "./dibujo.ts";
 import { motivosBorrador } from "./estado.ts";
 import { juegoPlanos } from "./juego.ts";
 
-const leer = (n: string) => JSON.parse(readFileSync(new URL(`../../ejemplos/app/${n}.json`, import.meta.url), "utf8")) as Proyecto;
+const leer = (n: string) => JSON.parse(readFileSync(new URL(`../../validacion/ejemplos/app/${n}.json`, import.meta.url), "utf8")) as Proyecto;
 const madera = leer("madera");
 const acero = leer("1022");
 const eje = (p: Proyecto, id: string): AlzadoListado => listaAlzados(p.modelo, p.planos?.alzados).find((x) => x.id === id)!;

@@ -69,7 +69,7 @@ export async function abrirArmado(nombre: string | { modelo: ModeloFisico; obra?
   const wasm = readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.wasm"));
   await iniciarNucleo(wasm);
   const nucleo = sha256(new Uint8Array(wasm));
-  const texto = typeof nombre === "string" ? readFileSync(join(RAIZ, "ejemplos", "app", `${nombre}.json`), "utf8") : JSON.stringify({ esquema: VERSION_ESQUEMA, ...nombre });
+  const texto = typeof nombre === "string" ? readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${nombre}.json`), "utf8") : JSON.stringify({ esquema: VERSION_ESQUEMA, ...nombre });
   const at = new Atendedor(nucleo);
   const pedir = async <T>(p: Pedido): Promise<T> => {
     const r = await at.atender(p, () => {});

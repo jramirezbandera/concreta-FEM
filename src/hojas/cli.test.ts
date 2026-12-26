@@ -10,7 +10,7 @@ let dir = "";
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "fem-ju-"));
   // El pórtico de acero: no necesita armado
-  writeFileSync(join(dir, "obra.json"), readFileSync(join(RAIZ, "ejemplos", "app", "1022.json")));
+  writeFileSync(join(dir, "obra.json"), readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "1022.json")));
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 

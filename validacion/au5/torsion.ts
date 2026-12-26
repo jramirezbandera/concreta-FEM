@@ -18,7 +18,7 @@ const { demandasViga } = await I("comprobaciones/demandas/vigas.ts");
 const { torsionRC } = await I("comprobaciones/comprobar/torsion.ts");
 
 const ficheros = process.argv.slice(2);
-if (!ficheros.length) ficheros.push(...["ejemplo", "muestrario", "vivienda", "nucleo", "viviendas"].map((x) => resolve(raiz, `ejemplos/app/${x}.json`)));
+if (!ficheros.length) ficheros.push(...["ejemplo", "muestrario", "vivienda", "nucleo", "viviendas"].map((x) => resolve(raiz, `validacion/ejemplos/app/${x}.json`)));
 for (const ruta of ficheros) {
   const p = JSON.parse(readFileSync(ruta, "utf8"));
   const c = compilar(p.modelo, p.opciones ?? {});

@@ -29,7 +29,7 @@ import type { ClienteSesion } from "../sesion/cliente.ts";
 import type { Edicion, ProyectoAbierto } from "../sesion/useProyecto.ts";
 
 const RAIZ = join(__dirname, "..", "..", "..");
-const PROYECTO = JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "ejemplo.json"), "utf8")) as Proyecto;
+const PROYECTO = JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "ejemplo.json"), "utf8")) as Proyecto;
 
 let at: Atendedor;
 let estado: EstadoSesion;

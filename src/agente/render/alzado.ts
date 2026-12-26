@@ -40,7 +40,7 @@ import { murosDeFabrica } from "../../compilador/fabrica.ts";
 import { aparejo, PIEZA_DIBUJADA } from "./aparejo.ts";
 import { inclinacionFisico } from "../../compilador/inclinacion.ts";
 import { ejesDe } from "../../compilador/ejes.ts";
-import type { ModeloFisico, Pilar, Seccion, Vec2 } from "../../compilador/fisico.ts";
+import type { ModeloFisico, Pilar, Seccion, Vec2, Viga } from "../../compilador/fisico.ts";
 import type { Mapeo } from "../../compilador/mapeo.ts";
 import type { ModeloAnalitico } from "../../motor/modelo.ts";
 import { capaEjesAlzado } from "./ejes.ts";
@@ -185,8 +185,9 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   const inc = inclinacionFisico(f);
   const rampa = dibujoRampa(f, o.calculo ?? o.analitico, inc);
   /** Una banda de canto h bajo la línea a–b de la planta k con la cara de arriba en z: quebrada donde cruza el borde de un faldón. */
-  const banda = (k: number, a: Vec2, b: Vec2, z: number, h: number): { arriba: Vec2[]; anillo: Vec2[] } => {
-    const arriba = inc.partir(k, a, b).map((x): Vec2 => [u(x.p), z + x.dz]);
+  const banda = (k: number, a: Vec2, b: Vec2, z: number, h: number, viga?: Viga): { arriba: Vec2[]; anillo: Vec2[] } => {
+    // LI7: una viga que va con una rampa baja con ella; las demás de su planta, no
+    const arriba = (viga ? inc.partirViga(viga, a, b) : inc.partir(k, a, b)).map((x): Vec2 => [u(x.p), z + x.dz]);
     return { arriba, anillo: [...arriba, ...[...arriba].reverse().map((q): Vec2 => [q[0], q[1] - h])] };
   };
 
@@ -465,7 +466,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
       const [ua, ub, wa, wb] = [u(pa), u(pb), w(pa), w(pb)];
       if (seno < SENO_PARALELO) {
         if (Math.abs(wa) > prof + b / 2 || Math.abs(wb) > prof + b / 2) continue;
-        const bd = inc.hay ? banda(indice.get(v.planta)!, pa, pb, z, h) : null;
+        const bd = inc.hay ? banda(indice.get(v.planta)!, pa, pb, z, h, v) : null;
         const inclinada = !!bd && bd.arriba.some((q) => q[1] !== z);
         if (modo === "alambrico") poner({ tipo: "linea", puntos: inclinada ? bd!.arriba : [[ua, z], [ub, z]], estilo: "eje-viga", objeto: v.id });
         else poner({ tipo: "poligono", anillos: [inclinada ? bd!.anillo : rect(Math.min(ua, ub), Math.max(ua, ub), z - h, z)], estilo: "viga-alzado", objeto: v.id });
@@ -479,7 +480,7 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
         const t = wa / (wa - wb || 1);
         const uc = ua + t * (ub - ua);
         const e = (b || 0.05) / 2 / seno;
-        const zt = z + inc.subida(indice.get(v.planta)!, pa[0] + t * (pb[0] - pa[0]), pa[1] + t * (pb[1] - pa[1]));
+        const zt = z + inc.subidaViga(v, pa[0] + t * (pb[0] - pa[0]), pa[1] + t * (pb[1] - pa[1]));
         if (modo === "alambrico") poner({ tipo: "marca", p: [uc, zt], forma: "cuadrado", radio: 3.5, estilo: "eje-viga", objeto: v.id });
         else poner({ tipo: "poligono", anillos: [rect(uc - e, uc + e, zt - h, zt)], estilo: "seccion-cortada", objeto: v.id });
       }

@@ -21,7 +21,7 @@ const WASM = readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.wasm"));
 await iniciarNucleo(WASM);
 const args = process.argv.slice(2);
 const solo = args.includes("--solo") ? args[args.indexOf("--solo") + 1]!.split(",") : undefined;
-const fichero = args.find((a) => a.endsWith(".json")) ?? join(RAIZ, "ejemplos", "app", "edificio.json");
+const fichero = args.find((a) => a.endsWith(".json")) ?? join(RAIZ, "validacion", "ejemplos", "app", "edificio.json");
 const texto = readFileSync(fichero, "utf8");
 const plantas: string[] = JSON.parse(texto).modelo.plantas.map((p: { id: string }) => p.id);
 const D = { tipo: "defecto" } as const;

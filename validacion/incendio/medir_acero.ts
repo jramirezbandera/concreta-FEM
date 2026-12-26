@@ -22,7 +22,7 @@ await iniciarNucleo(readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.w
 const R = Number(process.argv[2] ?? 60) as Resistencia;
 const modelos: [string, ModeloFisico][] = [
   ["edificio de AE", edificioAcero()],
-  ["acero (ejemplo de la app)", JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "1022.json"), "utf8")).modelo],
+  ["acero (ejemplo de la app)", JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "1022.json"), "utf8")).modelo],
 ];
 for (const [nombre, m] of modelos) {
   const q = consultasDe(m);

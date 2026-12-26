@@ -41,7 +41,7 @@ if (caso === "centradoras") {
   zapatas = ZAPATAS_BORDE;
   obra = OBRA as never;
 } else {
-  const l = leerProyecto(readFileSync(join(RAIZ, "ejemplos", "app", "edificio.json"), "utf8"));
+  const l = leerProyecto(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "edificio.json"), "utf8"));
   if (!l.valido) throw new Error("proyecto");
   const p = l.proyecto;
   q = calculado(p.modelo, p.opciones);

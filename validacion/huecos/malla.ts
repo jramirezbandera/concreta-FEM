@@ -57,7 +57,7 @@ for (const s of [1, 2, 3, 5, 8]) {
 }
 modelos.push(["cubierta", () => cubierta()], ["piramide", () => piramide()], ["rampa", () => rampa()]);
 for (const n of ["vivienda", "muestrario", "nucleo", "edificio", "viviendas", "ejemplo", "1022"]) {
-  const ruta = join(import.meta.dirname, "..", "..", "ejemplos", "app", `${n}.json`);
+  const ruta = join(import.meta.dirname, "..", "..", "validacion", "ejemplos", "app", `${n}.json`);
   modelos.push([`app-${n}`, () => JSON.parse(readFileSync(ruta, "utf8")).modelo]);
 }
 const soloLv1 = process.argv.includes("lv1");

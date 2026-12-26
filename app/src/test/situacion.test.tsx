@@ -110,7 +110,7 @@ describe("Situación · alzado esquemático", () => {
   const ysDe = (d: string) => numeros(d).filter((_, i) => i % 2 === 1);
 
   it("con el modelo, la silueta: cada forjado con lo que ocupa, la cubierta a dos aguas por su pendiente y el terreno fuera del sótano", () => {
-    const m = (JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "viviendas.json"), "utf8")) as Proyecto).modelo;
+    const m = (JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "viviendas.json"), "utf8")) as Proyecto).modelo;
     const cotas = cotasPlantas(m.plantas);
     const plantas = m.plantas.map((p, i) => ({ id: p.id, cota: cotas[i]!, altura: p.altura }));
     const { container } = render(<AlzadoEsquema plantas={plantas} modelo={m} activa="CUB" otras={new Set()} onPlanta={() => {}} />);
@@ -185,14 +185,14 @@ describe("Situación", () => {
     } catch {
       // sin almacenamiento
     }
-    // El muestrario de la pantalla de inicio: la copia al día (`scripts/ejemplos-app.ts`)
-    const p = JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "muestrario.json"), "utf8")) as Proyecto;
+    // Un ejemplo de la pantalla de inicio
+    const p = JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "casa.json"), "utf8")) as Proyecto;
     const { container } = render(
       <ThemeProvider>
         <App />
       </ThemeProvider>,
     );
-    fireEvent.click(screen.getByRole("button", { name: /^Muestrario/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Casa entre medianeras/ }));
     const h = huellaCompilacion(p.modelo, resolverOpciones(p.opciones));
     await waitFor(() => expect(container.querySelector("[data-huella]")?.getAttribute("data-huella")).toBe(h), { timeout: 30_000 });
     const sit = () => screen.getByText("Situación", { selector: "h2 span" }).closest("section")!;

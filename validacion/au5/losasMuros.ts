@@ -30,7 +30,7 @@ const vale = (r: any) => {
   return r;
 };
 const ficheros = process.argv.slice(2).filter((a) => a.endsWith(".json"));
-const proyectos = ficheros.length ? ficheros : ["1022", "edificio", "ejemplo", "muestrario", "nucleo", "vivienda", "viviendas"].map((n) => join(import.meta.dirname, "..", "..", "ejemplos", "app", `${n}.json`));
+const proyectos = ficheros.length ? ficheros : ["1022", "edificio", "ejemplo", "muestrario", "nucleo", "vivienda", "viviendas"].map((n) => join(import.meta.dirname, "..", "..", "validacion", "ejemplos", "app", `${n}.json`));
 /** El canto de las cuatro capas (F26), con el mayor Ø de cada capa: 2·r + Σ Ø + máx(Ø interior, 20). */
 const canto = (r: number, ds: number[]) => 2 * r + ds.reduce((s, x) => s + x, 0) + Math.max(20, ds[1]!, ds[3]!);
 for (const ruta of proyectos) {

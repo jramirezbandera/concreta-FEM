@@ -8,7 +8,7 @@ import { iniciarNucleo } from "../../src/nucleo/index.ts";
 
 const RAIZ = `${import.meta.dirname}/../..`;
 export const iniciar = () => iniciarNucleo(readFileSync(`${RAIZ}/src/nucleo/pkg/nucleo_bg.wasm`));
-export const leer = (nombre: string) => JSON.parse(readFileSync(`${RAIZ}/ejemplos/app/${nombre}.json`, "utf8"));
+export const leer = (nombre: string) => JSON.parse(readFileSync(`${RAIZ}/validacion/ejemplos/app/${nombre}.json`, "utf8"));
 
 export function resolver(m: ModeloFisico, op: OpcionesCompilacion = {}) {
   const c = compilar(m, op);

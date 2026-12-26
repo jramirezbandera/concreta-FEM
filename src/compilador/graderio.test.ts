@@ -18,6 +18,7 @@ import { iniciarNucleo } from "../nucleo/index.ts";
 import { casosValidos } from "../pruebas/comparar.ts";
 import { valido } from "../pruebas/metamorficasFisicas.ts";
 import { H, rampa, X1, Y0 } from "../pruebas/rampas.ts";
+import { vistaAlzado } from "../agente/render/alzado.ts";
 import { compilar, type ResultadoCompilacion } from "./compilar.ts";
 import type { ModeloFisico, OpcionesCompilacion, Vec2, Viga } from "./fisico.ts";
 import { inclinacionFisico } from "./inclinacion.ts";
@@ -345,5 +346,20 @@ describe("LI7: el dibujo del modelo físico", () => {
     // Con nivel: "planta", a nivel
     const g = graderio({ nivel: "planta" });
     expect(inclinacionFisico(g).partirViga(g.vigas![0]!, [0, 1], [2, 1]).every((q) => q.dz === 0)).toBe(true);
+  });
+
+  it("en el alzado, las vigas de la rampa bajan con ella y las que cruza el plano, en su cota", () => {
+    const f = graderio();
+    const caras = (id: string, desde: Vec2, hasta: Vec2) =>
+      vistaAlzado(f, { desde, hasta }, { huella: "x" }).primitivas.flatMap((x) => (x.tipo === "poligono" && x.objeto === id ? [x.anillos[0]!] : []));
+    // A lo largo de VL1: la cara de arriba, en el plano, del lado bajo al alto
+    const largo = caras("VL1", [-1, 1], [A + 1, 1]).flat();
+    for (const x of [0, A]) {
+      const zs = largo.filter((q) => Math.abs(q[0] - (x + 1)) < 1e-9 || Math.abs(q[0] - x) < 1e-9).map((q) => q[1]);
+      expect(Math.max(...zs)).toBeCloseTo(zPlano(x), 9);
+    }
+    // VT1, en x = 2, cortada por el plano y = 2
+    const corte = caras("VT1", [-1, 2], [A + 1, 2])[0]!;
+    expect(Math.max(...corte.map((q) => q[1]))).toBeCloseTo(zPlano(2), 9);
   });
 });

@@ -67,7 +67,7 @@ describe("el viento de una cara", () => {
   });
 
   it("un forjado inclinado enseña sus zonas y sus motivos, sin coeficientes a mano; uno horizontal dice por qué no", async () => {
-    const m = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "ejemplos", "app", "madera.json"), "utf8")).modelo;
+    const m = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "..", "validacion", "ejemplos", "app", "madera.json"), "utf8")).modelo;
     const v = calcularViento(m)!;
     const datos = { definido: true, viento: v.viento, errores: v.errores, avisos: v.avisos };
     const visor = { proyecto: { cliente: { pedir: () => Promise.resolve({ ok: true, valor: datos, ms: 1 }) }, estado: { huella: "h" } } };

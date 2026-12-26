@@ -28,23 +28,20 @@ import { soltarPintor } from "./inicio/pintor.ts";
 import "./inicio/inicio.css";
 
 /**
- * Proyectos de ejemplo, del más sencillo al más grande: los de `ejemplos/app/`, puestos al día por
- * `scripts/ejemplos-app.ts` (datos de la obra, emplazamiento con viento y sismo del programa, peso
- * propio calculado, zunchos) desde la skill, `ejemplos/` y los tres de A2, que no se tocan.
+ * Proyectos de ejemplo, del más pequeño al más grande: obras enteras que entre todas usan cada herramienta
+ * (`src/agente/ejemplosApp.test.ts` lo comprueba). Las escribe `scripts/ejemplos-app.ts` en `ejemplos/app/`;
+ * no se tocan a mano.
  */
 export const EJEMPLOS: Record<string, { titulo: string; detalle: string; cargar: () => Promise<string> }> = {
-  ejemplo: { titulo: "Pórtico de dos plantas con losa", detalle: "Para empezar: cuatro pilares, vigas, losas macizas y nieve.", cargar: () => import("../../ejemplos/app/ejemplo.json?raw").then((m) => m.default) },
+  casa: { titulo: "Casa entre medianeras", detalle: "Hormigón, forjados de viguetas, zapatas de medianera y escalera.", cargar: () => import("../../ejemplos/app/casa.json?raw").then((m) => m.default) },
   vivienda: { titulo: "Vivienda unifamiliar", detalle: "Proyecto real: cubiertas reticulares a dos alturas y pérgola.", cargar: () => import("../../ejemplos/app/vivienda.json?raw").then((m) => m.default) },
-  muestrario: { titulo: "Muestrario", detalle: "Sótano con empuje, núcleo, porche, reticular y unidireccional.", cargar: () => import("../../ejemplos/app/muestrario.json?raw").then((m) => m.default) },
-  viviendas: { titulo: "Viviendas pareadas con sótano", detalle: "Muro de sótano, losa maciza, reticular y cubierta inclinada.", cargar: () => import("../../ejemplos/app/viviendas.json?raw").then((m) => m.default) },
-  nucleo: { titulo: "Retícula con núcleo de muros", detalle: "Vigas y losa maciza alrededor de un núcleo.", cargar: () => import("../../ejemplos/app/nucleo.json?raw").then((m) => m.default) },
-  // Sin el nombre del programa del caso de validación: los textos de la app no nombran software comercial
-  "1022": { titulo: "Estructura de acero de 7 plantas", detalle: "Dos pórticos arriostrados con diagonales, sin losas.", cargar: () => import("../../ejemplos/app/1022.json?raw").then((m) => m.default) },
-  madera: { titulo: "Casa de madera de dos plantas", detalle: "Viguetas, cubierta a dos aguas y resistencia al fuego.", cargar: () => import("../../ejemplos/app/madera.json?raw").then((m) => m.default) },
-  edificio: { titulo: "Edificio de 7 plantas", detalle: "80 pilares por planta. Tarda más en calcular.", cargar: () => import("../../ejemplos/app/edificio.json?raw").then((m) => m.default) },
+  pareadas: { titulo: "Viviendas pareadas con sótano", detalle: "Muro de sótano, losa de cimentación, reticular y cubierta inclinada.", cargar: () => import("../../ejemplos/app/pareadas.json?raw").then((m) => m.default) },
+  pueblo: { titulo: "Casa de pueblo con muros de carga", detalle: "Muros de ladrillo, viguetas metálicas y zapatas corridas.", cargar: () => import("../../ejemplos/app/pueblo.json?raw").then((m) => m.default) },
+  madera: { titulo: "Casa de madera con porche", detalle: "Viguetas, cubierta de barras a dos aguas, faldones y fachadas.", cargar: () => import("../../ejemplos/app/madera.json?raw").then((m) => m.default) },
+  nave: { titulo: "Nave de exposición y taller", detalle: "Pórticos de acero, correas, cruces, portón y chapa colaborante.", cargar: () => import("../../ejemplos/app/nave.json?raw").then((m) => m.default) },
+  cultural: { titulo: "Centro cultural con graderío", detalle: "Forjado inclinado, vigas peraltadas, escalera en C y micropilotes.", cargar: () => import("../../ejemplos/app/cultural.json?raw").then((m) => m.default) },
+  edificio: { titulo: "Edificio de viviendas con garaje", detalle: "El grande: siete plantas, dos portales y rampa de garaje. Tarda más en calcular.", cargar: () => import("../../ejemplos/app/edificio.json?raw").then((m) => m.default) },
 };
-/** El orden de la lista: `Object.entries` pondría «1022» delante (las claves numéricas van primero). */
-const ORDEN_EJEMPLOS = ["ejemplo", "vivienda", "muestrario", "viviendas", "nucleo", "1022", "madera", "edificio"] as const;
 
 /** La extensión de Claude Desktop (`scripts/paquete-mcpb.ts`), publicada junto a la app en GitHub Pages. */
 export const URL_EXTENSION = "https://jramirezbandera.github.io/concreta-FEM/concreta-fem.mcpb";
@@ -486,7 +483,7 @@ export function Inicio({ proyecto }: { proyecto: ProyectoAbierto }) {
             <span className="ini-cuenta">Se abren sin guardar</span>
           </div>
           <ul className={n ? "ini-fichas" : "ini-fichas ini-solas"}>
-            {ORDEN_EJEMPLOS.map((k) => (
+            {Object.keys(EJEMPLOS).map((k) => (
               <Ejemplo key={k} k={k} ocupado={ocupado} abrir={() => abrirEjemplo(k, EJEMPLOS[k]!)} />
             ))}
           </ul>

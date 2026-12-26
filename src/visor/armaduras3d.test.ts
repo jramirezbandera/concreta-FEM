@@ -21,7 +21,7 @@ import { datosDespieceMuro } from "./datosDespiece.ts";
 import { piezasSolido, piezasZapatas, type Cara } from "./solido.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
-const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
+const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
 
 /** Los metros de cada Ø. */
 const metros = (xs: Iterable<readonly [number, number]>) => {

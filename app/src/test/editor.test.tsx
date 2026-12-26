@@ -23,6 +23,7 @@ import { DEF_TABLAS, type NombreTabla } from "../../../src/editor/tablas.ts";
 import type { Escritura, Origen } from "../sesion/origen.ts";
 import { useProyecto } from "../sesion/useProyecto.ts";
 import { App } from "../App.tsx";
+import { EJEMPLOS } from "../Inicio.tsx";
 import { ThemeProvider } from "../tema/ThemeProvider.tsx";
 
 // El worker de sesión, en este proceso: un Atendedor por cliente (como un worker por versión)
@@ -57,7 +58,9 @@ const RAIZ = join(__dirname, "..", "..", "..");
 const EJEMPLO = readFileSync(join(RAIZ, ".claude", "skills", "fem", "ejemplo.json"), "utf8");
 const huella = (p: Proyecto) => huellaCompilacion(p.modelo, resolverOpciones(p.opciones));
 /** El muestrario que abre la pantalla de inicio: la copia al día (`scripts/ejemplos-app.ts`). */
-const MUESTRARIO_APP = () => JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "muestrario.json"), "utf8")) as Proyecto;
+const MUESTRARIO_APP = () => JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "muestrario.json"), "utf8")) as Proyecto;
+/** El muestrario ya no está entre los ejemplos: aquí se pone en la pantalla de inicio para abrirlo con un clic. */
+EJEMPLOS.muestrario = { titulo: "Muestrario", detalle: "", cargar: async () => JSON.stringify(MUESTRARIO_APP()) };
 
 class SinTamano {
   observe() {}

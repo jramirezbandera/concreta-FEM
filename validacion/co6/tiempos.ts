@@ -22,7 +22,7 @@ const RAIZ = join(import.meta.dirname, "..", "..");
 const WASM = readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.wasm"));
 await iniciarNucleo(WASM);
 const args = process.argv.slice(2);
-const fichero = args.find((a) => a.endsWith(".json")) ?? join(RAIZ, "ejemplos", "app", "edificio.json");
+const fichero = args.find((a) => a.endsWith(".json")) ?? join(RAIZ, "validacion", "ejemplos", "app", "edificio.json");
 const texto = readFileSync(fichero, "utf8");
 /** `--tipos losas,punzonamiento`: sólo esos (por defecto, los cuatro). */
 const tipos = args.includes("--tipos") ? args[args.indexOf("--tipos") + 1]!.split(",") : [...TIPOS_COMPROBACION];

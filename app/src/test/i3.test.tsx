@@ -66,7 +66,7 @@ const chips = () => [...celda().querySelectorAll(".chip-filtro")].map((c) => c.t
 
 async function abrirEjemplo() {
   localStorage.clear();
-  window.history.replaceState(null, "", "/?ejemplo=ejemplo");
+  window.history.replaceState(null, "", "/?ejemplo=casa");
   const r = render(
     <ThemeProvider>
       <App />

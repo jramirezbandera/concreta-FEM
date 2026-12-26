@@ -32,7 +32,7 @@ import { svgLamina } from "./svg.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
 const EJEMPLOS = ["ejemplo", "vivienda", "viviendas", "muestrario", "nucleo", "1022", "madera", "edificio"] as const;
-const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
+const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
 const TTF = { regularTtf, negritaTtf };
 
 /** El centro de cada pilar de una planta, del modelo: el del tramo que llega o, si arranca, el que sale. */

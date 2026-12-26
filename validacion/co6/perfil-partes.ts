@@ -23,7 +23,7 @@ const RAIZ = join(import.meta.dirname, "..", "..");
 const [carpeta, ...resto] = process.argv.slice(2);
 if (!carpeta) throw new Error("falta la carpeta de los perfiles");
 mkdirSync(carpeta, { recursive: true });
-const fichero = resto.find((x) => x.endsWith(".json")) ?? join(RAIZ, "ejemplos", "app", "edificio.json");
+const fichero = resto.find((x) => x.endsWith(".json")) ?? join(RAIZ, "validacion", "ejemplos", "app", "edificio.json");
 const partes = resto.filter((x) => !x.endsWith(".json"));
 const WASM = readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.wasm"));
 await iniciarNucleo(WASM);

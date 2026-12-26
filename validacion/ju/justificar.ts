@@ -20,7 +20,7 @@ await iniciarNucleo(WASM);
 type Tipo = "vigas" | "pilares" | "punzonamiento" | "losas" | "muros" | "zapatas" | "encepados" | "escaleras";
 const TIPOS = (process.argv.find((x) => x.startsWith("--tipos="))?.slice(8).split(",") ?? ["vigas", "pilares", "punzonamiento", "losas", "muros", "zapatas"]) as Tipo[];
 for (const nombre of process.argv.slice(2).filter((x) => !x.startsWith("--"))) {
-  const texto = readFileSync(join(RAIZ, "ejemplos", "app", `${nombre}.json`), "utf8");
+  const texto = readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${nombre}.json`), "utf8");
   const a = new Atendedor(sha256(new Uint8Array(WASM)));
   const pedir = async <T>(p: Pedido): Promise<T> => {
     const r = await a.atender(p, () => {});

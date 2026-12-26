@@ -11,7 +11,7 @@ import { sitioLibre } from "./hojas.ts";
 import { juegoPlanos, type ProyectoPlanos } from "./juego.ts";
 import { svgLamina } from "./svg.ts";
 
-const leer = (n: string) => JSON.parse(readFileSync(`ejemplos/app/${n}.json`, "utf8")) as ProyectoPlanos;
+const leer = (n: string) => JSON.parse(readFileSync(`validacion/ejemplos/app/${n}.json`, "utf8")) as ProyectoPlanos;
 const P = leer("muestrario");
 // Todos los detalles: varias láminas de la misma clase, sin calcular nada
 const TODOS = { anadidos: DETALLES.map((d) => d.id) };

@@ -14,7 +14,7 @@ import { aplicar, type Operacion } from "../../../src/editor/operaciones.ts";
 import { ContextoVisor } from "../contexto.ts";
 import { CargasPlantas } from "../editor/CargasPlantas.tsx";
 
-const ejemplo = (n: string): Proyecto => JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
+const ejemplo = (n: string): Proyecto => JSON.parse(readFileSync(join(__dirname, "..", "..", "..", "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
 const sinCargas = (p: Proyecto): Proyecto => ({ ...p, modelo: { ...p.modelo, cargas: [], casos: p.modelo.casos.filter((c) => c.pesoPropio) } });
 
 /** El diálogo sobre un proyecto, con el modelo que deja «Aplicar». */

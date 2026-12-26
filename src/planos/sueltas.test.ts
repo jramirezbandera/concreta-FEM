@@ -23,7 +23,7 @@ import { seLee } from "../pruebas/laminas.ts";
 import { zonasLamina } from "./zonas.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
-const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
+const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
 const b = (diametro: number, separacion: number) => ({ diametro, separacion });
 
 const textos = (l: Lamina) => enPapel(l).flatMap((g) => g.primitivas.flatMap((q) => (q.tipo === "texto" ? [q.texto] : [])));

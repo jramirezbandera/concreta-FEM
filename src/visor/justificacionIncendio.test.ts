@@ -15,7 +15,7 @@ import { claseAprovechamiento, type FichaComprobacion } from "./comprobaciones.t
 import { pasosHojas } from "./hojas.ts";
 import { mandaDe, necesitaProteccion } from "./incendioParte.ts";
 
-const EJEMPLO = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "ejemplos", "app", "madera.json"), "utf8"));
+const EJEMPLO = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "validacion", "ejemplos", "app", "madera.json"), "utf8"));
 const madera = (incendio: ObraProyecto["incendio"], armado: ArmadoProyecto = {}) => abrirArmado({ modelo: EJEMPLO.modelo, obra: { ...EJEMPLO.obra, incendio }, armado: { ...EJEMPLO.armado, ...armado } }, []);
 const TIPOS: TipoJustificado[] = ["pilares", "vigas"];
 const solo = (y: FichaComprobacion["filas"][number]) => !!y.incendio;

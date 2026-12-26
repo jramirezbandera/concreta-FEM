@@ -14,7 +14,7 @@ import { Sesion } from "../../src/visor/sesion.ts";
 const RAIZ = join(import.meta.dirname, "..", "..");
 const WASM = readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.wasm"));
 await iniciarNucleo(WASM);
-const a = Sesion.abrir(readFileSync(join(RAIZ, "ejemplos", "app", "edificio.json"), "utf8"), sha256(new Uint8Array(WASM)));
+const a = Sesion.abrir(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "edificio.json"), "utf8"), sha256(new Uint8Array(WASM)));
 if (!a.valido) throw new Error("no abre");
 const s = a.sesion;
 if (!(await s.calcular({})).ok) throw new Error("no calcula");

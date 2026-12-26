@@ -1875,6 +1875,10 @@
   - **Las vistas, los cuadros y las cotas se mueven** en Documentos, y una vista se pasa a otra lámina (`planos.movidos`, `planos.vistas`). **Una lámina nueva con vistas sueltas** pasa por `recolocar` (`src/planos/hojas.ts`) y lleva su `grupo`; si no, sus vistas no se pueden pasar.
   - **El banco de detalles, de 42 a 65:** viguetas, madera, punzonamiento, piscinas y reformas. Los dos últimos no salen nunca solos.
   - **Por confirmar por el usuario:** PL-Va…PL-Vc (el largo de los negativos) y los detalles nuevos. Los bancos de Chrome no se han pasado.
+- **2026-12-25: los ejemplos de la app, rehechos como ocho obras enteras** (pedido por el usuario; `docs/fem3d/ejemplos.md`). Entre todas usan cada herramienta, y `src/agente/ejemplosApp.test.ts` lo vigila: **quien añada una herramienta la pone en su lista y en una obra.** El cálculo no cambia.
+  - **Los escribe `bun scripts/ejemplos-app.ts`** desde `scripts/ejemplos/<obra>.ts`; no se tocan a mano. `edificio` es el grande, para medir tiempos.
+  - **Los de antes, en `validacion/ejemplos/app/`,** para las pruebas y los bancos que comparan con ellos.
+  - **Corregido:** el alzado dibujaba horizontales las vigas de una rampa. Los fallos que quedan abiertos, en su §4.
 - **2026-12-26: las plantas de cubierta y la tabla de perfiles en los planos** (pedido por el usuario; `docs/fem3d/planos.md` §22 y §23). Con esto, PL8 está hecho. El cálculo no cambia.
   - **Las barras que van en el plano de un faldón salen del replanteo** y van en su lámina de cubierta, salvo que el usuario la quite: quien dibuje barras en planta tiene que mirar `cubiertas(f)`.
   - **La medición** (`src/comprobaciones/medicionPerfiles.ts`) va a ejes, sin uniones, y no cuenta las secciones escritas por sus propiedades.

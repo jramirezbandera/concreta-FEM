@@ -21,7 +21,7 @@ import { juegoPlanos } from "./juego.ts";
 import { sePisan } from "./rotulos.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
-const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
+const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
 const TODAS: ArmaduraForjado[] = ["x-inf", "y-inf", "x-sup", "y-sup"];
 
 /** El armado de una losa: en cada dirección, inferiores entre pilares y superiores sobre cada pilar suyo. */

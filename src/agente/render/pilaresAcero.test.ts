@@ -40,7 +40,7 @@ describe("pilares de acero en planta", () => {
   });
 
   it("en el dibujo de la planta del ejemplo de acero, cada pilar con su I", () => {
-    const f = JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "1022.json"), "utf8")).modelo as ModeloFisico;
+    const f = JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "1022.json"), "utf8")).modelo as ModeloFisico;
     const pl = new PlantaFisica(f, "N3");
     const { primitivas } = fondoModelo(pl, { atenuado: false });
     const ids = new Set(pl.pilares().map((x) => x.p.id));

@@ -116,7 +116,7 @@ describe("CO6: los pórticos de las vigas", () => {
   });
 
   it("bajo una cubierta inclinada va en su largo real, también dibujado en dos vigas y una al revés, y sus pilares miden lo que miden", () => {
-    const { modelo: f } = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "ejemplos", "app", "viviendas.json"), "utf8")) as { modelo: ModeloFisico };
+    const { modelo: f } = JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "validacion", "ejemplos", "app", "viviendas.json"), "utf8")) as { modelo: ModeloFisico };
     const v = f.vigas!.find((x) => x.id === "VC-Y1")!;
     const dos: Viga[] = [
       { ...v, id: "VC-Y1a", puntos: [[0, 5], [0, 0]] },

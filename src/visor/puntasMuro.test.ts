@@ -30,7 +30,7 @@ beforeAll(async () => {
   const wasm = readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.wasm"));
   await iniciarNucleo(wasm);
   at = new Atendedor(sha256(new Uint8Array(wasm)));
-  await pedir({ tipo: "abrir", texto: readFileSync(join(RAIZ, "ejemplos", "app", "muestrario.json"), "utf8") });
+  await pedir({ tipo: "abrir", texto: readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "muestrario.json"), "utf8") });
   await pedir({ tipo: "calcular" });
   s = (at as unknown as { sesion: Sesion }).sesion;
   armado = (await pedir<DatosArmar>({ tipo: "armar", tipos: ["losas", "punzonamiento"] })).armado;

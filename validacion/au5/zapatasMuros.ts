@@ -29,7 +29,7 @@ const vale = (r: any) => {
   return r;
 };
 const ficheros = process.argv.slice(2).filter((a) => a.endsWith(".json"));
-const proyectos = ficheros.length ? ficheros : ["1022", "edificio", "ejemplo", "muestrario", "nucleo", "vivienda", "viviendas"].map((n) => join(import.meta.dirname, "..", "..", "ejemplos", "app", `${n}.json`));
+const proyectos = ficheros.length ? ficheros : ["1022", "edificio", "ejemplo", "muestrario", "nucleo", "vivienda", "viviendas"].map((n) => join(import.meta.dirname, "..", "..", "validacion", "ejemplos", "app", `${n}.json`));
 const f2 = (x: number | null | undefined) => (x === null || x === undefined ? "—" : x.toFixed(3));
 for (const ruta of proyectos) {
   const p = JSON.parse(readFileSync(ruta, "utf8"));

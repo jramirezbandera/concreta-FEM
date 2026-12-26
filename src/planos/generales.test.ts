@@ -6,7 +6,7 @@ import { hormigonesObra, tablasGenerales } from "./generales.ts";
 import { juegoPlanos, type ProyectoPlanos } from "./juego.ts";
 import { ponerTablas, type Tabla } from "./tablas.ts";
 
-const leer = (n: string) => JSON.parse(readFileSync(`ejemplos/app/${n}.json`, "utf8")) as ProyectoPlanos;
+const leer = (n: string) => JSON.parse(readFileSync(`validacion/ejemplos/app/${n}.json`, "utf8")) as ProyectoPlanos;
 const M = leer("muestrario");
 const de = (p: ProyectoPlanos) => tablasGenerales(p, (id) => id);
 const tabla = (p: ProyectoPlanos, t: string) => de(p).tablas.find((x) => x.titulo.startsWith(t));

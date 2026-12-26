@@ -12,7 +12,7 @@ import type { Primitiva } from "./dibujo.ts";
 import { mPorMm } from "./dibujo.ts";
 import { MARGEN_ALZADO, murosPlano, trozosMuro } from "./muros.ts";
 
-const leer = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
+const leer = (n: string) => JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
 const b = (diametro: number, separacion: number) => ({ diametro, separacion });
 const ruta = (p: Primitiva) => (p.de?.tipo === "armado" ? p.de.ruta : undefined);
 const textosDe = (ps: readonly Primitiva[], r: string) => ps.flatMap((p) => (p.tipo === "texto" && ruta(p) === r ? [p.texto] : []));

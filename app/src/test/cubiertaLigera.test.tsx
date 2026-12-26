@@ -11,7 +11,7 @@ import { PlantillaCubierta, type PasoCubierta } from "../dibujo/PlantillaCubiert
 
 afterEach(cleanup);
 
-const APP = join(import.meta.dirname, "../../../ejemplos/app");
+const APP = join(import.meta.dirname, "../../../validacion/ejemplos/app");
 const proyecto = (n: string) => JSON.parse(readFileSync(join(APP, `${n}.json`), "utf8"));
 const sinCubierta = (m: ModeloFisico): ModeloFisico => {
   const { faldones: _f, fachadas: _g, ...r } = m;

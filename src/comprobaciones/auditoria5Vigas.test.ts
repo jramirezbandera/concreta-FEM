@@ -269,7 +269,7 @@ describe("la propiedad: el conjunto nunca da menos que una combinación suelta",
     return mirados;
   }
   const ejemplo = (nombre: string): [Consultas, string[]] => {
-    const p = JSON.parse(readFileSync(`ejemplos/app/${nombre}.json`, "utf8"));
+    const p = JSON.parse(readFileSync(`validacion/ejemplos/app/${nombre}.json`, "utf8"));
     const c = compilar(p.modelo, p.opciones ?? {});
     if (!c.valido) throw new Error(JSON.stringify(c.diagnosticos));
     const m = calcular(c.modelo);

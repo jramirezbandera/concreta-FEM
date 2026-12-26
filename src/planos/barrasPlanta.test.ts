@@ -12,7 +12,7 @@ import { barrasPlanta } from "./barrasPlanta.ts";
 import type { Vec2 } from "./dibujo.ts";
 import { replanteo } from "./replanteo.ts";
 
-const casa = (JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "ejemplos", "app", "madera.json"), "utf8")) as Proyecto).modelo;
+const casa = (JSON.parse(readFileSync(join(import.meta.dirname, "..", "..", "validacion", "ejemplos", "app", "madera.json"), "utf8")) as Proyecto).modelo;
 const suyas = (f: ModeloFisico, planta: string, id: string) => replanteo(f, undefined, planta, 50).dibujo.primitivas.filter((p) => p.de?.tipo === "pieza" && p.de.id === id);
 
 /** Un vano de viga con las barras que se le pongan, de la planta de abajo a la de arriba. */

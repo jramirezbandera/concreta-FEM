@@ -37,7 +37,7 @@ const ejemplo = (ruta: string) => (): ModeloMU3 => {
 
 export const MODELOS_CONGELADOS_MU3: Record<string, () => ModeloMU3> = {
   muestrario: ejemplo("ejemplos/muestrario/proyecto.json"),
-  "nucleo-sismo": ejemplo("ejemplos/app/nucleo.json"),
+  "nucleo-sismo": ejemplo("validacion/ejemplos/app/nucleo.json"),
 };
 
 export interface ReferenciaMU3 {

@@ -52,7 +52,7 @@ beforeAll(async () => {
 
 describe("A3-3: la longitud de pandeo de un muro", () => {
   const nucleo = (cambiar: (texto: string) => unknown) => {
-    const l = leerProyecto(JSON.stringify(cambiar(readFileSync(join(RAIZ, "ejemplos", "app", "nucleo.json"), "utf8"))));
+    const l = leerProyecto(JSON.stringify(cambiar(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "nucleo.json"), "utf8"))));
     if (!l.valido) throw new Error(JSON.stringify(l));
     const m = { modelo: l.proyecto.modelo, ...(l.proyecto.opciones ? { opciones: l.proyecto.opciones } : {}), ...(l.proyecto.obra?.armado ? { datos: l.proyecto.obra.armado } : {}) };
     return { q: consultasMU3(m as never), datos: m.datos };
@@ -113,7 +113,7 @@ describe("A3-3: la longitud de pandeo de un muro", () => {
 
 describe("Leves de muros (§5)", () => {
   const nucleo = () => {
-    const l = leerProyecto(readFileSync(join(RAIZ, "ejemplos", "app", "nucleo.json"), "utf8"));
+    const l = leerProyecto(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "nucleo.json"), "utf8"));
     if (!l.valido) throw new Error(JSON.stringify(l));
     const m = { modelo: l.proyecto.modelo, ...(l.proyecto.opciones ? { opciones: l.proyecto.opciones } : {}), ...(l.proyecto.obra?.armado ? { datos: l.proyecto.obra.armado } : {}) };
     return { q: consultasMU3(m as never), datos: m.datos };

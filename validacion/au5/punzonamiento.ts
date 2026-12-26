@@ -37,7 +37,7 @@ const vale = (r: any) => {
 };
 const lados = { interior: 4, borde: 3, esquina: 2 } as Record<string, number>;
 const ficheros = process.argv.slice(2).filter((a) => a.endsWith(".json"));
-const proyectos = ficheros.length ? ficheros : ["1022", "edificio", "ejemplo", "muestrario", "nucleo", "vivienda", "viviendas"].map((n) => join(import.meta.dirname, "..", "..", "ejemplos", "app", `${n}.json`));
+const proyectos = ficheros.length ? ficheros : ["1022", "edificio", "ejemplo", "muestrario", "nucleo", "vivienda", "viviendas"].map((n) => join(import.meta.dirname, "..", "..", "validacion", "ejemplos", "app", `${n}.json`));
 for (const ruta of proyectos) {
   const p = JSON.parse(readFileSync(ruta, "utf8"));
   const datos = p.obra?.armado;

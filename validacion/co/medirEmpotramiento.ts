@@ -55,6 +55,6 @@ function medir(nombre: string, modelo: ModeloFisico) {
 const args = process.argv.slice(2);
 if (args.length) for (const a of args) medir(a, (JSON.parse(readFileSync(a, "utf8")) as Proyecto).modelo);
 else {
-  for (const n of ["nucleo", "ejemplo", "vivienda", "muestrario"]) medir(n, (JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto).modelo);
+  for (const n of ["nucleo", "ejemplo", "vivienda", "muestrario"]) medir(n, (JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto).modelo);
   medir("pórtico de las pruebas de las vigas", porticoVigas());
 }

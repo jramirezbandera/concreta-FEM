@@ -50,7 +50,7 @@ describe("tramosFranja", () => {
 
 describe("la retícula con núcleo: los refuerzos no cruzan el hueco", () => {
   it("ninguno entra en el hueco por una franja que el hueco tapa entera, y lo propuesto cumple", () => {
-    const f = (JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "nucleo.json"), "utf8")) as { modelo: ModeloFisico }).modelo;
+    const f = (JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "nucleo.json"), "utf8")) as { modelo: ModeloFisico }).modelo;
     const c = compilar(f, {});
     if (!c.valido) throw new Error(c.diagnosticos.map((x) => x.mensaje).join("\n"));
     const r = calcular(c.modelo);
@@ -88,7 +88,7 @@ describe("la retícula con núcleo: los refuerzos no cruzan el hueco", () => {
 describe("§8.67: los cercos de los nervios, tras los refuerzos", () => {
   it("un refuerzo que baja el canto útil baja también la separación máxima de los cercos: lo propuesto cumple", () => {
     // La cubierta de la vivienda con 35 cm: los cercos a 200 mm pasaban de 0,75·d (199 mm) al ponerse el Ø20
-    const f = (JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "vivienda.json"), "utf8")) as { modelo: ModeloFisico }).modelo;
+    const f = (JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "vivienda.json"), "utf8")) as { modelo: ModeloFisico }).modelo;
     f.losas!.find((l) => l.id === "L-CUB")!.espesor = 0.35;
     const c = compilar(f, {});
     if (!c.valido) throw new Error(c.diagnosticos.map((x) => x.mensaje).join("\n"));

@@ -1,6 +1,7 @@
 {
   "esquema": "concreta-fem/proyecto@1",
-  "nombre": "Vivienda unifamiliar aislada, Alhaurín el Grande (Málaga)",
+  "nombre": "Vivienda aislada de una planta",
+  "descripcion": "Proyecto real: vivienda de una planta en Alhaurín el Grande, con dos cubiertas reticulares a distinta altura y una pérgola. Para ver el reticular con sus ábacos y sus nervios, los petos por el borde, los pilares de dos secciones y las zapatas aisladas con vigas de atado. El terreno es de ejemplo, no de un estudio.",
   "modelo": {
     "plantas": [
       {
@@ -996,6 +997,89 @@
         "q": [0, 0, -0.03]
       }
     ],
+    "ejes": [
+      {
+        "id": "1",
+        "desde": [-8.8, -2],
+        "hasta": [-8.8, 17.05]
+      },
+      {
+        "id": "2",
+        "desde": [-5.75, -2],
+        "hasta": [-5.75, 17.05]
+      },
+      {
+        "id": "3",
+        "desde": [0, -2],
+        "hasta": [0, 17.05]
+      },
+      {
+        "id": "4",
+        "desde": [4.26, -2],
+        "hasta": [4.26, 17.05]
+      },
+      {
+        "id": "5",
+        "desde": [7.59, -2],
+        "hasta": [7.59, 17.05]
+      },
+      {
+        "id": "6",
+        "desde": [9, -2],
+        "hasta": [9, 17.05]
+      },
+      {
+        "id": "7",
+        "desde": [14.26, -2],
+        "hasta": [14.26, 17.05]
+      },
+      {
+        "id": "A",
+        "desde": [-10.8, 0],
+        "hasta": [16.26, 0]
+      },
+      {
+        "id": "B",
+        "desde": [-10.8, 1.87],
+        "hasta": [16.26, 1.87]
+      },
+      {
+        "id": "C",
+        "desde": [-10.8, 5.79],
+        "hasta": [16.26, 5.79]
+      },
+      {
+        "id": "D",
+        "desde": [-10.8, 8.79],
+        "hasta": [16.26, 8.79]
+      },
+      {
+        "id": "E",
+        "desde": [-10.8, 11.27],
+        "hasta": [16.26, 11.27]
+      },
+      {
+        "id": "F",
+        "desde": [-10.8, 12.17],
+        "hasta": [16.26, 12.17]
+      },
+      {
+        "id": "eje-G",
+        "nombre": "G",
+        "desde": [-10.8, 12.99],
+        "hasta": [16.26, 12.99]
+      },
+      {
+        "id": "H",
+        "desde": [-10.8, 14.56],
+        "hasta": [16.26, 14.56]
+      },
+      {
+        "id": "I",
+        "desde": [-10.8, 15.05],
+        "hasta": [16.26, 15.05]
+      }
+    ],
     "acciones": {
       "emplazamiento": {
         "ine": "29008",
@@ -1007,8 +1091,161 @@
         "aspereza": "III"
       },
       "sismo": {
-        "terreno": "II",
+        "terreno": "I",
         "mu": 2
+      }
+    }
+  },
+  "armado": {
+    "zapatas": {
+      "P1": {},
+      "P10": {},
+      "P11": {},
+      "P12": {},
+      "P13": {},
+      "P14": {},
+      "P15": {},
+      "P16": {},
+      "P17": {},
+      "P18": {},
+      "P19": {},
+      "P2": {},
+      "P20": {},
+      "P21": {},
+      "P22": {},
+      "P23": {},
+      "P3": {},
+      "P4": {},
+      "P5": {},
+      "P6": {},
+      "P7": {},
+      "P8": {},
+      "P9": {}
+    },
+    "vigasCimentacion": {
+      "VC1": {
+        "de": "P1",
+        "a": "P2"
+      },
+      "VC10": {
+        "de": "P5",
+        "a": "P8"
+      },
+      "VC11": {
+        "de": "P6",
+        "a": "P9"
+      },
+      "VC12": {
+        "de": "P9",
+        "a": "P17"
+      },
+      "VC13": {
+        "de": "P10",
+        "a": "P11"
+      },
+      "VC14": {
+        "de": "P11",
+        "a": "P12"
+      },
+      "VC15": {
+        "de": "P12",
+        "a": "P13"
+      },
+      "VC16": {
+        "de": "P11",
+        "a": "P14"
+      },
+      "VC17": {
+        "de": "P12",
+        "a": "P15"
+      },
+      "VC18": {
+        "de": "P13",
+        "a": "P16"
+      },
+      "VC19": {
+        "de": "P14",
+        "a": "P15"
+      },
+      "VC2": {
+        "de": "P2",
+        "a": "P3"
+      },
+      "VC20": {
+        "de": "P15",
+        "a": "P16"
+      },
+      "VC21": {
+        "de": "P16",
+        "a": "P17"
+      },
+      "VC22": {
+        "de": "P14",
+        "a": "P18"
+      },
+      "VC23": {
+        "de": "P15",
+        "a": "P19"
+      },
+      "VC24": {
+        "de": "P16",
+        "a": "P20"
+      },
+      "VC25": {
+        "de": "P17",
+        "a": "P21"
+      },
+      "VC26": {
+        "de": "P18",
+        "a": "P19"
+      },
+      "VC27": {
+        "de": "P19",
+        "a": "P20"
+      },
+      "VC28": {
+        "de": "P20",
+        "a": "P21"
+      },
+      "VC29": {
+        "de": "P18",
+        "a": "P22"
+      },
+      "VC3": {
+        "de": "P3",
+        "a": "P4"
+      },
+      "VC30": {
+        "de": "P19",
+        "a": "P23"
+      },
+      "VC31": {
+        "de": "P22",
+        "a": "P23"
+      },
+      "VC4": {
+        "de": "P4",
+        "a": "P5"
+      },
+      "VC5": {
+        "de": "P5",
+        "a": "P6"
+      },
+      "VC6": {
+        "de": "P1",
+        "a": "P7"
+      },
+      "VC7": {
+        "de": "P2",
+        "a": "P10"
+      },
+      "VC8": {
+        "de": "P3",
+        "a": "P11"
+      },
+      "VC9": {
+        "de": "P4",
+        "a": "P12"
       }
     }
   },
@@ -1025,7 +1262,24 @@
       "recubrimiento": 30,
       "exposicion": "XC2",
       "flechaActiva": 400,
-      "recubrimientoZapatas": 50
+      "recubrimientoZapatas": 50,
+      "recubrimientoTierras": 40
+    },
+    "hormigon": {
+      "consistencia": {
+        "pilares": "fluida",
+        "cimentacion": "blanda",
+        "forjados": "fluida"
+      },
+      "exposicion": {
+        "pilares": ["XC3"],
+        "cimentacion": ["XC2"],
+        "forjados": ["XC3"]
+      },
+      "arido": 20,
+      "cemento": "CEM II/A-S",
+      "control": "normal",
+      "vidaUtil": 50
     },
     "terreno": {
       "tensionAdmisible": 200,
@@ -1033,5 +1287,10 @@
       "rozamiento": 0.5,
       "tierras": 0.5
     }
+  },
+  "planos": {
+    "promotor": "Obra de ejemplo",
+    "situacion": "Alhaurín el Grande (Málaga)",
+    "documento": "Proyecto de ejecución"
   }
 }

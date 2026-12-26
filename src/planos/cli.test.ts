@@ -17,7 +17,7 @@ const RAIZ = join(import.meta.dirname, "..", "..");
 let dir = "";
 beforeAll(() => {
   dir = mkdtempSync(join(tmpdir(), "fem-pl-"));
-  copyFileSync(join(RAIZ, "ejemplos", "app", "ejemplo.json"), join(dir, "obra.json"));
+  copyFileSync(join(RAIZ, "validacion", "ejemplos", "app", "ejemplo.json"), join(dir, "obra.json"));
 });
 afterAll(() => rmSync(dir, { recursive: true, force: true }));
 

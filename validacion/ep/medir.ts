@@ -61,7 +61,7 @@ const pedidos = process.argv.slice(3);
 const ejemplos = pedidos.length ? pedidos : ["ejemplo", "vivienda", "viviendas", "muestrario", "nucleo", "edificio"];
 console.log(`Micropilote de Ø${DP * 1000} mm (perforación), separados ${S} m. Topes supuestos de cálculo: ${TOPES.join(" y ")} kN.`);
 for (const e of ejemplos) {
-  const l = leerProyecto(readFileSync(join(RAIZ, "ejemplos", "app", `${e}.json`), "utf8"));
+  const l = leerProyecto(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${e}.json`), "utf8"));
   if (!l.valido) { console.log(`${e}: no se lee`); continue; }
   const q = consultasCorrida(l.proyecto.modelo, l.proyecto.opciones ?? {});
   const ids = pilaresConZapata(q);

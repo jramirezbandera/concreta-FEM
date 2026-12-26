@@ -9,7 +9,7 @@ import { juegoPlanos, type ProyectoPlanos } from "./juego.ts";
 import { consultasDePrueba } from "../pruebas/armadoDePrueba.ts";
 import { svgLamina } from "./svg.ts";
 
-const leer = (n: string) => JSON.parse(readFileSync(`ejemplos/app/${n}.json`, "utf8")) as ProyectoPlanos;
+const leer = (n: string) => JSON.parse(readFileSync(`validacion/ejemplos/app/${n}.json`, "utf8")) as ProyectoPlanos;
 const P = leer("muestrario");
 const con = (planos: PlanosProyecto, p = P) => juegoPlanos({ ...p, planos: { ...p.planos, ...planos } });
 const textos = (l: Lamina): TextoPlano[] => enPapel(l).flatMap((g) => g.primitivas.flatMap((q) => (q.tipo === "texto" ? [q] : [])));

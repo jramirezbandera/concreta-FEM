@@ -76,7 +76,7 @@ Leído en el DB SE-M de 20 de diciembre de 2019:
 2. **MD2, los forjados y las cubiertas de viguetas.** Las viguetas de un paño, comprobadas (hoy no se comprueba ninguna), su peso con el tablero y MD-k. Con esto salen los forjados de madera y las parhileras.
 3. **MD3, las cubiertas de barras.** Una barra que apoya en otra y la parte, y extremos a media altura (`dz`). Con esto se pueden meter el par y nudillo, el pendolón y las correas. Lleva cambios en el compilador, en el dibujo de planta, alzado y 3D, y en la herramienta Barra.
 4. **MD4, la app.** La madera en los gestores de materiales y secciones, y la ficha de cada pieza en Comprobación, con la sección, la que queda tras el incendio y el aprovechamiento en planta, alzado y 3D.
-5. **MD5, la sombra.** Las cinco cubiertas, metidas en el programa como un proyecto. El ejemplo de la app ya está hecho: una casa de dos plantas (`scripts/ejemplo-madera.ts`).
+5. **MD5, la sombra.** Las cinco cubiertas, metidas en el programa como un proyecto. El ejemplo de la app ya está hecho: una casa de dos plantas (`scripts/ejemplos/madera.ts`).
 
 **El orden:** MD1 va primero porque todo lo demás lo usa y porque ya tiene con qué contrastarse. MD2 y MD3 se pueden cambiar de orden.
 

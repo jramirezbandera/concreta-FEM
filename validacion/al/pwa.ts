@@ -142,14 +142,14 @@ try {
 
   // ─── 4. Sin red: abre y calcula ─────────────────────────────────────────────────────────────
   sinRed = true;
-  await cargar(() => cdp("Page.navigate", { url: `${BASE}?ejemplo=ejemplo` }));
+  await cargar(() => cdp("Page.navigate", { url: `${BASE}?ejemplo=casa` }));
   const sinRedOk = await pagina<{ red: boolean; estado: string | null }>(`
     let red = true;
     try { await fetch("./version.json", { cache: "no-store" }); } catch { red = false; }
     try { await __c.esperar(() => __c.estado() === "calculado", 60000); } catch {}
     return { red, estado: __c.estado() };`);
   comprobar(!sinRedOk.red, "sin red: version.json no llega");
-  comprobar(sinRedOk.estado === "calculado", `sin red: la app abre el ejemplo de la skill y lo calcula (estado: ${sinRedOk.estado})`);
+  comprobar(sinRedOk.estado === "calculado", `sin red: la app abre un ejemplo y lo calcula (estado: ${sinRedOk.estado})`);
   sinRed = false;
 
   // ─── 5. Una versión nueva: aviso, y sólo al pulsar ──────────────────────────────────────────

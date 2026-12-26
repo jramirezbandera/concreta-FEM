@@ -162,7 +162,7 @@ describe("editar desde el cuadro", () => {
 
   it("en los ejemplos de la app: cada tramo del modelo, en una casilla y sólo en una", () => {
     for (const n of ["vivienda", "edificio", "1022", "nucleo"]) {
-      const l = leerProyecto(readFileSync(join(import.meta.dirname, "..", "..", "ejemplos", "app", `${n}.json`), "utf8"));
+      const l = leerProyecto(readFileSync(join(import.meta.dirname, "..", "..", "validacion", "ejemplos", "app", `${n}.json`), "utf8"));
       if (!l.valido) throw new Error(n);
       const m = l.proyecto.modelo;
       const ids = m.plantas.map((x) => x.id);

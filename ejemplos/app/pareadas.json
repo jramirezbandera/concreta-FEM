@@ -1,0 +1,1132 @@
+{
+  "esquema": "concreta-fem/proyecto@1",
+  "nombre": "Viviendas pareadas con sótano",
+  "descripcion": "Dos viviendas pareadas en Ronda, con garaje en el sótano, porche con terraza y cubierta a dos aguas. Para ver el muro de sótano con el empuje del terreno, la losa de cimentación sobre balasto, un forjado macizo y otro reticular, el desnivel de la terraza, las losas inclinadas, las escaleras rectas y la resistencia al fuego. Las cargas y el terreno son de ejemplo, no de un estudio.",
+  "modelo": {
+    "plantas": [
+      {
+        "id": "CUB",
+        "nombre": "Cubierta",
+        "tipo": "cubierta",
+        "altura": null
+      },
+      {
+        "id": "N1",
+        "nombre": "Planta primera",
+        "altura": 2.9
+      },
+      {
+        "id": "PB",
+        "nombre": "Planta baja",
+        "altura": 3
+      },
+      {
+        "id": "SOT",
+        "nombre": "Sótano",
+        "tipo": "sotano",
+        "altura": 3
+      }
+    ],
+    "materiales": [
+      {
+        "id": "HA-25",
+        "tipo": "hormigon",
+        "fck": 25
+      }
+    ],
+    "secciones": [
+      {
+        "id": "P30x30",
+        "material": "HA-25",
+        "forma": "rectangular",
+        "b": 0.3,
+        "h": 0.3
+      },
+      {
+        "id": "P35x35",
+        "material": "HA-25",
+        "forma": "rectangular",
+        "b": 0.35,
+        "h": 0.35
+      },
+      {
+        "id": "V30x40",
+        "material": "HA-25",
+        "forma": "rectangular",
+        "b": 0.3,
+        "h": 0.4
+      },
+      {
+        "id": "V35x35",
+        "material": "HA-25",
+        "forma": "rectangular",
+        "b": 0.35,
+        "h": 0.35
+      },
+      {
+        "id": "V35x45",
+        "material": "HA-25",
+        "forma": "rectangular",
+        "b": 0.35,
+        "h": 0.45
+      },
+      {
+        "id": "V35x20",
+        "material": "HA-25",
+        "forma": "rectangular",
+        "b": 0.35,
+        "h": 0.2
+      },
+      {
+        "id": "V30x20",
+        "material": "HA-25",
+        "forma": "rectangular",
+        "b": 0.3,
+        "h": 0.2
+      },
+      {
+        "id": "V30x25",
+        "material": "HA-25",
+        "forma": "rectangular",
+        "b": 0.3,
+        "h": 0.25
+      },
+      {
+        "id": "V30x35",
+        "material": "HA-25",
+        "forma": "rectangular",
+        "b": 0.3,
+        "h": 0.35
+      }
+    ],
+    "pilares": [
+      {
+        "id": "P1",
+        "x": 0,
+        "y": 10,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P2",
+        "x": 4,
+        "y": 10,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P3",
+        "x": 8,
+        "y": 10,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P4",
+        "x": 12,
+        "y": 10,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P5",
+        "x": 16,
+        "y": 10,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P6",
+        "x": 0,
+        "y": 5,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P7",
+        "x": 4,
+        "y": 5,
+        "desde": "SOT",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "PB",
+            "seccion": "P35x35"
+          },
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ]
+      },
+      {
+        "id": "P8",
+        "x": 8,
+        "y": 5,
+        "desde": "SOT",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "PB",
+            "seccion": "P35x35"
+          },
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ]
+      },
+      {
+        "id": "P9",
+        "x": 12,
+        "y": 5,
+        "desde": "SOT",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "PB",
+            "seccion": "P35x35"
+          },
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ]
+      },
+      {
+        "id": "P10",
+        "x": 16,
+        "y": 5,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P11",
+        "x": 0,
+        "y": 0,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P12",
+        "x": 4,
+        "y": 0,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P13",
+        "x": 8,
+        "y": 0,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P14",
+        "x": 12,
+        "y": 0,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P15",
+        "x": 16,
+        "y": 0,
+        "desde": "PB",
+        "hasta": "CUB",
+        "seccion": "P30x30",
+        "tramos": [
+          {
+            "planta": "N1",
+            "seccion": "P35x35"
+          }
+        ],
+        "base": "ninguno"
+      },
+      {
+        "id": "P16",
+        "x": 0,
+        "y": 12.85,
+        "desde": "PB",
+        "hasta": "N1",
+        "seccion": "P35x35"
+      },
+      {
+        "id": "P17",
+        "x": 4,
+        "y": 12.85,
+        "desde": "PB",
+        "hasta": "N1",
+        "seccion": "P35x35"
+      },
+      {
+        "id": "P18",
+        "x": 8,
+        "y": 12.85,
+        "desde": "PB",
+        "hasta": "N1",
+        "seccion": "P35x35"
+      },
+      {
+        "id": "P19",
+        "x": 12,
+        "y": 12.85,
+        "desde": "PB",
+        "hasta": "N1",
+        "seccion": "P35x35"
+      },
+      {
+        "id": "P20",
+        "x": 16,
+        "y": 12.85,
+        "desde": "PB",
+        "hasta": "N1",
+        "seccion": "P35x35"
+      }
+    ],
+    "vigas": [
+      {
+        "id": "VC-X1",
+        "nombre": "Alero",
+        "planta": "CUB",
+        "puntos": [[0, 0], [4, 0], [8, 0], [12, 0], [16, 0]],
+        "seccion": "V30x40"
+      },
+      {
+        "id": "VC-X2",
+        "nombre": "Cumbrera",
+        "planta": "CUB",
+        "puntos": [[0, 5], [4, 5], [8, 5], [12, 5], [16, 5]],
+        "seccion": "V30x40"
+      },
+      {
+        "id": "VC-X3",
+        "nombre": "Alero",
+        "planta": "CUB",
+        "puntos": [[0, 10], [4, 10], [8, 10], [12, 10], [16, 10]],
+        "seccion": "V30x40"
+      },
+      {
+        "id": "VC-Y1",
+        "nombre": "Hastial",
+        "planta": "CUB",
+        "puntos": [[0, 0], [0, 5], [0, 10]],
+        "seccion": "V30x40"
+      },
+      {
+        "id": "VC-Y2",
+        "nombre": "Viga de faldón",
+        "planta": "CUB",
+        "puntos": [[4, 0], [4, 5], [4, 10]],
+        "seccion": "V30x40"
+      },
+      {
+        "id": "VC-Y3",
+        "nombre": "Medianera",
+        "planta": "CUB",
+        "puntos": [[8, 0], [8, 5], [8, 10]],
+        "seccion": "V30x40"
+      },
+      {
+        "id": "VC-Y4",
+        "nombre": "Viga de faldón",
+        "planta": "CUB",
+        "puntos": [[12, 0], [12, 5], [12, 10]],
+        "seccion": "V30x40"
+      },
+      {
+        "id": "VC-Y5",
+        "nombre": "Hastial",
+        "planta": "CUB",
+        "puntos": [[16, 0], [16, 5], [16, 10]],
+        "seccion": "V30x40"
+      },
+      {
+        "id": "VM-PB",
+        "nombre": "Medianera",
+        "planta": "PB",
+        "puntos": [[8, 0], [8, 5], [8, 10]],
+        "seccion": "V35x45"
+      },
+      {
+        "id": "VM-N1",
+        "nombre": "Medianera",
+        "planta": "N1",
+        "puntos": [[8, 0], [8, 5], [8, 10]],
+        "seccion": "V35x45"
+      },
+      {
+        "id": "Z-N1-1",
+        "planta": "N1",
+        "puntos": [[0, 0], [16, 0]],
+        "seccion": "V35x35"
+      },
+      {
+        "id": "Z-N1-2",
+        "planta": "N1",
+        "puntos": [[16, 0], [16, 10.175]],
+        "seccion": "V35x35"
+      },
+      {
+        "id": "Z-N1-3",
+        "planta": "N1",
+        "puntos": [[0, 10.175], [0, 0]],
+        "seccion": "V35x35"
+      },
+      {
+        "id": "Z-TER-1",
+        "planta": "N1",
+        "puntos": [[16, 10.175], [16, 12.85]],
+        "seccion": "V35x20"
+      },
+      {
+        "id": "Z-TER-2",
+        "planta": "N1",
+        "puntos": [[16, 12.85], [0, 12.85]],
+        "seccion": "V35x20"
+      },
+      {
+        "id": "Z-TER-3",
+        "planta": "N1",
+        "puntos": [[0, 12.85], [0, 10.175]],
+        "seccion": "V35x20"
+      },
+      {
+        "id": "Z-CUB-N-1",
+        "planta": "CUB",
+        "puntos": [[1.45, 6.45], [2.55, 6.45]],
+        "seccion": "V30x20"
+      },
+      {
+        "id": "Z-CUB-N-2",
+        "planta": "CUB",
+        "puntos": [[2.55, 6.45], [2.55, 7.55]],
+        "seccion": "V30x20"
+      },
+      {
+        "id": "Z-CUB-N-3",
+        "planta": "CUB",
+        "puntos": [[2.55, 7.55], [1.45, 7.55]],
+        "seccion": "V30x20"
+      },
+      {
+        "id": "Z-CUB-N-4",
+        "planta": "CUB",
+        "puntos": [[1.45, 7.55], [1.45, 6.45]],
+        "seccion": "V30x20"
+      },
+      {
+        "id": "Z-CUB-N-5",
+        "planta": "CUB",
+        "puntos": [[13.45, 6.45], [14.55, 6.45]],
+        "seccion": "V30x20"
+      },
+      {
+        "id": "Z-CUB-N-6",
+        "planta": "CUB",
+        "puntos": [[14.55, 6.45], [14.55, 7.55]],
+        "seccion": "V30x20"
+      },
+      {
+        "id": "Z-CUB-N-7",
+        "planta": "CUB",
+        "puntos": [[14.55, 7.55], [13.45, 7.55]],
+        "seccion": "V30x20"
+      },
+      {
+        "id": "Z-CUB-N-8",
+        "planta": "CUB",
+        "puntos": [[13.45, 7.55], [13.45, 6.45]],
+        "seccion": "V30x20"
+      },
+      {
+        "id": "Z-PB-1",
+        "planta": "PB",
+        "puntos": [[7.05, 2.25], [7.05, 6.75]],
+        "seccion": "V30x25"
+      },
+      {
+        "id": "Z-PB-2",
+        "planta": "PB",
+        "puntos": [[7.05, 6.75], [5.8, 6.75]],
+        "seccion": "V30x25"
+      },
+      {
+        "id": "Z-PB-3",
+        "planta": "PB",
+        "puntos": [[5.8, 6.75], [5.8, 2.25]],
+        "seccion": "V30x25"
+      },
+      {
+        "id": "Z-PB-4",
+        "planta": "PB",
+        "puntos": [[5.8, 2.25], [7.05, 2.25]],
+        "seccion": "V30x25"
+      },
+      {
+        "id": "Z-N1-4",
+        "planta": "N1",
+        "puntos": [[7.05, 2.25], [7.05, 6.75]],
+        "seccion": "V30x35"
+      },
+      {
+        "id": "Z-N1-5",
+        "planta": "N1",
+        "puntos": [[7.05, 6.75], [5.8, 6.75]],
+        "seccion": "V30x35"
+      },
+      {
+        "id": "Z-N1-6",
+        "planta": "N1",
+        "puntos": [[5.8, 6.75], [5.8, 2.25]],
+        "seccion": "V30x35"
+      },
+      {
+        "id": "Z-N1-7",
+        "planta": "N1",
+        "puntos": [[5.8, 2.25], [7.05, 2.25]],
+        "seccion": "V30x35"
+      },
+      {
+        "id": "Z-PB-5",
+        "planta": "PB",
+        "puntos": [[10.2, 2.25], [10.2, 6.75]],
+        "seccion": "V30x25"
+      },
+      {
+        "id": "Z-PB-6",
+        "planta": "PB",
+        "puntos": [[10.2, 6.75], [8.95, 6.75]],
+        "seccion": "V30x25"
+      },
+      {
+        "id": "Z-PB-7",
+        "planta": "PB",
+        "puntos": [[8.95, 6.75], [8.95, 2.25]],
+        "seccion": "V30x25"
+      },
+      {
+        "id": "Z-PB-8",
+        "planta": "PB",
+        "puntos": [[8.95, 2.25], [10.2, 2.25]],
+        "seccion": "V30x25"
+      },
+      {
+        "id": "Z-N1-8",
+        "planta": "N1",
+        "puntos": [[10.2, 2.25], [10.2, 6.75]],
+        "seccion": "V30x35"
+      },
+      {
+        "id": "Z-N1-9",
+        "planta": "N1",
+        "puntos": [[10.2, 6.75], [8.95, 6.75]],
+        "seccion": "V30x35"
+      },
+      {
+        "id": "Z-N1-10",
+        "planta": "N1",
+        "puntos": [[8.95, 6.75], [8.95, 2.25]],
+        "seccion": "V30x35"
+      },
+      {
+        "id": "Z-N1-11",
+        "planta": "N1",
+        "puntos": [[8.95, 2.25], [10.2, 2.25]],
+        "seccion": "V30x35"
+      }
+    ],
+    "losas": [
+      {
+        "id": "L-SOT",
+        "nombre": "Losa de cimentación",
+        "planta": "SOT",
+        "contorno": [[-0.6, -0.6], [16.6, -0.6], [16.6, 10.6], [-0.6, 10.6]],
+        "espesor": 0.5,
+        "material": "HA-25",
+        "cimentacion": {
+          "balasto": 30000,
+          "tensionAdmisible": 200
+        }
+      },
+      {
+        "id": "L-PB",
+        "nombre": "Techo del sótano",
+        "planta": "PB",
+        "contorno": [[0, 0], [16, 0], [16, 10], [0, 10]],
+        "huecos": [
+          [[6.9, 2.4], [6.9, 6.6], [5.95, 6.6], [5.95, 2.4]],
+          [[10.05, 2.4], [10.05, 6.6], [9.1, 6.6], [9.1, 2.4]]
+        ],
+        "espesor": 0.25,
+        "material": "HA-25"
+      },
+      {
+        "id": "L-N1",
+        "nombre": "Planta primera",
+        "planta": "N1",
+        "contorno": [[-0.175, -0.175], [16.175, -0.175], [16.175, 10.175], [-0.175, 10.175]],
+        "huecos": [
+          [[6.9, 2.4], [6.9, 6.6], [5.95, 6.6], [5.95, 2.4]],
+          [[10.05, 2.4], [10.05, 6.6], [9.1, 6.6], [9.1, 2.4]]
+        ],
+        "espesor": 0.35,
+        "material": "HA-25",
+        "reticular": {
+          "intereje": 0.8,
+          "nervio": 0.12,
+          "capa": 0.05,
+          "caseton": "hormigon",
+          "abacos": [
+            [[-0.175, 8.54], [0.86, 8.54], [0.86, 11.06], [-0.175, 11.06]],
+            [[3.14, 8.54], [4.86, 8.54], [4.86, 11.06], [3.14, 11.06]],
+            [[7.14, 8.54], [8.86, 8.54], [8.86, 11.06], [7.14, 11.06]],
+            [[11.14, 8.54], [12.86, 8.54], [12.86, 11.06], [11.14, 11.06]],
+            [[15.14, 8.54], [16.175, 8.54], [16.175, 11.06], [15.14, 11.06]],
+            [[-0.175, 3.74], [0.86, 3.74], [0.86, 6.26], [-0.175, 6.26]],
+            [[3.14, 3.74], [4.86, 3.74], [4.86, 6.26], [3.14, 6.26]],
+            [[7.14, 3.74], [8.86, 3.74], [8.86, 6.26], [7.14, 6.26]],
+            [[11.14, 3.74], [12.86, 3.74], [12.86, 6.26], [11.14, 6.26]],
+            [[15.14, 3.74], [16.175, 3.74], [16.175, 6.26], [15.14, 6.26]],
+            [[-0.175, -0.175], [0.86, -0.175], [0.86, 1.46], [-0.175, 1.46]],
+            [[3.14, -0.175], [4.86, -0.175], [4.86, 1.46], [3.14, 1.46]],
+            [[7.14, -0.175], [8.86, -0.175], [8.86, 1.46], [7.14, 1.46]],
+            [[11.14, -0.175], [12.86, -0.175], [12.86, 1.46], [11.14, 1.46]],
+            [[15.14, -0.175], [16.175, -0.175], [16.175, 1.46], [15.14, 1.46]]
+          ]
+        }
+      },
+      {
+        "id": "L-TER",
+        "nombre": "Terraza",
+        "planta": "N1",
+        "contorno": [[-0.175, 10.175], [16.175, 10.175], [16.175, 13.025], [-0.175, 13.025]],
+        "espesor": 0.2,
+        "material": "HA-25",
+        "desnivel": -0.15
+      },
+      {
+        "id": "L-CUB-S",
+        "nombre": "Faldón sur",
+        "planta": "CUB",
+        "contorno": [[-0.15, -0.15], [16.15, -0.15], [16.15, 5], [-0.15, 5]],
+        "espesor": 0.2,
+        "material": "HA-25",
+        "plano": [
+          {
+            "x": 0,
+            "y": 0
+          },
+          {
+            "dz": 1.75,
+            "x": 0,
+            "y": 5
+          }
+        ]
+      },
+      {
+        "id": "L-CUB-N",
+        "nombre": "Faldón norte",
+        "planta": "CUB",
+        "contorno": [[-0.15, 5], [16.15, 5], [16.15, 10.15], [-0.15, 10.15]],
+        "huecos": [
+          [[1.6, 6.6], [2.4, 6.6], [2.4, 7.4], [1.6, 7.4]],
+          [[13.6, 6.6], [14.4, 6.6], [14.4, 7.4], [13.6, 7.4]]
+        ],
+        "espesor": 0.2,
+        "material": "HA-25",
+        "plano": [
+          {
+            "x": 0,
+            "y": 10
+          },
+          {
+            "dz": 1.75,
+            "x": 0,
+            "y": 5
+          }
+        ]
+      }
+    ],
+    "muros": [
+      {
+        "id": "M1",
+        "nombre": "Muro de sótano",
+        "puntos": [[0, 0], [16, 0], [16, 10], [0, 10], [0, 0]],
+        "desde": "SOT",
+        "hasta": "PB",
+        "espesor": 0.3,
+        "material": "HA-25"
+      }
+    ],
+    "escaleras": [
+      {
+        "id": "ES1",
+        "desde": "SOT",
+        "hasta": "N1",
+        "forma": "recta",
+        "inicio": [6.425, 2.4],
+        "direccion": 90,
+        "ancho": 0.95,
+        "huella": 0.28,
+        "tabicas": [16],
+        "canto": 0.18,
+        "material": "HA-25",
+        "solado": 1,
+        "uso": 3,
+        "deslizante": true,
+        "restringida": true
+      },
+      {
+        "id": "ES2",
+        "desde": "SOT",
+        "hasta": "N1",
+        "forma": "recta",
+        "inicio": [9.575, 2.4],
+        "direccion": 90,
+        "ancho": 0.95,
+        "huella": 0.28,
+        "tabicas": [16],
+        "canto": 0.18,
+        "material": "HA-25",
+        "solado": 1,
+        "uso": 3,
+        "deslizante": true,
+        "restringida": true
+      }
+    ],
+    "casos": [
+      {
+        "id": "G",
+        "nombre": "Peso propio",
+        "pesoPropio": true,
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "CM",
+        "nombre": "Cargas muertas",
+        "accion": {
+          "tipo": "G"
+        }
+      },
+      {
+        "id": "ET",
+        "nombre": "Empuje del terreno",
+        "accion": {
+          "tipo": "G",
+          "permanente": "empuje"
+        }
+      },
+      {
+        "id": "Q",
+        "nombre": "Uso, vivienda",
+        "accion": {
+          "tipo": "Q",
+          "psi": "uso-A"
+        }
+      },
+      {
+        "id": "QG",
+        "nombre": "Uso, garaje",
+        "accion": {
+          "tipo": "Q",
+          "psi": "uso-E"
+        }
+      },
+      {
+        "id": "QC",
+        "nombre": "Mantenimiento de la cubierta",
+        "accion": {
+          "tipo": "Q",
+          "psi": "uso-G1"
+        }
+      },
+      {
+        "id": "S",
+        "nombre": "Nieve",
+        "accion": {
+          "tipo": "S",
+          "psi": "nieve-hasta-1000"
+        }
+      }
+    ],
+    "cargas": [
+      {
+        "tipo": "superficie",
+        "id": "CM-L-SOT",
+        "caso": "CM",
+        "planta": "SOT",
+        "q": [0, 0, -1],
+        "losa": "L-SOT"
+      },
+      {
+        "tipo": "superficie",
+        "id": "QG-L-SOT",
+        "caso": "QG",
+        "planta": "SOT",
+        "q": [0, 0, -2],
+        "losa": "L-SOT"
+      },
+      {
+        "tipo": "superficie",
+        "id": "CM-L-PB",
+        "caso": "CM",
+        "planta": "PB",
+        "q": [0, 0, -2],
+        "losa": "L-PB"
+      },
+      {
+        "tipo": "superficie",
+        "id": "Q-L-PB",
+        "caso": "Q",
+        "planta": "PB",
+        "q": [0, 0, -2],
+        "losa": "L-PB"
+      },
+      {
+        "tipo": "borde",
+        "id": "CM-FACHADA-PB",
+        "caso": "CM",
+        "losa": "L-PB",
+        "q": [0, 0, -7]
+      },
+      {
+        "tipo": "superficie",
+        "id": "CM-L-N1",
+        "caso": "CM",
+        "planta": "N1",
+        "q": [0, 0, -2],
+        "losa": "L-N1"
+      },
+      {
+        "tipo": "superficie",
+        "id": "Q-L-N1",
+        "caso": "Q",
+        "planta": "N1",
+        "q": [0, 0, -2],
+        "losa": "L-N1"
+      },
+      {
+        "tipo": "borde",
+        "id": "CM-FACHADA-N1",
+        "caso": "CM",
+        "losa": "L-N1",
+        "q": [0, 0, -7]
+      },
+      {
+        "tipo": "viga",
+        "id": "CM-VM-PB",
+        "caso": "CM",
+        "viga": "VM-PB",
+        "ejes": "global",
+        "q": [0, 0, -7]
+      },
+      {
+        "tipo": "viga",
+        "id": "CM-VM-N1",
+        "caso": "CM",
+        "viga": "VM-N1",
+        "ejes": "global",
+        "q": [0, 0, -7]
+      },
+      {
+        "tipo": "superficie",
+        "id": "CM-L-TER",
+        "caso": "CM",
+        "planta": "N1",
+        "q": [0, 0, -2.5],
+        "losa": "L-TER"
+      },
+      {
+        "tipo": "superficie",
+        "id": "Q-L-TER",
+        "caso": "Q",
+        "planta": "N1",
+        "q": [0, 0, -2],
+        "losa": "L-TER"
+      },
+      {
+        "tipo": "borde",
+        "id": "CM-PETO-TER",
+        "caso": "CM",
+        "losa": "L-TER",
+        "q": [0, 0, -2.5],
+        "excepto": [
+          {
+            "junto": "L-N1"
+          }
+        ]
+      },
+      {
+        "tipo": "superficie",
+        "id": "CM-L-CUB-S",
+        "caso": "CM",
+        "planta": "CUB",
+        "q": [0, 0, -1.5],
+        "losa": "L-CUB-S"
+      },
+      {
+        "tipo": "superficie",
+        "id": "QC-L-CUB-S",
+        "caso": "QC",
+        "planta": "CUB",
+        "q": [0, 0, -1],
+        "losa": "L-CUB-S"
+      },
+      {
+        "tipo": "superficie",
+        "id": "S-L-CUB-S",
+        "caso": "S",
+        "planta": "CUB",
+        "q": [0, 0, -0.58],
+        "losa": "L-CUB-S"
+      },
+      {
+        "tipo": "superficie",
+        "id": "CM-L-CUB-N",
+        "caso": "CM",
+        "planta": "CUB",
+        "q": [0, 0, -1.5],
+        "losa": "L-CUB-N"
+      },
+      {
+        "tipo": "superficie",
+        "id": "QC-L-CUB-N",
+        "caso": "QC",
+        "planta": "CUB",
+        "q": [0, 0, -1],
+        "losa": "L-CUB-N"
+      },
+      {
+        "tipo": "superficie",
+        "id": "S-L-CUB-N",
+        "caso": "S",
+        "planta": "CUB",
+        "q": [0, 0, -0.58],
+        "losa": "L-CUB-N"
+      },
+      {
+        "tipo": "empuje",
+        "id": "ET-1",
+        "caso": "ET",
+        "muro": "M1",
+        "lado": "derecho",
+        "z0": 0,
+        "z1": 3,
+        "p0": 29.5,
+        "p1": 2.5
+      }
+    ],
+    "ejes": [
+      {
+        "id": "A",
+        "desde": [0, -1.5],
+        "hasta": [0, 14.35]
+      },
+      {
+        "id": "B",
+        "desde": [4, -1.5],
+        "hasta": [4, 14.35]
+      },
+      {
+        "id": "C",
+        "desde": [8, -1.5],
+        "hasta": [8, 14.35]
+      },
+      {
+        "id": "D",
+        "desde": [12, -1.5],
+        "hasta": [12, 14.35]
+      },
+      {
+        "id": "E",
+        "desde": [16, -1.5],
+        "hasta": [16, 14.35]
+      },
+      {
+        "id": "1",
+        "desde": [-1.5, 0],
+        "hasta": [17.5, 0]
+      },
+      {
+        "id": "2",
+        "desde": [-1.5, 5],
+        "hasta": [17.5, 5]
+      },
+      {
+        "id": "3",
+        "desde": [-1.5, 10],
+        "hasta": [17.5, 10]
+      },
+      {
+        "id": "4",
+        "desde": [-1.5, 12.85],
+        "hasta": [17.5, 12.85]
+      }
+    ],
+    "acciones": {
+      "emplazamiento": {
+        "ine": "29084",
+        "municipio": "Ronda",
+        "altitud": 740
+      },
+      "viento": {
+        "zona": "A",
+        "aspereza": "III"
+      },
+      "sismo": {
+        "terreno": "II",
+        "mu": 2
+      }
+    }
+  },
+  "armado": {
+    "zapatas": {
+      "P16": {},
+      "P17": {},
+      "P18": {},
+      "P19": {},
+      "P20": {}
+    },
+    "vigasCimentacion": {
+      "VC1": {
+        "de": "P16",
+        "a": "P17"
+      },
+      "VC2": {
+        "de": "P17",
+        "a": "P18"
+      },
+      "VC3": {
+        "de": "P18",
+        "a": "P19"
+      },
+      "VC4": {
+        "de": "P19",
+        "a": "P20"
+      }
+    }
+  },
+  "obra": {
+    "uso": "A",
+    "materiales": {
+      "forjados": "HA-25",
+      "pilares": "HA-25",
+      "muros": "HA-25",
+      "zapatas": "HA-25"
+    },
+    "armado": {
+      "fyk": 500,
+      "recubrimiento": 30,
+      "exposicion": "XC2",
+      "flechaActiva": 400,
+      "recubrimientoZapatas": 50,
+      "recubrimientoTierras": 40
+    },
+    "terreno": {
+      "tensionAdmisible": 200,
+      "pesoEspecifico": 18,
+      "rozamiento": 0.5,
+      "tierras": 0.5
+    },
+    "incendio": {
+      "resistencia": 30,
+      "plantas": {
+        "PB": 90
+      }
+    }
+  }
+}

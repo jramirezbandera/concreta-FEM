@@ -20,7 +20,7 @@ import { comoUna } from "./gestores.ts";
 import { aplicar, type Operacion } from "./operaciones.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
-const ejemplo = (n: string): ModeloFisico => (JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto).modelo;
+const ejemplo = (n: string): ModeloFisico => (JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto).modelo;
 const hacer = (m: ModeloFisico, ops: readonly Operacion[]): ModeloFisico => {
   if (!ops.length) return m;
   const r = aplicar({ esquema: "concreta-fem/proyecto@1", modelo: m } as unknown as Proyecto, comoUna(ops));

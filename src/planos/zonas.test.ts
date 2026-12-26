@@ -18,7 +18,7 @@ import { svgLamina } from "./svg.ts";
 import { zonaEn, zonasLamina, type ZonaPlano } from "./zonas.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
-const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
+const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
 /** Los rótulos de una lámina, por su centro (mm, hacia abajo): los que salen centrados en su punto. */
 const rotulos = (l: Lamina): { t: string; x: number; y: number }[] =>
   [...svgLamina(l).matchAll(/<text transform="translate\(([-\d.]+) ([-\d.]+)\)[^>]*>([^<]*)</g)].map((m) => ({ x: +m[1]!, y: +m[2]!, t: m[3]! }));

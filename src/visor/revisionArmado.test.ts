@@ -39,7 +39,7 @@ beforeAll(async () => {
   mkdirSync(dir, { recursive: true });
   proyecto = join(dir, "proyecto.json");
   // El pórtico de la app, con el terreno de la obra: se le propone todo el armado, zapatas incluidas
-  copyFileSync(join(RAIZ, "ejemplos", "app", "ejemplo.json"), proyecto);
+  copyFileSync(join(RAIZ, "validacion", "ejemplos", "app", "ejemplo.json"), proyecto);
   const a = await ejecutar(["armar", proyecto, "--escribir"]);
   expect(a.codigo, JSON.stringify(a.json)).toBe(0);
   const c = await ejecutar(["comprobar", proyecto, "--todos"]);

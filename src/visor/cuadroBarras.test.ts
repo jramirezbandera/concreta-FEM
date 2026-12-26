@@ -31,7 +31,7 @@ const abrir = async (texto: string): Promise<Sesion> => {
   return a.sesion;
 };
 const deModelo = (modelo: ModeloFisico) => abrir(JSON.stringify({ esquema: VERSION_ESQUEMA, modelo }));
-const casaDeMadera = () => abrir(readFileSync(join(RAIZ, "ejemplos", "app", "madera.json"), "utf8"));
+const casaDeMadera = () => abrir(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "madera.json"), "utf8"));
 
 beforeAll(async () => {
   await iniciarNucleo(WASM);

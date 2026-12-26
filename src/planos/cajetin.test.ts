@@ -52,7 +52,7 @@ describe("leer el cajetín de un DXF", () => {
 
 describe("el cajetín propio en las láminas", () => {
   const { cajetin } = leerCajetin(dxf(1));
-  const p = JSON.parse(readFileSync("ejemplos/app/muestrario.json", "utf8")) as ProyectoPlanos;
+  const p = JSON.parse(readFileSync("validacion/ejemplos/app/muestrario.json", "utf8")) as ProyectoPlanos;
 
   it("un título largo encoge hasta caber en sus renglones", () => {
     for (const titulo of ["Pilares", "Forjado de la planta primera: refuerzos superiores en X", "Forjado de la planta de instalaciones y casetones: refuerzos inferiores en X (zona 12 de 14)"]) {

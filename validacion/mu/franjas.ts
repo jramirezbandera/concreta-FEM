@@ -20,7 +20,7 @@ import { iniciarNucleo } from "../../src/nucleo/index.ts";
 const RAIZ = join(import.meta.dirname, "..", "..");
 await iniciarNucleo(readFileSync(join(RAIZ, "src", "nucleo", "pkg", "nucleo_bg.wasm")));
 
-const proyecto = JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", "muestrario.json"), "utf8"));
+const proyecto = JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "muestrario.json"), "utf8"));
 const fisico = proyecto.modelo as ModeloFisico;
 const r = compilar(fisico, {});
 if (!r.valido) throw new Error(r.diagnosticos.filter((d) => d.severidad === "error").map((d) => d.mensaje).join("\n"));

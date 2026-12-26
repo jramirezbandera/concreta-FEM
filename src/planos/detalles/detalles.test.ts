@@ -12,7 +12,7 @@ import { cambiarDetalle, DETALLES, FAMILIAS, listaDetalles } from "./catalogo.ts
 import { laminasDetalles } from "./laminas.ts";
 import { cajasTextos, Lapiz } from "./lapiz.ts";
 
-const ejemplo = (n: string) => JSON.parse(readFileSync(`ejemplos/app/${n}.json`, "utf8")) as ProyectoPlanos;
+const ejemplo = (n: string) => JSON.parse(readFileSync(`validacion/ejemplos/app/${n}.json`, "utf8")) as ProyectoPlanos;
 const tocan = (p: ProyectoPlanos) => Object.fromEntries(listaDetalles(p).flatMap((x) => (x.motivo ? [[x.id, x.motivo]] : [])));
 
 const rect = (x0: number, y0: number, x1: number, y1: number): Vec2[] => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];

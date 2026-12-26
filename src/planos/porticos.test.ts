@@ -26,7 +26,7 @@ import { sePisan } from "./rotulos.ts";
 import { svgLamina } from "./svg.ts";
 
 const RAIZ = join(import.meta.dirname, "..", "..");
-const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
+const leer = (n: string) => JSON.parse(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${n}.json`), "utf8")) as Proyecto;
 const consultas = (m: ModeloFisico, opciones?: Proyecto["opciones"]) => {
   const c = compilar(m, opciones);
   if (!c.valido) throw new Error(c.diagnosticos.map((d) => d.mensaje).join(" "));

@@ -6,7 +6,7 @@
  *   CAPTURAS=<carpeta> node …               y las capturas de cada paso
  *   SIN_COMPILAR=1 node …                   con el `app/dist` que haya
  *
- * Con el núcleo de muros de los ejemplos de la app (`ejemplos/app/nucleo.json`, sin armado):
+ * Con el núcleo de muros de los ejemplos de la app (`validacion/ejemplos/app/nucleo.json`, sin armado):
  *
  * - al entrar en Comprobación se propone el armado de toda la obra, también el del muro y su zapata
  *   corrida: guardado, el proyecto es el de `datosArmar` en Node con la operación `armado`, byte a byte;
@@ -47,7 +47,7 @@ const comprobar = (ok: boolean, que: string) => {
 
 // ─── 0. El proyecto: el núcleo de muros de la app, sin armado ───────────────────────────────────
 
-const leida = leerProyecto(readFileSync(join(RAIZ, "ejemplos", "app", "nucleo.json"), "utf8"));
+const leida = leerProyecto(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", "nucleo.json"), "utf8"));
 if (!leida.valido) throw new Error("el núcleo no se lee");
 const partida = aplicar(leida.proyecto, { op: "armado", armado: null });
 if (!partida.ok) throw new Error("el núcleo sin armado no vale");

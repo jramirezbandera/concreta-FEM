@@ -95,7 +95,7 @@ function proponerCercos(D: DemandaPunzonamiento, sin: ArmadoPunzonamiento, c0: C
   const ajenas = fallan.filter((f) => f.grupo !== "cercos");
   const soporte = D.punta ? "espesor del muro" : "pilar";
   const junto = D.punta ? "a la punta del muro" : "al pilar";
-  const texto = (g: string) => (g === "placa" ? "no basta la placa del pilar de acero: hay que cambiar sus lados, su espesor o su cruceta" : g === "losa" ? `falta armadura de flexión en la losa junto ${junto} (cuantía mínima)` : "no basta la sección: hay que aumentar el canto de la losa, el ${soporte} o el ábaco");
+  const texto = (g: string) => (g === "placa" ? "no basta la placa del pilar de acero: hay que cambiar sus lados, su espesor o su cruceta" : g === "losa" ? `falta armadura de flexión en la losa junto ${junto} (cuantía mínima)` : `no basta la sección: hay que aumentar el canto de la losa, el ${soporte} o el ábaco`);
   // (el ábaco puede fallar sólo por uout: con cercos sigue fallando, y se dice abajo)
   const fijas = ajenas.filter((f) => !f.id.endsWith("/abaco-uout"));
   if (fijas.length) return { armadura: null, comprobacion: c0, probados: 0, motivo: [...new Set(fijas.map((f) => texto(f.grupo)))].join("; ") };

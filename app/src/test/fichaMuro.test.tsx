@@ -14,7 +14,7 @@ import { AlzadoMuroPanel } from "../editor/FichaMuro.tsx";
 const RAIZ = join(__dirname, "..", "..", "..");
 
 function montar(ejemplo: string, id: string) {
-  const leido = leerProyecto(readFileSync(join(RAIZ, "ejemplos", "app", `${ejemplo}.json`), "utf8"));
+  const leido = leerProyecto(readFileSync(join(RAIZ, "validacion", "ejemplos", "app", `${ejemplo}.json`), "utf8"));
   if (!leido.valido) throw new Error(`${ejemplo} no válido`);
   const editar = vi.fn((_o: Operacion, _e: string) => ({ ok: true as const }));
   const setElegidos = vi.fn();
