@@ -36,6 +36,7 @@ import { Ayuda } from "../componentes/Ayuda.tsx";
 import { Cabecera, Seccion } from "../componentes/comunes.tsx";
 import { abrirGestor, EDITAR, esDelGestor, NUEVA, OpcionesGestor } from "../editor/referencia.tsx";
 import { esFabrica, murosDeFabrica } from "../../../src/compilador/fabrica.ts";
+import { admiteMaterial, type PiezaConMaterial } from "../../../src/compilador/materialesPieza.ts";
 import { fabricaEfectiva } from "../../../src/editor/dibujo/muroFabrica.ts";
 import { seccionDeMadera } from "../../../src/editor/madera.ts";
 import { OPCIONES_R } from "../../../src/editor/maderaDatos.ts";
@@ -142,13 +143,14 @@ export function seccionPorDefecto(m: ModeloFisico, tipo: "pilares" | "vigas"): s
   return mejor ?? m.secciones.find((s) => s.id.startsWith(letra))?.id ?? m.secciones.find((s) => !delOtro.has(s.id) && !s.id.startsWith(otraLetra))?.id;
 }
 
-/** El material de por defecto: el más usado por los objetos de esa lista; si no, el primero de hormigón; si no, el primero. */
-function materialPorDefecto(m: ModeloFisico, xs: readonly { material: string }[]): string | undefined {
+/** El material de por defecto de esa pieza: el más usado por los objetos de esa lista; si no, el primero de hormigón; si no, el primero que admite. */
+function materialPorDefecto(m: ModeloFisico, xs: readonly { material: string }[], pieza: PiezaConMaterial): string | undefined {
+  const valen = m.materiales.filter((x) => admiteMaterial(pieza, x.tipo));
   const n = new Map<string, number>();
   for (const o of xs) n.set(o.material, (n.get(o.material) ?? 0) + 1);
   let mejor: string | undefined;
-  for (const [s, k] of n) if (m.materiales.some((x) => x.id === s) && (!mejor || k > n.get(mejor)!)) mejor = s;
-  return mejor ?? m.materiales.find((x) => x.tipo === "hormigon")?.id ?? m.materiales[0]?.id;
+  for (const [s, k] of n) if (valen.some((x) => x.id === s) && (!mejor || k > n.get(mejor)!)) mejor = s;
+  return mejor ?? valen.find((x) => x.tipo === "hormigon")?.id ?? valen[0]?.id;
 }
 
 /**
@@ -157,7 +159,8 @@ function materialPorDefecto(m: ModeloFisico, xs: readonly { material: string }[]
  */
 function forjadoEfectivo(m: ModeloFisico, t: PlantillaForjado, obra?: ObraProyecto): PlantillaForjado {
   const tipo = t.tipo ?? "maciza";
-  const materialValido = (s: string | undefined) => (s && m.materiales.some((x) => x.id === s) ? s : undefined);
+  const pieza = tipo === "unidireccional" ? "viguetas" : "losa";
+  const materialValido = (s: string | undefined) => (s && m.materiales.some((x) => x.id === s && admiteMaterial(pieza, x.tipo)) ? s : undefined);
   if (tipo === "unidireccional") {
     const u = m.panos?.at(-1);
     // UN: del último, si es de las mismas viguetas; una T dada con su sección, por sus medidas
@@ -175,7 +178,7 @@ function forjadoEfectivo(m: ModeloFisico, t: PlantillaForjado, obra?: ObraProyec
         chapa: t.chapa ?? deU ?? (typeof de === "object" ? de : undefined),
         espesor: t.espesor ?? u?.chapa?.canto ?? CHAPA_TIPICA.canto,
         continuas: t.continuas ?? (u?.chapa ? u.continuas : undefined),
-        material: materialValido(t.material) ?? materialValido(obra?.materiales?.forjados) ?? materialValido(u?.chapa?.material) ?? materialPorDefecto(m, m.losas ?? []),
+        material: materialValido(t.material) ?? materialValido(obra?.materiales?.forjados) ?? materialValido(u?.chapa?.material) ?? materialPorDefecto(m, m.losas ?? [], pieza),
       };
     }
     if (vigueta === "hormigon") {
@@ -189,7 +192,7 @@ function forjadoEfectivo(m: ModeloFisico, t: PlantillaForjado, obra?: ObraProyec
         nervio: t.nervio ?? T?.bw ?? V.nervio,
         cantoBovedilla: t.cantoBovedilla ?? (T ? Math.round((T.h - T.hf) * 1e9) / 1e9 : V.bovedilla),
         capa: t.capa ?? T?.hf ?? V.capa,
-        material: materialValido(t.material) ?? materialValido(obra?.materiales?.forjados) ?? mu ?? materialPorDefecto(m, m.losas ?? []),
+        material: materialValido(t.material) ?? materialValido(obra?.materiales?.forjados) ?? mu ?? materialPorDefecto(m, m.losas ?? [], pieza),
       };
     }
     const igual = (vigueta === "metalica") === (tipoU === "acero") && (vigueta === "madera") === (tipoU === "madera") ? u : undefined;
@@ -200,7 +203,7 @@ function forjadoEfectivo(m: ModeloFisico, t: PlantillaForjado, obra?: ObraProyec
   const losas = (m.losas ?? []).filter((l) => (l.cimentacion ? "cimentacion" : l.reticular ? "reticular" : "maciza") === tipo);
   const u = losas.at(-1);
   // DO: el de la obra manda sobre el del último forjado y el más usado (no sobre el de la plantilla)
-  const material = materialValido(t.material) ?? materialValido(obra?.materiales?.forjados) ?? materialValido(u?.material) ?? materialPorDefecto(m, m.losas ?? []);
+  const material = materialValido(t.material) ?? materialValido(obra?.materiales?.forjados) ?? materialValido(u?.material) ?? materialPorDefecto(m, m.losas ?? [], pieza);
   if (tipo === "maciza") return { ...t, tipo, espesor: t.espesor ?? u?.espesor ?? 0.25, material };
   if (tipo === "cimentacion") {
     // LC2: el balasto y lo demás, del último de su tipo (no hay uno típico: lo da el estudio geotécnico)
@@ -219,8 +222,8 @@ export function plantillasEfectivas(m: ModeloFisico | null, t: Plantillas, caso?
   // Los de fábrica, con su herramienta: ni su espesor ni su material son los de uno de hormigón
   const deFabrica = murosDeFabrica(m);
   const muros = (m.muros ?? []).filter((w) => !deFabrica.has(w.id));
-  const deMuro = (id: string | undefined) => m.materiales.find((x) => x.id === id && !esFabrica(x))?.id;
-  const materialMuro = deMuro(t.muro?.material) ?? deMuro(obra?.materiales?.muros) ?? deMuro(materialPorDefecto(m, muros));
+  const deMuro = (id: string | undefined) => m.materiales.find((x) => x.id === id && !esFabrica(x) && admiteMaterial("muro", x.tipo))?.id;
+  const materialMuro = deMuro(t.muro?.material) ?? deMuro(obra?.materiales?.muros) ?? materialPorDefecto({ ...m, materiales: m.materiales.filter((x) => !esFabrica(x)) }, muros, "muro");
   return {
     ...t,
     pilar: { ...t.pilar, seccion: valida(t.pilar.seccion) ?? seccionPorDefecto(m, "pilares") },
@@ -565,7 +568,7 @@ export function PlantillaDibujo({ foto, ctrl, modelo: m, planta, plantillas: t, 
               {plMuro && !plMuro.ok && <p className="error">{plMuro.mensaje}</p>}
             </label>
             <NumeroCampo etiqueta="espesor" unidad="m" valor={t.muro?.espesor} onCambio={(espesor) => setPlantillas({ ...t, muro: { ...t.muro, espesor } })} max={LONGITUD_MAXIMA.espesor} />
-            <CampoMaterial modelo={m} valor={t.muro?.material} para="la plantilla de Muro" editar={editar} onCambio={(material) => setPlantillas({ ...t, muro: { ...t.muro, material } })} />
+            <CampoMaterial modelo={m} valor={t.muro?.material} para="la plantilla de Muro" pieza="muro" editar={editar} onCambio={(material) => setPlantillas({ ...t, muro: { ...t.muro, material } })} />
             <label className="campo">
               <span><NombreCampo texto="base" /></span>
               <select className="sel" value={t.muro?.base ?? "empotrado"} aria-label="Base" onChange={(x) => setPlantillas({ ...t, muro: { ...t.muro, base: x.target.value as "empotrado" } })}>
@@ -882,12 +885,13 @@ export function Segmentado<T extends string>({ etiqueta, valor, opciones, onCamb
 }
 
 /** El material de la plantilla, con «Nuevo material…» y «Editar…» (GE). */
-export function CampoMaterial({ modelo: m, valor, para, familia, editar, onCambio }: { modelo: ModeloFisico; valor: string | undefined; para: string; /** Sólo los de esa familia (y el propuesto, si aún no está en el proyecto). Sin ella, todos menos la fábrica, que sólo es de sus muros. */ familia?: "hormigon" | "madera" | "acero"; editar: Props["editar"]; onCambio: (s: string) => void }) {
+export function CampoMaterial({ modelo: m, valor, para, pieza, familia, editar, onCambio }: { modelo: ModeloFisico; valor: string | undefined; para: string; /** La que lo va a llevar: sólo salen los materiales de los que puede ser (en un muro, sin la fábrica, que tiene su herramienta). */ pieza: PiezaConMaterial; /** Sólo los de esa familia (y el propuesto, si aún no está en el proyecto). */ familia?: "hormigon" | "madera" | "acero"; editar: Props["editar"]; onCambio: (s: string) => void }) {
   const abrir = (eleccion: string) =>
     abrirGestor({
       coleccion: "materiales",
       ...(eleccion === EDITAR && valor ? { id: valor } : { nueva: true }),
       familia: familia ?? "hormigon",
+      pieza,
       para,
       alElegir: (id, crear) => {
         if (crear.length) {
@@ -904,7 +908,7 @@ export function CampoMaterial({ modelo: m, valor, para, familia, editar, onCambi
       <select className="sel" value={valor ?? ""} aria-label="Material" data-error={!valor} onChange={(x) => (esDelGestor(x.target.value) ? abrir(x.target.value) : onCambio(x.target.value))}>
         {!valor && <option value="">(ninguno)</option>}
         {familia && valor && !m.materiales.some((x) => x.id === valor) && <option value={valor}>{`${valor} (nuevo)`}</option>}
-        {m.materiales.filter((x) => (familia ? x.tipo === familia : !esFabrica(x))).map((x) => (
+        {m.materiales.filter((x) => admiteMaterial(pieza, x.tipo) && (familia ? x.tipo === familia : !esFabrica(x))).map((x) => (
           <option key={x.id} value={x.id}>
             {x.id}
           </option>

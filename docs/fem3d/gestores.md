@@ -212,3 +212,32 @@ Todas como se proponían, con dos matices:
 
 - La puerta de uso de GE1–GE3 (criterio 6, ampliado: casos y plantas sin abrir la tabla).
 - Un caso típico de temperatura y los accidentales, si hacen falta.
+
+## 9. De qué puede ser cada pieza (2026-12-26)
+
+Pedido por el usuario tras la herramienta «Fábrica» (`fabrica.md` §14): cada desplegable de material enseñaba una lista distinta, y se podía elegir algo que luego el validador rechazaba.
+
+Una sola tabla, `src/compilador/materialesPieza.ts`:
+
+| Pieza | Materiales |
+|---|---|
+| Muro | hormigón, fábrica, general |
+| Losa | hormigón, general |
+| Viguetas por sus medidas y chapa colaborante | hormigón |
+| Sección rectangular, circular o general | hormigón, acero, madera, general |
+| Sección en T | hormigón, general |
+| Perfil (IPE, UPN, tubo…) | acero, general |
+| Escalera | hormigón, madera, acero |
+| Murete de una escalera | hormigón, fábrica |
+
+- **Al elegir,** lo que no vale no sale: en las tablas, Propiedades, las plantillas de dibujo y los gestores. En el de materiales, abierto desde una pieza, sólo salen los tipos de los que puede ser. «Muro» y «Fábrica» se reparten los de los muros.
+- **Al cambiar un material en uso** a otro tipo, si alguna de sus piezas no lo admite, no se cambia y se dice cuáles son (`impideMaterial`). Vale en el gestor, en la tabla y en las operaciones que manda el asistente (`editor/material-en-uso`). Si en el mismo paso se les da otro material a esas piezas, sí.
+- **El validador** da el mismo error si el proyecto llega ya así, de un fichero o porque se cambia la forma de una sección en su tabla.
+- **«General» es la salida** para lo raro: una T de acero armada, por ejemplo.
+- **Un dintel** sobre un hueco es una viga de hormigón, acero o madera, no de fábrica.
+
+El material no lleva ningún campo que diga para qué sirve. **Una pieza nueva con material se añade en esa tabla y en `piezasConMaterial`.**
+
+**Lo que cambia en un fichero que ya existía:** hasta ahora se calculaban una T de acero o de madera y un perfil de hormigón o de madera. Ahora son un error, y el arreglo es ponerles un material general.
+
+Pruebas: `materialesPieza.test.ts` (cada pieza con cada material, en el validador y en los desplegables) y `app/src/test/gestores.test.tsx`.

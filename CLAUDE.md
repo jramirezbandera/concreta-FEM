@@ -1884,6 +1884,9 @@
   - **En el modelo siguen en `muros`.** La tabla de un objeto se pide con `tablaDeObjeto(m, id)`, no por su colección.
   - **Se dibujan con sus juntas** en planta, alzado, 3D y planos (`src/agente/render/aparejo.ts`), y en los planos van en sus capas.
   - **Corregido:** los datos de la planta de los planos no nombraban los muros que la atraviesan. Los bancos de Chrome no se han pasado.
+- **2026-12-26: una sola tabla de qué material admite cada pieza** (pedido por el usuario; `docs/fem3d/gestores.md` §9). La usan los desplegables y el validador: lo que no vale no sale, y un material en uso no pasa a otro tipo que sus piezas no admiten (se dice cuáles).
+  - **`src/compilador/materialesPieza.ts`:** una pieza nueva con material se añade ahí y en `piezasConMaterial`.
+  - **Son ya un error** una T de acero o de madera y un perfil que no sea de acero; la salida es un material general.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario; y PL6 (mediciones) y PL7;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

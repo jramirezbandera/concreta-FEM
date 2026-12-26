@@ -287,6 +287,29 @@ describe("GE: el gestor de materiales", () => {
     expect(deshacer().getAttribute("title")).toMatch(/Nuevo material HA-28/);
   }, 60_000);
 
+  it("§9: cada sección ofrece sólo los materiales de los que puede ser, y uno en uso no pasa a otro que no vale", async () => {
+    await proyectoNuevo("ge-pieza");
+    fireEvent.click(within(barra()).getByRole("button", { name: "Secciones" }));
+    const sec = screen.getByRole("dialog", { name: "Secciones" });
+    fireEvent.click(within(sec).getByRole("button", { name: "Nueva sección" }));
+    const ids = () => [...(within(sec).getByRole("combobox", { name: "Material de la sección" }) as HTMLSelectElement).options].map((o) => o.value);
+    expect(ids()).toEqual(expect.arrayContaining(["HA-30", "S275", "C24"]));
+    expect(ids()).not.toContain("LP-fk4");
+    fireEvent.click(within(sec).getByRole("radio", { name: /En T/ }));
+    expect(ids()).toContain("HA-30");
+    expect(ids().some((x) => /^(S\d|C\d|GL|LP|BA)/.test(x))).toBe(false);
+    fireEvent.click(within(sec).getByRole("button", { name: "Crear" }));
+    fireEvent.keyDown(window, { key: "Escape" });
+    fireEvent.click(within(barra()).getByRole("button", { name: "Materiales" }));
+    const dlg = screen.getByRole("dialog", { name: "Materiales" });
+    fireEvent.click(within(dlg).getByRole("radio", { name: "Fábrica" }));
+    expect(dlg.querySelector("[data-impide]")!.textContent).toMatch(/^HA-30 no puede pasar a ser de fábrica: lo usan? .*la sección T60x50/);
+    expect(within(dlg).getByRole("button", { name: /^Aplicar/ }).hasAttribute("disabled")).toBe(true);
+    // De vuelta al suyo, nada
+    fireEvent.click(within(dlg).getByRole("radio", { name: "Hormigón" }));
+    expect(dlg.querySelector("[data-impide]")).toBeNull();
+  }, 60_000);
+
   it("UI-30: lo cambiado sin aplicar no se tira sin preguntar, y un HA-30 con otro fck propone su id", async () => {
     await proyectoNuevo("ge-cambios");
     fireEvent.click(within(barra()).getByRole("button", { name: "Materiales" }));

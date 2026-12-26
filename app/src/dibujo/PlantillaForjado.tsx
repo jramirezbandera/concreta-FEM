@@ -163,7 +163,7 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
                   </label>
                   <div className="campos-tres de-dos">
                     {num("espesor", "canto", "m", "El canto total del forjado, con la chapa.")}
-                    <CampoMaterial modelo={m} valor={t.material} para="la plantilla de Forjado" editar={editar} onCambio={(material) => poner({ material })} />
+                    <CampoMaterial modelo={m} valor={t.material} para="la plantilla de Forjado" pieza="viguetas" editar={editar} onCambio={(material) => poner({ material })} />
                   </div>
                   <label className="chk">
                     <input type="checkbox" checked={!!t.continuas} onChange={(x) => poner({ continuas: x.target.checked })} />
@@ -183,7 +183,7 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
                     {num("intereje", "intereje", "m", "Entre ejes de viguetas.")}
                     {num("nervio", "nervio", "m", "Ancho del nervio.")}
                   </div>
-                  <CampoMaterial modelo={m} valor={t.material} para="la plantilla de Forjado" editar={editar} onCambio={(material) => poner({ material })} />
+                  <CampoMaterial modelo={m} valor={t.material} para="la plantilla de Forjado" pieza="viguetas" editar={editar} onCambio={(material) => poner({ material })} />
                 </>
               ) : (
                 <>
@@ -204,7 +204,7 @@ export function PlantillaForjadoPanel({ modelo: m, planta, t, poner, editar }: P
           ) : (
             <>
               {num("espesor", "canto", "m")}
-              <CampoMaterial modelo={m} valor={t.material} para={`la plantilla de ${cimentacion ? "Losa de cimentación" : "Forjado"}`} editar={editar} onCambio={(material) => poner({ material })} />
+              <CampoMaterial modelo={m} valor={t.material} para={`la plantilla de ${cimentacion ? "Losa de cimentación" : "Forjado"}`} pieza="losa" editar={editar} onCambio={(material) => poner({ material })} />
             </>
           )}
           {tipo === "reticular" && (

@@ -11,6 +11,7 @@
 import { useState } from "react";
 import { Plus, Table2 } from "lucide-react";
 import type { Material, Seccion } from "../../../src/compilador/fisico.ts";
+import { admiteMaterial, piezaDeSeccion, TIPOS_MATERIAL, type PiezaConMaterial } from "../../../src/compilador/materialesPieza.ts";
 import {
   cambiarSeccion,
   comoUna,
@@ -23,6 +24,7 @@ import {
   idMaterialLibre,
   idSeccion,
   MATERIALES_TIPICOS,
+  impideMaterial,
   materialesElegibles,
   materialPropuesto,
   propiedadesMaterial,
@@ -478,7 +480,7 @@ function GestorSecciones({ pedido }: { pedido: PedidoGestor }) {
                 <Campo nombre="Material" ancho="medio" obligatorio error={errores.material} ayuda={m.materiales.some((x) => x.id === form.material) || !form.material ? "Da E, G y el peso propio." : "Típico: se añade al proyecto con la sección."}>
                   <select className="sel" value={form.material} aria-label="Material de la sección" data-error={!!errores.material} onChange={(e) => setForm({ ...form, material: e.target.value })}>
                     {!form.material && <option value="">(ninguno)</option>}
-                    <OpcionesMaterial m={m} />
+                    <OpcionesMaterial m={m} pieza={piezaDeSeccion(form.forma)} />
                   </select>
                 </Campo>
                 <Campo nombre="Nombre" ancho="medio" ayuda={!actual && igual ? `Ya hay una igual: se usará ${igual.id}.` : "Vacío, el propuesto: su forma y sus medidas."}>
@@ -576,8 +578,9 @@ function CamposSeccion({ form, errores, setForm }: { form: FormSeccion; errores:
   return <div className="v5-campos">{ks.map((k) => campo(k, "cm", MEDIDAS[k]![0], MEDIDAS[k]![1], ks.length > 1 ? "medio" : undefined))}</div>;
 }
 
-function OpcionesMaterial({ m }: { m: ModeloFisico }) {
-  const e = materialesElegibles(m);
+/** Sólo los materiales de los que puede ser esa pieza. */
+function OpcionesMaterial({ m, pieza }: { m: ModeloFisico; pieza: PiezaConMaterial }) {
+  const e = materialesElegibles(m).filter((x) => admiteMaterial(pieza, x.material.tipo));
   return (
     <>
       <optgroup label="En el proyecto">
@@ -949,6 +952,8 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
   const ed = proyecto.edicion!;
   const m = ed.proyecto.modelo;
   const vacio = (tipo: Material["tipo"] = pedido.familia ?? "hormigon"): FormMaterial => ({ tipo, id: "", campos: tipo === "hormigon" ? { fck: "30" } : tipo === "madera" ? { clase: "C24" } : tipo === "fabrica" ? { pieza: "perforado", par: textoPar([10, 5]) } : {} });
+  /** Desde el campo de una pieza, sólo los tipos de los que puede ser. */
+  const vale = (t: Material["tipo"]) => !pedido.pieza || admiteMaterial(pedido.pieza, t);
   const inicial = pedido.nueva ? null : (m.materiales.find((x) => x.id === pedido.id) ?? m.materiales[0] ?? null);
   const [elegido, setElegido] = useState<string | null>(inicial?.id ?? null);
   const [form, setForm] = useState<FormMaterial>(() => (inicial ? formMaterial(inicial) : vacio()));
@@ -971,6 +976,8 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
   const cambiado = tocado && (!material || JSON.stringify(actual) !== JSON.stringify(material));
   const usos = actual ? usosDe(m, actual.id) : [];
   const props = material ? propiedadesMaterial(material) : null;
+  // Uno en uso no pasa a un tipo que sus piezas no admiten: se dice cuáles y no se aplica
+  const impide = actual && form.tipo !== actual.tipo ? impideMaterial(m, actual.id, form.tipo) : null;
   const pendiente = actual && cambiado ? `${actual.id} tiene cambios sin aplicar.` : null;
   const [irA, setIrA] = useState<(() => void) | null>(null);
   const antes = (f: () => void) => (pendiente ? setIrA(() => f) : f());
@@ -1008,6 +1015,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
   const crear = () => (material ? crearCon(material) : setError("Falta lo marcado."));
   const aplicar = () => {
     if (!actual || !material) return setError("Falta lo marcado.");
+    if (impide) return;
     const r = ed.editar({ op: "cambiar", coleccion: "materiales", id: actual.id, objeto: material as unknown as Objeto }, `Material ${actual.id}`);
     if (!r.ok) return setError(r.errores.map((x) => x.mensaje).join(" "));
     setAviso(`${material.id}: cambiado en ${textoUsos(usos)}.`);
@@ -1021,7 +1029,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
         Usar {actual.id}
       </button>
     ) : (
-      <button type="button" className="btn btn-p" disabled={!cambiado || !material} onClick={aplicar}>
+      <button type="button" className="btn btn-p" disabled={!cambiado || !material || !!impide} onClick={aplicar}>
         {usos.length ? `Aplicar a ${textoUsos(usos)}` : "Aplicar"}
       </button>
     )
@@ -1031,7 +1039,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
     </button>
   );
 
-  const grupos = (["hormigon", "acero", "madera", "fabrica", "general"] as const).map((t) => ({
+  const grupos = TIPOS_MATERIAL.filter(vale).map((t) => ({
     titulo: NOMBRE_TIPO[t],
     elementos: m.materiales
       .filter((x) => x.tipo === t)
@@ -1078,7 +1086,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
             <>
               <span>Añadir de los típicos</span>
               <div className="v5-tipicos" role="group" aria-label="Materiales típicos">
-                {MATERIALES_TIPICOS.map((x) => (
+                {MATERIALES_TIPICOS.filter((x) => vale(x.tipo)).map((x) => (
                   <button key={x.id} type="button" disabled={hay.has(x.id)} title={hay.has(x.id) ? "Ya está en el proyecto" : `${describirMaterial(x)}${x.tipo === "acero" ? " (el grado cuenta en las comprobaciones)" : ""}`} onClick={() => crearCon(x)}>
                     {x.id}
                   </button>
@@ -1107,7 +1115,7 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
             linea={actual ? (usos.length ? `Lo ${usosTotal(usos) === 1 ? "usa" : "usan"} ${textoUsos(usos)}.` : "No lo usa ningún objeto.") : `${NOMBRE_TIPO[form.tipo]}: se crea al pulsar «Crear».`}
           >
             <Grupo rol="radiogroup" etiqueta="Tipo de material" className="seg">
-              {(["hormigon", "acero", "madera", "fabrica", "general"] as const).map((t) => (
+              {TIPOS_MATERIAL.filter((t) => vale(t) || t === form.tipo).map((t) => (
                 <button key={t} type="button" role="radio" aria-checked={form.tipo === t} data-on={form.tipo === t} title={AYUDA_TIPO[t]} onClick={() => setForm(t === form.tipo ? form : { ...vacio(t), id: form.id })}>
                   {NOMBRE_TIPO[t]}
                 </button>
@@ -1116,6 +1124,11 @@ function GestorMateriales({ pedido }: { pedido: PedidoGestor }) {
           </CabeceraFicha>
           <div className="v5-ges-cuerpo">
             <div className="v5-ges-escrito">
+              {impide && (
+                <p className="msj warn" role="alert" data-impide>
+                  {impide}
+                </p>
+              )}
               <h4>Lo que se escribe</h4>
               {form.tipo === "hormigon" && (
                 <Campo nombre="Resistencia característica" simbolo="fck" unidad="MPa" obligatorio error={errores.fck} ayuda="La del proyecto, a 28 días. De ella salen E, fcd y fctm.">

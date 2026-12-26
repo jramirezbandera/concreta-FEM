@@ -21,6 +21,7 @@
 import { cotasPlantas } from "./cotas.ts";
 import type { BordeEscalera, CargaFisica, Escalera, ModeloFisico, Muro, Vec2 } from "./fisico.ts";
 import { areaConSigno, areaInterseccionRegiones, distanciaABorde, distanciaASegmento, puntoEnRegion } from "./poligonos.ts";
+import { admiteMaterial, defectoMaterial } from "./materialesPieza.ts";
 import { materialElastico } from "./secciones.ts";
 import { inclinacionFisico } from "./inclinacion.ts";
 import { enEsquina, esLigera, lineasPorRellano, pisosEscalera, plantaEscalera, TRAMOS } from "./plantaEscalera.ts";
@@ -160,7 +161,7 @@ function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
   if (!mat) r.push(`el material «${String(e.material)}» no existe`);
   else if (mat.tipo === "madera" || mat.tipo === "acero") {
     if (!pos(e.peso)) r.push(`es ${mat.tipo === "madera" ? "de madera" : "metálica"}: falta lo que pesan su estructura y sus peldaños (peso, kN/m² en planta), un número > 0`);
-  } else if (mat.tipo !== "hormigon") r.push("el material de una escalera tiene que ser hormigón, madera o acero");
+  } else if (!admiteMaterial("escalera", mat.tipo)) r.push(defectoMaterial("escalera", mat.tipo)!);
   else if (e.peso !== undefined) r.push("una escalera de hormigón la pesa el programa: el peso sólo se escribe en una de madera o metálica");
   for (const lado of ["izquierdo", "derecho"] as const) {
     const b = e.bordes?.[lado] as BordeEscalera | undefined;
@@ -182,7 +183,7 @@ function datosNoValidos(m: ModeloFisico, e: Escalera): string[] {
       if (!pos(a.espesor)) r.push("el espesor del murete tiene que ser un número > 0 (m)");
       const mm = m.materiales.find((x) => x.id === a.material);
       if (!mm) r.push(`el material del murete «${String(a.material)}» no existe`);
-      else if (mm.tipo !== "fabrica" && mm.tipo !== "hormigon") r.push("el murete tiene que ser de fábrica o de hormigón");
+      else if (!admiteMaterial("murete", mm.tipo)) r.push(defectoMaterial("murete", mm.tipo)!);
     } else if (a.apoyo === "pies") {
       if (!esLigera(e)) r.push("el rellano de una escalera de hormigón no apoya en pies derechos: en un murete, en un muro o en una viga");
     } else if (a.apoyo === "muro") {

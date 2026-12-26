@@ -19,6 +19,7 @@ import { cotasPlantas } from "../compilador/cotas.ts";
 import { CLASES_MADERA, type ClaseMadera } from "../secciones/madera.ts";
 import { plantasDeMadera } from "../compilador/diafragma.ts";
 import { esFabrica } from "../compilador/fabrica.ts";
+import { admiteMaterial, piezaDeSeccion } from "../compilador/materialesPieza.ts";
 import { losaCimentacionMuro, losaCimentacionPilar } from "../compilador/cimentacion.ts";
 import { resolverOpciones } from "../compilador/fisico.ts";
 import { PIEZAS_FABRICA } from "../normas/cteFabrica.ts";
@@ -220,8 +221,9 @@ const casos_ = (defecto?: string) =>
       return { valor: x.id, texto: `${x.id}${x.nombre ? ` · ${x.nombre}` : ""} · ${x.accion && x.accion.tipo === x.id ? d.slice(x.id.length + 3) : d}` };
     }),
   ];
-const materiales_ = (defecto?: string, vale: (m: Material) => boolean = () => true) =>
-  (ctx: Contexto): Opcion[] => [...(defecto === undefined ? [] : [{ valor: "", texto: `(${defecto})` }]), ...ctx.modelo.materiales.filter(vale).map((x) => ({ valor: x.id, texto: `${x.id} · ${describirMaterial(x)}` }))];
+/** Los materiales, sólo los que valen: con la fila, los que admite su pieza (`materialesPieza.ts`). */
+const materiales_ = (defecto: string | undefined, vale: (m: Material, f: Fila | undefined) => boolean) =>
+  (ctx: Contexto, f?: Fila): Opcion[] => [...(defecto === undefined ? [] : [{ valor: "", texto: `(${defecto})` }]), ...ctx.modelo.materiales.filter((x) => vale(x, f)).map((x) => ({ valor: x.id, texto: `${x.id} · ${describirMaterial(x)}` }))];
 
 /**
  * LC-c: la losa de cimentación en la que arranca el pilar o el muro de la fila, o undefined (también
@@ -436,7 +438,7 @@ const secciones: DefTabla = {
   prefijo: "S",
   columnas: [
     id,
-    { clave: "material", titulo: "material", opciones: materiales_(), referencia: "materiales" },
+    { clave: "material", titulo: "material", opciones: materiales_(undefined, (x, f) => admiteMaterial(piezaDeSeccion(f?.forma?.trim()), x.tipo)), referencia: "materiales" },
     { clave: "forma", titulo: "forma", ayuda: "rectangular, circular, T o general (los perfiles I, desde «Nueva sección…»)", opciones: fijas(["rectangular", "circular", "T", "general"]) },
     { clave: "b", titulo: "b", unidad: "m", ayuda: "ancho (según y local); en general, la huella del pilar" },
     { clave: "h", titulo: "h", unidad: "m", ayuda: "canto (según z local)" },
@@ -1110,7 +1112,7 @@ const forjados: DefTabla = {
         "de una cubierta inclinada o una rampa; vacío, horizontal. Lo fácil es darlo en Propiedades («Cota y pendiente»), con un clic en su lado bajo, o con la herramienta «Inclinar». Escrito: dos puntos de la línea de máxima pendiente, o tres cualesquiera, cada uno «x y dz» (dz, m sobre la cota de la planta) separados por «;». Un faldón que sube 1,80 m en 6 m: «0 0; 6 0 1,8». Un punto sobre la cota de otra planta: «0 0 @N1»",
       defecto: (f) => (tipoFila(f) !== "cimentacion" ? "horizontal" : undefined),
     },
-    { clave: "material", titulo: "material", ayuda: "el hormigón de una losa o de unas viguetas de hormigón; vacío con viguetas metálicas o de madera (el de su sección)", opciones: materiales_("ninguno: el de la vigueta"), referencia: "materiales" },
+    { clave: "material", titulo: "material", ayuda: "el hormigón de una losa o de unas viguetas de hormigón; vacío con viguetas metálicas o de madera (el de su sección)", opciones: materiales_("ninguno: el de la vigueta", (x, f) => admiteMaterial(f && tipoFila(f) === "unidireccional" ? "viguetas" : "losa", x.tipo)), referencia: "materiales" },
     {
       clave: "pp",
       titulo: "pp",
@@ -1406,7 +1408,7 @@ const muros: DefTabla = {
     { clave: "desde", titulo: "desde", ayuda: "planta de la base", opciones: opcionesPlantas, referencia: "plantas" },
     { clave: "hasta", titulo: "hasta", ayuda: "planta de la cabeza", opciones: opcionesPlantas, referencia: "plantas" },
     { clave: "espesor", titulo: "espesor", unidad: "m" },
-    { clave: "material", titulo: "material", opciones: materiales_(undefined, (x) => !esFabrica(x)), referencia: "materiales" },
+    { clave: "material", titulo: "material", opciones: materiales_(undefined, (x) => !esFabrica(x) && admiteMaterial("muro", x.tipo)), referencia: "materiales" },
     {
       clave: "base",
       titulo: "base",
@@ -1699,11 +1701,11 @@ const escaleras: DefTabla = {
     { clave: "tipo", titulo: "tipo", nombre: "Tipo", ayuda: "de hormigón, y el programa la calcula y la arma; o ligera, de madera o metálica: carga el edificio con su peso, y la calcula quien la fabrica", opciones: () => [{ valor: "hormigón", texto: "de hormigón" }, { valor: "ligera", texto: "ligera (madera o metálica)" }] },
     { clave: "canto", titulo: "canto", nombre: "Canto", unidad: "m", ayuda: "el grueso de la losa, en perpendicular a ella, sin los peldaños; en una ligera, el canto de las zancas" },
     { clave: "peso", titulo: "peso", nombre: "Peso propio", unidad: "kN/m²", ayuda: "de una ligera: lo que pesan su estructura y sus peldaños, en planta. Lo da quien la fabrica" },
-    { clave: "material", titulo: "material", nombre: "Material", opciones: materiales_(), referencia: "materiales" },
+    { clave: "material", titulo: "material", nombre: "Material", opciones: materiales_(undefined, (x, f) => admiteMaterial("escalera", x.tipo) && (!f?.tipo?.trim() || (f.tipo.trim() === "ligera") === (x.tipo !== "hormigon"))), referencia: "materiales" },
     { clave: "apoyo", titulo: "apoyo", nombre: "El rellano apoya en", ayuda: "un murete que es de la escalera, muros del modelo o una viga entre dos pilares; una ligera, también en pies derechos. Una recta puede ir sin él, de forjado a forjado", opciones: (_ctx, f) => [{ valor: "", texto: "(nada)" }, ...(f && (f.tipo ?? "") !== "ligera" ? [] : [{ valor: "pies", texto: "pies derechos" }]), { valor: "murete" }, { valor: "muro" }, { valor: "viga" }] },
     { clave: "en", titulo: "dónde", nombre: "Por dónde", ayuda: "por el fondo (en L y en C, los dos lados de fuera de cada rellano), por la arista en que acaba el primer tramo o por sus dos lados", opciones: () => [{ valor: "", texto: "(el fondo)" }, { valor: "fondo", texto: "el fondo" }, { valor: "arranque", texto: "la arista de los tramos" }, { valor: "lados", texto: "los dos lados" }], defecto: () => "el fondo" },
     { clave: "espesor", titulo: "e. murete", nombre: "Espesor del murete", unidad: "m" },
-    { clave: "materialMurete", titulo: "mat. murete", nombre: "Material del murete", opciones: materiales_(), referencia: "materiales" },
+    { clave: "materialMurete", titulo: "mat. murete", nombre: "Material del murete", opciones: materiales_(undefined, (x) => admiteMaterial("murete", x.tipo)), referencia: "materiales" },
     { clave: "pie", titulo: "pie", nombre: "Nace en", ayuda: "la planta del pie del murete o de los pies derechos. Por encima de la cimentación, su carga va al forjado", opciones: (ctx) => [{ valor: "", texto: "(la de arranque)" }, ...opcionesPlantas(ctx)], referencia: "plantas" },
     { clave: "sobre", titulo: "sobre", nombre: "Muros o pilares", ayuda: "los muros en que apoya el rellano, o los dos pilares entre los que va su viga, separados por comas" },
     { clave: "b", titulo: "b viga", nombre: "Ancho de la viga", unidad: "m" },

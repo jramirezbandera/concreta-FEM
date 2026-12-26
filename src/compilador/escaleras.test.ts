@@ -332,7 +332,7 @@ describe("lo que no se puede y lo que avisa", () => {
     ["sin decir hacia dónde gira", { giro: undefined } as unknown as Partial<Escalera>, /hacia dónde gira/],
     ["con tres tramos", { tabicas: [6, 6, 6] }, /dos tramos/],
     ["bajando", { desde: "P2", hasta: "P0" }, /no está por encima/],
-    ["de fábrica", { material: "LP" }, /tiene que ser hormigón/],
+    ["de fábrica", { material: "LP" }, /una escalera no puede ser de fábrica/],
     ["lejos del borde del hueco", { inicio: [1.3, 1.5] }, /escalera\/sin-apoyo.*llega en la planta P1/],
     ["con un muro que no está ahí", { rellano: { en: "fondo", apoyo: "muro", muros: ["M9"] } }, /«M9».*no existe/],
     ["con un caso que no existe", { casos: { uso: "X" } }, /«X» no existe/],

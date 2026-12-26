@@ -11,6 +11,7 @@
  * Puro: sin IO.
  */
 import type { Material, ModeloFisico, Seccion } from "../compilador/fisico.ts";
+import { DE_MATERIAL, materialesQueNoValen, type UsoMaterial } from "../compilador/materialesPieza.ts";
 import { compilarSeccion, materialElastico, type SeccionCompilada } from "../compilador/secciones.ts";
 import { fkFabrica, NOMBRE_PIEZA_FABRICA } from "../normas/cteFabrica.ts";
 import { entradaAcero, entradaDeSeccion } from "../secciones/catalogoAcero.ts";
@@ -273,6 +274,10 @@ const PLURAL: Partial<Record<Coleccion, [string, string]>> = {
   apoyos: ["apoyo", "apoyos"],
   apoyosLineales: ["apoyo lineal", "apoyos lineales"],
   bandas: ["banda", "bandas"],
+  barras: ["barra", "barras"],
+  escaleras: ["escalera", "escaleras"],
+  faldones: ["faldón", "faldones"],
+  fachadas: ["fachada", "fachadas"],
 };
 
 /** Quién usa un objeto, por colección: [{ coleccion, n }], en el orden de las colecciones. */
@@ -283,6 +288,25 @@ export function usosDe(m: ModeloFisico, id: string): { coleccion: Coleccion; n: 
     n.get(u.coleccion)!.add(u.id);
   }
   return [...n].map(([coleccion, s]) => ({ coleccion, n: s.size }));
+}
+
+/**
+ * Por qué el material `id` no puede ser de ese tipo (sin `tipo`, del que tiene): qué piezas lo llevan y no
+ * lo admiten, y qué hacer. Null si puede.
+ */
+export function impideMaterial(m: ModeloFisico, id: string, tipo?: Material["tipo"]): string | null {
+  const x = tipo === undefined ? m : { ...m, materiales: m.materiales.map((y) => (y.id === id ? ({ ...y, tipo } as Material) : y)) };
+  const suyas = [...new Map(materialesQueNoValen(x).filter((u) => u.material === id).map((u) => [u.id, u])).values()];
+  if (!suyas.length) return null;
+  const NOMBRE: Record<UsoMaterial["coleccion"], string> = { secciones: "la sección", losas: "la losa", panos: "el forjado", muros: "el muro", escaleras: "la escalera" };
+  const textos = suyas.map((u) => {
+    const de = u.coleccion === "secciones" ? usosDe(m, u.id) : [];
+    return `${NOMBRE[u.coleccion]} ${u.id}${de.length ? ` (de ${textoUsos(de)})` : ""}`;
+  });
+  const vistos = textos.length > 5 ? [...textos.slice(0, 4), `${textos.length - 4} más`] : textos;
+  const [lista, n] = vistos.length === 1 ? [vistos[0]!, ""] : [`${vistos.slice(0, -1).join(", ")} y ${vistos.at(-1)}`, "n"];
+  const t = x.materiales.find((y) => y.id === id)!.tipo;
+  return `${id} no puede pasar a ser ${DE_MATERIAL[t]}: lo usa${n} ${lista}, que no lo admite${n}. Déle${n ? "s" : ""} antes otro material, o cree uno nuevo.`;
 }
 
 /** «24 pilares y 3 vigas»; «ningún objeto» si no lo usa nadie. */

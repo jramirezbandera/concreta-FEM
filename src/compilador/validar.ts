@@ -34,6 +34,7 @@ import { BOVEDILLAS, CASETONES, desglosePano, pesoReticular, textoOrigenPp } fro
 import { areaConSigno, areaInterseccionRegiones, defectoPoligono, distanciaABorde, distanciaEntreSegmentos, puntoEnPoligono, type Region } from "./poligonos.ts";
 import { direccionEje1 } from "./losas.ts";
 import { flexionUniforme, multiplicadoresAbacoUniforme, multiplicadoresReticular, volumenReticular } from "./reticular.ts";
+import { admiteMaterial, defectoMaterial, piezaDeSeccion, TIPOS_MATERIAL, type PiezaConMaterial } from "./materialesPieza.ts";
 import { compilarSeccion, materialElastico, type SeccionCompilada } from "./secciones.ts";
 
 /** Una losa ya comprobada, con su material de lámina y su peso propio. */
@@ -611,6 +612,11 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
 
   // Materiales
   const material = new Map<string, Material>();
+  /** El error de una pieza que no puede ser de ese material (el de un tipo que no existe ya está dicho). */
+  const materialPieza = (id: string, pieza: PiezaConMaterial, m: Material) => {
+    const defecto = TIPOS_MATERIAL.includes(m.tipo) ? defectoMaterial(pieza, m.tipo) : null;
+    if (defecto) mal(id, defecto);
+  };
   for (const m of materiales) {
     material.set(m.id, m);
     const r = m as unknown as Record<string, unknown>;
@@ -640,7 +646,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     seccionFisica.set(s.id, s);
     const r = s as unknown as Record<string, unknown>;
     if (typeof r.material !== "string" || !material.has(r.material)) diag.error("fisico/referencia", `${s.id}: el material «${String(r.material)}» no existe.`, [s.id]);
-    else if (material.get(r.material)!.tipo === "fabrica") mal(s.id, "la fábrica sólo vale para muros: una sección de pilar, viga o barra no puede llevarla");
+    else materialPieza(s.id, piezaDeSeccion(s.forma), material.get(r.material)!);
     switch (s.forma) {
       case "rectangular":
         if (!pos(r.b) || !pos(r.h)) mal(s.id, "b y h tienen que ser números > 0 (m)");
@@ -940,7 +946,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     if (ec) mal(l.id, ec);
     const m = typeof l.material === "string" ? material.get(l.material) : undefined;
     if (!m) diag.error("fisico/referencia", `${l.id}: el material «${String(l.material)}» no existe.`, [l.id]);
-    else if (m.tipo !== "hormigon" && m.tipo !== "general") mal(l.id, "el material de una losa tiene que ser hormigón o general");
+    else materialPieza(l.id, "losa", m);
     const dc = poligonoNoValido(l.contorno);
     if (dc) {
       mal(l.id, `el contorno ${dc}`);
@@ -995,7 +1001,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     }
     const region: Region = { contorno: l.contorno, huecos };
     const reticular = l.reticular !== undefined && huecosBien ? validarReticular(l, region, mal, op, diag) : undefined;
-    if (!huecosBien || !m || (m.tipo !== "hormigon" && m.tipo !== "general") || !pos(l.espesor) || reticular === null) continue;
+    if (!huecosBien || !m || !admiteMaterial("losa", m.tipo) || !pos(l.espesor) || reticular === null) continue;
     const { elastico, peso } = materialElastico(m);
     const nu = elastico.E / (2 * elastico.G) - 1;
     if (!(nu > -1 && nu < 0.5)) {
@@ -1189,7 +1195,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
     if (w.base !== undefined && w.base !== "empotrado" && w.base !== "articulado" && w.base !== "ninguno") mal(w.id, "la base tiene que ser empotrado, articulado o ninguno");
     const m = typeof w.material === "string" ? material.get(w.material) : undefined;
     if (!m) diag.error("fisico/referencia", `${w.id}: el material «${String(w.material)}» no existe.`, [w.id]);
-    else if (m.tipo === "acero" || m.tipo === "madera") mal(w.id, "el material de un muro tiene que ser hormigón, fábrica o general");
+    else materialPieza(w.id, "muro", m);
     const dp = polilineaNoValida(w.puntos);
     if (dp) {
       mal(w.id, dp);
@@ -1258,7 +1264,7 @@ export function validar(fisico: ModeloFisico, op: OpcionesResueltas, diag: Diagn
             mal(w.id, `los huecos ${i + 1} y ${j + 1} se solapan`);
         }
     }
-    if (!m || (m.tipo !== "hormigon" && m.tipo !== "general" && m.tipo !== "fabrica") || !pos(w.espesor) || !okD || !okH) continue;
+    if (!m || !admiteMaterial("muro", m.tipo) || !pos(w.espesor) || !okD || !okH) continue;
     if (m.tipo === "fabrica" && defectoFabrica(m as unknown as Record<string, unknown>)) continue;
     const { elastico, peso } = materialElastico(m);
     const nu = elastico.E / (2 * elastico.G) - 1;

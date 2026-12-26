@@ -24,6 +24,8 @@ import { comprobarArmado, limpiarArmado, seguirAcero, seguirLosas, seguirMuros, 
 import { comprobarPlanos, limpiarPlanos, type PlanosProyecto } from "../planos/datos.ts";
 import { comprobarObra, limpiarObra, seguirIncendioObra, seguirMateriales, type ObraProyecto } from "../agente/obra.ts";
 import { comprobarProyecto, type PlantillaDxf, type Proyecto, type VistaGuardada } from "../agente/proyecto.ts";
+import { materialesQueNoValen } from "../compilador/materialesPieza.ts";
+import { impideMaterial } from "./gestores.ts";
 import type { AccionesEdificio, ModeloFisico, OpcionesCompilacion } from "../compilador/fisico.ts";
 import type { Diagnostico } from "../motor/diagnosticos.ts";
 import { conValor, indiceIds, lista, referenciasDe, usos, type Coleccion, type Objeto, type Uso } from "./referencias.ts";
@@ -414,6 +416,9 @@ function paso(m: ModeloFisico, o: Operacion, datos: DatosProyecto, opciones: Opc
   }
 }
 
+/** ¿Cambia algún material que ya estaba? */
+const tocaMateriales = (o: Operacion): boolean => (o.op === "lote" ? o.operaciones.some(tocaMateriales) : o.op === "cambiar" && o.coleccion === "materiales");
+
 /** Aplica una operación. El proyecto que sale pasa el esquema; si no, no se aplica. */
 export function aplicar(p: Proyecto, o: Operacion): Aplicacion {
   const s = paso(p.modelo, o, { nombre: p.nombre, descripcion: p.descripcion, vistas: p.vistas, armado: p.armado, plantillas: p.plantillas, obra: p.obra, planos: p.planos }, p.opciones ?? {});
@@ -442,6 +447,13 @@ export function aplicar(p: Proyecto, o: Operacion): Aplicacion {
       if (!ts?.length) delete q.plantillas;
       else q.plantillas = [...ts];
     }
+  }
+  // Un material en uso no pasa a otro tipo que sus piezas no admiten: se dice cuáles lo impiden
+  if (tocaMateriales(o)) {
+    const antes = new Set(materialesQueNoValen(p.modelo).map((u) => `${u.id} ${u.pieza}`));
+    const nuevas = materialesQueNoValen(q.modelo).filter((u) => !antes.has(`${u.id} ${u.pieza}`));
+    const cambiados = [...new Set(nuevas.map((u) => u.material))].filter((id) => p.modelo.materiales.find((x) => x.id === id)?.tipo !== q.modelo.materiales.find((x) => x.id === id)!.tipo);
+    if (cambiados.length) return { ok: false, errores: cambiados.map((id) => error("editor/material-en-uso", impideMaterial(q.modelo, id)!, [id])) };
   }
   const c = comprobarProyecto(q);
   if (!c.valido) return { ok: false, errores: c.diagnosticos.map((d) => ({ ...d, severidad: "error" as const })) };

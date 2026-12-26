@@ -84,7 +84,7 @@ export function PlantillaEscaleraForm({ modelo: m, planta, t, setPlantillas, edi
             </label>
           )}
           <NumeroCampo etiqueta="canto" unidad="m" valor={p.canto ?? (ligera ? LIGERA_DEFECTO.canto : D.canto)} onCambio={(canto) => poner({ canto })} max={1} ayuda={ligera ? "El de las zancas, para dibujarla." : "El de la losa, sin los peldaños."} />
-          <CampoMaterial modelo={m} familia={tipo} valor={e?.material ?? p.material} para="la plantilla de Escalera" editar={editar} onCambio={(material) => poner({ material })} />
+          <CampoMaterial modelo={m} familia={tipo} valor={e?.material ?? p.material} para="la plantilla de Escalera" pieza="escalera" editar={editar} onCambio={(material) => poner({ material })} />
           {avisos.map((a) => <p key={a} className="msj warn">{a}</p>)}
         </div>
       </Seccion>

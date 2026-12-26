@@ -19,6 +19,7 @@
  */
 import { formaSeccion } from "../secciones/forma.ts";
 import { fichaDeChapa, espesoresChapa, perfilChapa, CHAPAS } from "../secciones/chapas.ts";
+import { admiteMaterial } from "./materialesPieza.ts";
 import type { ChapaColaborante, FichaChapa, Material, ModeloFisico, PanoUnidireccional, Seccion } from "./fisico.ts";
 
 type ConVigueta = Pick<PanoUnidireccional, "id" | "intereje" | "vigueta" | "chapa">;
@@ -106,7 +107,7 @@ function chapaNoValida(p: PanoUnidireccional, hayMaterial: (id: string) => Mater
   if (canto > 0.5) return "el canto del forjado (chapa.canto) va en metros, y no pasa de 0,5";
   const m = typeof material === "string" ? hayMaterial(material) : undefined;
   if (!m) return `el hormigón de la chapa «${String(material)}» no existe`;
-  if (m.tipo !== "hormigon") return `el material de una chapa colaborante es el de su hormigón, y ${m.id} no lo es: el acero de la chapa va en su ficha`;
+  if (!admiteMaterial("viguetas", m.tipo)) return `el material de una chapa colaborante es el de su hormigón, y ${m.id} no lo es: el acero de la chapa va en su ficha`;
   if (p.capa !== undefined) return "la capa de una chapa colaborante va en su canto (chapa.canto), no en capa";
   if (p.bovedilla !== undefined || p.relleno !== undefined) return "una chapa colaborante no lleva bovedillas ni relleno";
   return null;
@@ -126,7 +127,7 @@ export function viguetaNoValida(p: PanoUnidireccional, hayMaterial: (id: string)
   if (pos(p.intereje) && !(ancho < p.intereje)) return `el nervio (${ancho} m) tiene que ser más estrecho que el intereje (${p.intereje} m)`;
   const m = typeof material === "string" ? hayMaterial(material) : undefined;
   if (!m) return `el material de la vigueta «${String(material)}» no existe`;
-  if (m.tipo !== "hormigon") return `el material de una vigueta dada por sus medidas tiene que ser un hormigón, y ${m.id} no lo es: una metálica o de madera va con su sección`;
+  if (!admiteMaterial("viguetas", m.tipo)) return `el material de una vigueta dada por sus medidas tiene que ser un hormigón, y ${m.id} no lo es: una metálica o de madera va con su sección`;
   if (p.capa !== undefined) return "la capa de una vigueta de hormigón va en sus medidas (vigueta.capa), no en capa";
   return null;
 }

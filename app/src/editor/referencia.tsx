@@ -7,6 +7,7 @@
  * crear para tenerlo (`crear`), y él lo junta en un lote con su asignación (un paso de deshacer).
  */
 import { useSyncExternalStore } from "react";
+import { piezaDeSeccion, type PiezaConMaterial } from "../../../src/compilador/materialesPieza.ts";
 import type { FamiliaMaterial, FormaSeccion, UsoSeccion } from "../../../src/editor/gestores.ts";
 import { FAMILIA_FORMA } from "../../../src/editor/gestores.ts";
 import type { Operacion } from "../../../src/editor/operaciones.ts";
@@ -25,6 +26,8 @@ export interface PedidoGestor {
   uso?: UsoSeccion;
   /** La familia del material que se propone. */
   familia?: FamiliaMaterial;
+  /** La pieza que lo va a llevar: el gestor sólo ofrece los materiales de los que puede ser. */
+  pieza?: PiezaConMaterial;
   /** GE3: la planta junto a la que se añaden las nuevas. */
   planta?: string;
   /** GE3: el proyecto acaba de crearse: lo primero es decir cuántas plantas tiene y de qué altura. */
@@ -92,7 +95,7 @@ export function OpcionesGestor({ coleccion, valor }: { coleccion: ColeccionGesto
 }
 
 /** Para qué es lo que se elige en una columna, según su tabla y su fila (lo que se propone al crear). */
-export function contextoCampo(tabla: NombreTabla, clave: string, fila: Readonly<Record<string, string>>, coleccion?: ColeccionGestor): Pick<PedidoGestor, "uso" | "familia" | "planta"> {
+export function contextoCampo(tabla: NombreTabla, clave: string, fila: Readonly<Record<string, string>>, coleccion?: ColeccionGestor): Pick<PedidoGestor, "uso" | "familia" | "pieza" | "planta"> {
   if (coleccion === "casos") return {};
   if (coleccion === "plantas") {
     const planta = fila[clave] || fila.planta || fila.hasta || fila.desde;
@@ -102,9 +105,12 @@ export function contextoCampo(tabla: NombreTabla, clave: string, fila: Readonly<
   if (tabla === "vigas") return { uso: "viga" };
   // Fase BN: lo habitual son perfiles de acero (arriostramientos, tornapuntas)
   if (tabla === "barras") return { familia: "acero" };
-  if (tabla === "murosFabrica") return { familia: "fabrica" };
+  if (tabla === "murosFabrica") return { familia: "fabrica", pieza: "muro" };
   if (tabla === "forjados" && clave === "seccion") return { uso: "vigueta" };
-  if (tabla === "secciones") return { familia: FAMILIA_FORMA[fila.forma as FormaSeccion] ?? undefined };
+  if (tabla === "secciones") return { familia: FAMILIA_FORMA[fila.forma as FormaSeccion] ?? undefined, pieza: piezaDeSeccion(fila.forma) };
+  if (tabla === "muros") return { familia: "hormigon", pieza: "muro" };
+  if (tabla === "forjados") return { familia: "hormigon", pieza: (fila.tipo ?? "").trim() === "unidireccional" ? "viguetas" : "losa" };
+  if (tabla === "escaleras") return clave === "materialMurete" ? { familia: "fabrica", pieza: "murete" } : { familia: (fila.tipo ?? "").trim() === "ligera" ? "madera" : "hormigon", pieza: "escalera" };
   return { familia: "hormigon" };
 }
 
