@@ -30,6 +30,7 @@
  */
 import { calcRCBeam, fisuracionRC, pickSectionInputs, type RCBeamSectionResult } from "../concreta/lib/calculations/rcBeams.ts";
 import { beamMNCapacity } from "../concreta/lib/calculations/rcBeamMN.ts";
+import { separacionLibreMinima } from "../concreta/lib/calculations/detalladoRC.ts";
 import { crackedDeflectionFactor } from "../concreta/lib/calculations/crackedDeflection.ts";
 import { makeCheck, makeDetailingCheck, toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calculations/types.ts";
 import { getConcrete } from "../concreta/data/materials.ts";
@@ -234,7 +235,7 @@ export function filasCara(entrada: RCBeamInputs, cara: "inf" | "sup", sec: RCBea
   if (libre <= 0) separacion = { id: "bar-spacing-impossible", description: "Barras no caben en la seccion", value: `Espacio disponible: ${libre.toFixed(0)} mm`, limit: "> 0 mm", utilization: Infinity, status: "fail", article: "CE Anejo 19 §8.2" };
   else {
     const s = libre / (n - 1);
-    const [min, max] = [Math.max(mayor, 20), Math.min(300, 3 * inp.h)];
+    const [min, max] = [separacionLibreMinima(mayor, inp.aggSize), Math.min(300, 3 * inp.h)];
     separacion = makeDetailingCheck("bar-spacing", "Separacion entre barras", s < min ? min : s, s < min ? s : max, `s = ${s.toFixed(0)} mm`, `${min}-${max} mm`, "CE Anejo 19 §8.2");
   }
   const { wk } = fisuracionRC({ ...inp, nBars: n, barDiam: g.reduce((t, x) => t + x.n * x.diametro ** 2, 0) / suma }, sec.As, sec.d);

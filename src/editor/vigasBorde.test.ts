@@ -97,27 +97,40 @@ describe("Vigas de borde en una losa hecha a mano", () => {
     ],
   });
 
-  it("sur, este y oeste por los pilares de las esquinas, el norte sigue la viga que hay y el hueco lleva las suyas", () => {
+  it("sur, este y oeste enrasados con el borde, como los pilares de las esquinas, el norte sigue la viga que hay y el hueco lleva las suyas", () => {
     const m = modelo();
     const r = propuesta(m, "L", 0.25, 0.25);
     expect(r.seccion.id).toBe("Z25");
     expect(r.nueva).toBe(false);
     const v = r.vigas.map((x) => [x.regla, x.puntos]);
-    expect(v).toContainEqual(["pilares", [[0.15, 0.15], [7.85, 0.15]]]);
-    expect(v).toContainEqual(["pilares", [[7.85, 0.15], [7.85, 6]]]);
-    expect(v).toContainEqual(["pilares", [[0.15, 6], [0.15, 0.15]]]);
-    expect(v).toContainEqual(["continua", [[7.85, 6], [4, 6]]]);
-    // El hueco, enrasado por sus cuatro lados
-    expect(r.vigas.filter((x) => x.regla === "enrasada")).toHaveLength(4);
-    expect(r.vigas.filter((x) => x.regla === "pilares").map((x) => x.retranqueo)).toEqual([0.15, 0.15, 0.15]);
+    // El pilar de 30 tiene su cara en el borde y la viga es de 25: por el eje del pilar, asomarían 2,5 cm de losa
+    expect(v).toContainEqual(["enrasada", [[0.125, 0.125], [7.875, 0.125]]]);
+    expect(v).toContainEqual(["enrasada", [[7.875, 0.125], [7.875, 6]]]);
+    expect(v).toContainEqual(["enrasada", [[0.125, 6], [0.125, 0.125]]]);
+    expect(v).toContainEqual(["continua", [[7.875, 6], [4, 6]]]);
+    // Y el hueco, por sus cuatro lados
+    expect(r.vigas.filter((x) => x.regla === "enrasada")).toHaveLength(7);
+    expect(r.vigas.filter((x) => x.pilares.length).map((x) => x.retranqueo)).toEqual([0.125, 0.125, 0.125]);
     const a = aplicar({ esquema: "concreta-fem/proyecto@1", modelo: m } as Proyecto, operacionVigasBorde(m, r)!);
     expect(a.ok).toBe(true);
     if (!a.ok) return;
     expect(a.proyecto.modelo.losas).toEqual(m.losas);
     expect(bordesSinViga(a.proyecto.modelo, new Plantas(a.proyecto.modelo), 0.05)).toEqual([]);
-    // La puntual en el borde este cae en la tira del zunchos (0,025 m más allá de su cara): va a la viga
+    // La puntual en el borde este cae en la cara del zuncho: va a la viga
     const c = compilar(a.proyecto.modelo);
     expect(c.valido, c.diagnosticos.filter((d) => d.severidad === "error").map((d) => d.mensaje).join(" ")).toBe(true);
+  });
+
+  it("con la fachada fija y pilares más anchos que la viga, el forjado no asoma por fuera; si los pilares van metidos, por su eje", () => {
+    const con = (x: number) => {
+      const m = modelo();
+      (m as { secciones: unknown }).secciones = [...m.secciones, { id: "P50", material: "HA", forma: "rectangular", b: 0.5, h: 0.5 }];
+      m.pilares = [{ id: "P1", x, y: 0.25, desde: "N0", hasta: "N1", seccion: "P50" }, { id: "P2", x: 8 - x, y: 0.25, desde: "N0", hasta: "N1", seccion: "P50" }];
+      return propuesta(m, "L", 0.3, 0.25).vigas.find((v) => v.puntos.every((q) => q[0] > 7))!;
+    };
+    expect(con(0.25)).toMatchObject({ regla: "enrasada", pilares: ["P2"], retranqueo: 0.15 });
+    // A 5 cm del borde: la viga sigue por el eje de los pilares
+    expect(con(0.3)).toMatchObject({ regla: "pilares", pilares: ["P2"], retranqueo: 0.3 });
   });
 
   it("un lado más corto que el retranqueo es un error", () => {

@@ -25,7 +25,7 @@ import { conMarcas, fijaDe, motivoConFijas } from "./fijas.ts";
 import { cuantiaGeometrica, DATOS_ARMADO, type BarrasZapata } from "./armado.ts";
 import { tierrasCorrida, type CorridaCompleta, type ZapataCorrida } from "./armadoCorridas.ts";
 import { CANTOS, tablaBarrasZapata, tablaDe } from "./armar/zapatas.ts";
-import { areaPorMetro, cortanteResistente, momentoResistente } from "./combinadas.ts";
+import { areaPorMetro, cortanteResistente, fydTirante, momentoResistente } from "./combinadas.ts";
 import type { DatosZapata } from "./comprobar/zapatas.ts";
 import { getConcrete, getFyd } from "./concreta/data/materials.ts";
 import { asMinRectangular } from "./concreta/lib/calculations/cuantiaMinima.ts";
@@ -137,6 +137,7 @@ export function comprobarComun(D: DemandasCorrida, z: CorridaCompleta, d: DatosZ
   if (D.tramos.some((t) => !t.valido)) return vacia("algún tramo del muro no tiene perfil de la base");
   const conc = getConcrete(d.fck);
   const fyd = getFyd(d.fyk);
+  const fydT = fydTirante(d.fyk);
   const [bt, bl] = [z.inferior.transversal, z.inferior.longitudinal];
   // Las dos direcciones de abajo: la menor armadura, con el canto útil de la capa de dentro
   const dInf = h * 1000 - d.recubrimiento - Math.max(bt.diametro, bl.diametro) - Math.min(bt.diametro, bl.diametro) / 2;
@@ -214,7 +215,7 @@ export function comprobarComun(D: DemandasCorrida, z: CorridaCompleta, d: DatosZ
     if (q > 0 && v > 1e-9) {
       if (rigida) {
         const Td = (q * v * (v / 2 + 0.25 * t)) / (0.85 * (dInf / 1000));
-        fila({ id: "comun:tirante-vuelo", descripcion: `Armadura inferior en el vuelo (biela y tirante; ${m2(v)} m)`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: (Td * 1000) / (AsInf * fyd), comb, grupo: "transversal", valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsInf * fyd) / 1000)} kN/m` }, suyo("tirante"));
+        fila({ id: "comun:tirante-vuelo", descripcion: `Armadura inferior en el vuelo (biela y tirante; ${m2(v)} m)`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: (Td * 1000) / (AsInf * fydT), comb, grupo: "transversal", valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsInf * fydT) / 1000)} kN/m` }, suyo("tirante"));
       } else {
         const Md = (q * (v + 0.15 * t) ** 2) / 2;
         const r = momentoResistente(AsInf, 1000, dInf, conc.fcd, fyd);

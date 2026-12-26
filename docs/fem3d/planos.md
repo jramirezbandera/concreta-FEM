@@ -622,7 +622,7 @@ El banco pasa de 42 a 65 detalles, con cinco familias nuevas y las reglas de §1
 
 En el replanteo de su planta, los pares, las correas y las diagonales de una cubierta de barras caían sobre las vigas de debajo, como líneas sueltas y apartadas de su sitio. Ahora van en su propia lámina, «Cubierta: FA1 y FA2» (`src/planos/cubierta.ts` y `cuadrosCubierta.ts`). El cálculo no cambia.
 
-- **Una lámina por planta con faldones.** Si un faldón no está dibujado en el modelo, se toma el que se ve en las barras, el mismo que propone «Cubierta ligera».
+- **Una lámina por planta con faldones.** Si un faldón no está dibujado en el modelo, se toma el que se ve en las barras, el mismo que propone «Paños».
 - **Lleva lo que va en el plano de un faldón:** pares, correas, hilera, limas, durmientes y diagonales, en su sitio y con su ancho. La que pasa por encima tapa a la de debajo. Los pilares van a trazos.
 - **Cada faldón,** con su flecha hacia donde sube, su pendiente, la altura del alero y de la cumbrera, y las cotas entre correas o, sin ellas, entre pares.
 - **En los cuadros,** la superficie real de cada faldón, la separación medida por el faldón y las piezas con su número y su largo.

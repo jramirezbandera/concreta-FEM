@@ -84,7 +84,7 @@ function esperado(z: ZapataCompleta, m: Manual, geo: CargaZapata[], elu: CargaZa
   const mod = (c: CargaZapata) => {
     const [ex, ey] = [c.My, -c.Mx];
     const [eu, ev] = m.cambia ? [m.su * ey, m.sv * ex] : [m.su * ex, m.sv * ey];
-    return { N: c.N, My: eu, Mx: ev, H: Math.sqrt(c.Hx * c.Hx + c.Hy * c.Hy) };
+    return { N: c.N, My: eu, Mx: ev };
   };
   const tomar = (rows: ReturnType<typeof calcIsolatedFooting>["checks"], ids: (id: string) => boolean, comb: string) => {
     for (const x of rows) {
@@ -99,16 +99,17 @@ function esperado(z: ZapataCompleta, m: Manual, geo: CargaZapata[], elu: CargaZa
   const terreno = new Set(["bearing", "excentricidad-x", "excentricidad-y", "overturn-x", "overturn-y"]);
   for (const c of geo) {
     const x = mod(c);
-    const a = calcIsolatedFooting({ ...base, loadsAreFactored: false, N: x.N, Mx: x.Mx, My: x.My, H: 0 });
+    const a = calcIsolatedFooting({ ...base, loadsAreFactored: false, N: x.N, Mx: x.Mx, My: x.My, Hx: 0, Hy: 0 });
     expect(a.error).toBeUndefined();
     // R5 (F14): con los coeficientes de su situación
     tomar(filasTerrenoSituacion(a.checks, c.situacion), (id) => terreno.has(id), c.comb);
-    const b = calcIsolatedFooting({ ...base, loadsAreFactored: false, N: x.N, Mx: x.Mx, My: x.My, H: x.H });
-    tomar(filasTerrenoSituacion(b.checks, c.situacion), (id) => id === "sliding", c.comb);
+    // La fuerza horizontal ya está en los momentos, llevados a la base: el deslizamiento, con el rozamiento de esa misma carga
+    const H = Math.sqrt(c.Hx * c.Hx + c.Hy * c.Hy);
+    if (H > 0) tomar(filasTerrenoSituacion([{ id: "sliding", description: "", status: 1.5 * H <= a.Rd_slide ? "ok" : "fail", utilization: 1.5 / (a.Rd_slide / H) }] as unknown as typeof a.checks, c.situacion), () => true, c.comb);
   }
   for (const c of elu) {
     const x = mod(c);
-    const a = calcIsolatedFooting({ ...base, loadsAreFactored: true, N: x.N, Mx: x.Mx, My: x.My, H: 0 });
+    const a = calcIsolatedFooting({ ...base, loadsAreFactored: true, N: x.N, Mx: x.Mx, My: x.My, Hx: 0, Hy: 0 });
     expect(a.error).toBeUndefined();
     tomar(a.checks, (id) => !terreno.has(id) && id !== "sliding", c.comb);
   }
@@ -134,8 +135,8 @@ describe("CO5: comprobar una zapata con el módulo de zapatas", () => {
       const c = comprobarZapata(sintetica(GEO, ELU, { cx: 0.5, cy: 0.3 }), z, DATOS);
       expect(c.pendientes).toEqual([]);
       igualQue(c.filas, esperado(z, m, GEO, ELU, 0.5, 0.3), nombre);
-      // Tres llamadas por combinación con H (terreno, deslizamiento y armado)
-      expect(c.llamadas).toBe(2 * GEO.length + ELU.length);
+      // Una llamada por combinación: el deslizamiento sale de la del terreno
+      expect(c.llamadas).toBe(GEO.length + ELU.length);
       expect(c.filas.some((f) => f.id === "sliding")).toBe(true);
     });
   }
@@ -214,12 +215,12 @@ describe("CO5: comprobar una zapata con el módulo de zapatas", () => {
       const { llamadas: lb, ...sb } = b;
       const { llamadas: ln, ...sn } = nueva;
       expect(sb, linderos.join(" ")).toEqual(sn);
-      // Las del terreno (3 + 3 con H) ya estaban: sólo las del armado
-      expect(a.llamadas).toBe(9);
-      expect(ln).toBe(9);
+      // Las del terreno ya estaban: sólo las del armado
+      expect(a.llamadas).toBe(6);
+      expect(ln).toBe(6);
       expect(lb).toBe(3);
       // Otro canto ya no es la misma zapata
-      expect(comprobarZapata(D, z({ ...otra, h: 0.65 }), DATOS).llamadas).toBe(9);
+      expect(comprobarZapata(D, z({ ...otra, h: 0.65 }), DATOS).llamadas).toBe(6);
     }
   });
 
@@ -282,7 +283,7 @@ describe("CO5: comprobar una zapata con el módulo de zapatas", () => {
     expect(c.centradoras[0]!.angulo).toBeCloseTo((Math.atan2(0.2, 5) * 180) / Math.PI, 12);
     expect(c.centradoras[0]!.Vd).toBeGreaterThan(0);
     // El módulo, con la viga en x a 5 m: la identidad con la llamada a mano
-    const r = calcIsolatedFooting({ ...isolatedFootingDefaults, title: "", B: 2.4, L: 2, h: 0.6, bc: 0.4, hc: 0.4, Df: 1.1, cover: 50, sigma_adm: 250, loadsAreFactored: true, loadFactor: 1, N: ELU[0]!.N, Mx: -ELU[0]!.Mx, My: ELU[0]!.My, H: 0, fck: 25, fyk: 500, phi_x: 16, s_x: 200, phi_y: 12, s_y: 150, gamma_soil_kN_m3: 18, mu_friction: 0.5, tipo: "medianera", vigaX: true, luzX: 5, vigaY: false, supLleva: false });
+    const r = calcIsolatedFooting({ ...isolatedFootingDefaults, title: "", B: 2.4, L: 2, h: 0.6, bc: 0.4, hc: 0.4, Df: 1.1, cover: 50, sigma_adm: 250, loadsAreFactored: true, loadFactor: 1, N: ELU[0]!.N, Mx: -ELU[0]!.Mx, My: ELU[0]!.My, Hx: 0, Hy: 0, fck: 25, fyk: 500, phi_x: 16, s_x: 200, phi_y: 12, s_y: 150, gamma_soil_kN_m3: 18, mu_friction: 0.5, tipo: "medianera", vigaX: true, luzX: 5, vigaY: false, supLleva: false });
     expect(r.vigaX).not.toBeNull();
     // Hacia el lindero, o a más de 15°: pendiente
     expect(comprobarZapata(D, { ...z, linderos: ["+x"] }, DATOS, [{ id: "P2", punto: [5, 0] }]).pendientes[0]!.motivo).toContain("no va hacia el interior");

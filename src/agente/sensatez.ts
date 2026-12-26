@@ -1224,7 +1224,7 @@ function cubiertaSinViento(f: ModeloFisico): Registro[] {
   const plantas = [...new Set(sin.map((x) => x.faldon.planta))];
   for (const p of plantas) {
     const n = sin.filter((x) => x.faldon.planta === p).length;
-    reg.aviso(`La cubierta de barras de ${p} tiene ${n === 1 ? "una vertiente" : `${n} vertientes`} sin su faldón: el viento del programa no le llega y sus barras se comprueban sin él. Créelo${n === 1 ? "" : "s"} en Modelo, con «Cubierta ligera».`, [p]);
+    reg.aviso(`La cubierta de barras de ${p} tiene ${n === 1 ? "una vertiente" : `${n} vertientes`} sin su faldón: el viento del programa no le llega y sus barras se comprueban sin él. Créelo${n === 1 ? "" : "s"} en Modelo, con «Paños».`, [p]);
   }
   return [reg];
 }

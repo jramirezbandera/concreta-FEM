@@ -17,19 +17,21 @@ deslizamiento. Se calcula, por caminos propios:
         (el lado real si e < B/20);
       * el vuelco, por la estática de cada borde: el momento de N, del peso y del momento aplicado
         respecto al borde, FS = estabilizador/volcador; y el deslizamiento, FS = μ·V/H;
-  - el armado, con la carga de cálculo sin el peso (no flecta) y la presión uniforme sobre el área
-    equivalente (B', L'), pegada al lado de la resultante:
+  - el armado, con la carga de cálculo y la misma ley lineal (con el peso, que luego se descuenta: baja
+    a la vez que el terreno sube, y no flecta), por 800 franjas en la dirección de las barras; si la ley
+    cambia también a lo ancho, con la mitad más cargada del ancho:
       * el vuelo mayor frente a 2h decide si es rígida;
       * flexible: el momento en la cara del pilar de cada vuelo, integrando la presión, y el área de
         acero que lo resiste con el diagrama parábola-rectángulo (`oraculo_seccion.momento`, por
         bisección del área); el cortante a un canto útil de la cara;
       * rígida: la tracción del tirante de cada lado, R1·(x1 - 0,25·a)/(0,85·d) (EHE-08 58.4.1.1), con
-        R1 la resultante de la presión del eje del pilar al borde y x1 su brazo;
-      * el punzonamiento en los perímetros a una distancia a ≤ 2d del pilar (CE A19 §6.4.4(2)): el área
-        dentro del contorno, de la zapata y del bloque de presiones, por franjas con su extensión
-        exacta; VEd,red = R - σ·A; β = 1 + 1,8·√[(ex/(c2 + 2a))² + (ey/(c1 + 2a))²] (con 1,4 y 1,5 como
+        R1 la resultante de la presión del eje del pilar al borde y x1 su brazo, y su acero a 400 N/mm²
+        como mucho (EHE-08 40.2);
+      * el punzonamiento en los perímetros a una distancia a ≤ 2d del pilar (CE A19 §6.4.4(2)): lo que
+        empuja el terreno dentro del contorno, sin el peso, por franjas con su extensión exacta;
+        VEd,red = R - eso; β = 1 + 1,8·√[(ex/(c2 + 2a))² + (ey/(c1 + 2a))²] (con 1,4 y 1,5 como
         mínimos en borde y esquina) con la excentricidad del momento; vEd = VEd,ef/(u·d), vRd =
-        vRd,c·2d/a con ρl = √(ρx·ρy) (la del Código; el módulo toma la media aritmética) y se busca el
+        vRd,c·2d/a con ρl = √(ρx·ρy) y se busca el
         peor a en 400 puntos.
 """
 
@@ -38,6 +40,7 @@ import json
 import math
 import os
 import sys
+from concurrent.futures import ProcessPoolExecutor
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from oraculo_seccion import area, momento  # noqa: E402
@@ -80,27 +83,32 @@ def integrar(a, bx, by, B, L, n=400):
     return F, Mx, My
 
 
-def presiones(V, Mx, My, B, L):
-    """La ley lineal que equilibra V y los momentos (V·e) respecto al centro; su máximo en las esquinas."""
+def ley_lineal(V, Mx, My, B, L, n=400):
+    """La ley σ = a + bx·x + by·y, sin tracciones, que equilibra V y los momentos (V·e) respecto al centro."""
     A = B * L
     p = [V / A, 12 * My / (A * B * B), 12 * Mx / (A * L * L)]
     for _ in range(80):
-        F, mx, my = integrar(p[0], p[1], p[2], B, L)
+        F, mx, my = integrar(p[0], p[1], p[2], B, L, n)
         r = [F - V, mx - Mx, my - My]
-        if max(abs(x) for x in r) < 1e-10 * V:
+        if max(abs(x) for x in r) < 1e-9 * V:
             break
         J = []
         for k in range(3):
             q = list(p)
             dq = max(abs(p[k]) * 1e-6, 1e-6)
             q[k] += dq
-            Fq = integrar(q[0], q[1], q[2], B, L)
+            Fq = integrar(q[0], q[1], q[2], B, L, n)
             J.append([(Fq[0] - F) / dq, (Fq[1] - mx) / dq, (Fq[2] - my) / dq])
         # J[k] es la columna k
         M = [[J[k][i] for k in range(3)] for i in range(3)]
         d = resolver(M, [-x for x in r])
         p = [p[i] + d[i] for i in range(3)]
-    a, bx, by = p
+    return p
+
+
+def presiones(V, Mx, My, B, L):
+    """El máximo y el mínimo de la ley, en las esquinas."""
+    a, bx, by = ley_lineal(V, Mx, My, B, L)
     esquinas = [a + bx * sx * B / 2 + by * sy * L / 2 for sx in (-1, 1) for sy in (-1, 1)]
     return max(esquinas), min(esquinas)
 
@@ -117,10 +125,23 @@ def resolver(M, b):
     return r
 
 
+def peso(c):
+    return GAMMA_HA * c["B"] * c["L"] * c["h"] + c["gamma"] * max(c["Df"] - c["h"], 0) * (c["B"] * c["L"] - c["bc"] * c["hc"])
+
+
+def media_positiva(u, v):
+    """La media de una recta entre u y v, contando como cero lo negativo."""
+    if u >= 0 and v >= 0:
+        return (u + v) / 2
+    if u <= 0 and v <= 0:
+        return 0.0
+    return max(u, v) ** 2 / (2 * abs(u - v))
+
+
 def terreno(c):
     B, L, h = c["B"], c["L"], c["h"]
     cx, cy = posicion(c)
-    W = GAMMA_HA * B * L * h + c["gamma"] * max(c["Df"] - h, 0) * (B * L - c["bc"] * c["hc"])
+    W = peso(c)
     V = c["N"] + W
     My = c["N"] * cx + c["My"]
     Mx = c["N"] * cy + c["Mx"]
@@ -153,7 +174,7 @@ def as_flexion(MEd, h, d, fck, fyk):
     if MEd <= 0:
         return 0.0
     lo, hi = 0.0, 1000.0 * d * 0.05
-    for _ in range(60):
+    for _ in range(30):
         mid = (lo + hi) / 2
         if momento(0.0, h, lambda y: 1000.0, [(d, mid)], fck, fyk) < MEd:
             lo = mid
@@ -167,62 +188,49 @@ def armado(c):
     bc, hc = c["bc"], c["hc"]
     cx, cy = posicion(c)
     R = c["N"]
-    ex = (R * cx + c["My"]) / R
-    ey = (R * cy + c["Mx"]) / R
-    Bp, Lp = B - 2 * abs(ex), L - 2 * abs(ey)
-    sigma = R / (Bp * Lp)
-    bloque_x = (B / 2 - Bp, B / 2) if ex >= 0 else (-B / 2, -B / 2 + Bp)
-    bloque_y = (L / 2 - Lp, L / 2) if ey >= 0 else (-L / 2, -L / 2 + Lp)
+    W = peso(c)
+    V = R + W
+    a0, bx, by = ley_lineal(V, R * cy + c["Mx"], R * cx + c["My"], B, L, 800)
+    q = W / (B * L)
     cover = c["cover"]
     dx = h * 1000 - cover - c["phix"] / 2
     dy = h * 1000 - cover - c["phix"] - c["phiy"] / 2
-    caras = {"x": (cx - bc / 2, cx + bc / 2, -B / 2, B / 2, bloque_x), "y": (cy - hc / 2, cy + hc / 2, -L / 2, L / 2, bloque_y)}
-
-    def tramo(desde, hasta, blq):
-        lo, hi = max(min(desde, hasta), blq[0]), min(max(desde, hasta), blq[1])
-        return (lo, hi) if hi > lo else None
-
-    def momento_vuelo(cara, borde, blq):
-        t = tramo(cara, borde, blq)
-        if not t:
-            return 0.0
-        # ∫ σ·|x - cara| dx en el tramo cargado
-        a, b = sorted([abs(t[0] - cara), abs(t[1] - cara)])
-        return sigma * (b * b - a * a) / 2
-
-    def cortante_vuelo(cara, borde, blq, d):
-        s = 1 if borde > cara else -1
-        t = tramo(cara + s * d, borde, blq)
-        return sigma * (t[1] - t[0]) if t else 0.0
-
-    vuelos = {k: max(v[1] - v[2] if False else 0, 0) for k, v in caras.items()}
-    vmax = max(abs(caras["x"][2] - caras["x"][0]), abs(caras["x"][3] - caras["x"][1]), abs(caras["y"][2] - caras["y"][0]), abs(caras["y"][3] - caras["y"][1]))
-    rigida = vmax <= 2 * h
     fyd = c["fyk"] / 1.15
-    r = {"rigida": rigida, "sigma": sigma}
-    for k, (cn, cp, bn, bp, blq) in caras.items():
-        d = dx if k == "x" else dy
-        ancho_t = Lp if k == "x" else Bp
-        largo_t = L if k == "x" else B
-        eje = cx if k == "x" else cy
-        a_pilar = bc if k == "x" else hc
-        MEd = max(momento_vuelo(cn, bn, blq), momento_vuelo(cp, bp, blq))
+    # De cada dirección: el eje y el lado del pilar, el semilado, el semiancho y las pendientes a lo largo y a lo ancho
+    direcciones = {"x": (cx, bc, B / 2, L / 2, bx, by, dx), "y": (cy, hc, L / 2, B / 2, by, bx, dy)}
+    vmax = max(b - s * (eje + s * lado / 2) for eje, lado, b, *_ in direcciones.values() for s in (1, -1))
+    rigida = vmax <= 2 * h + 1e-12
+    r = {"rigida": rigida}
+    for k, (eje, lado, borde, w, bt, bw, d) in direcciones.items():
+        w0, w1 = (-w, w) if abs(bw) * w < 1e-6 else ((0.0, w) if bw > 0 else (-w, 0.0))
+
+        def empuje(desde, ref, s, n=800):
+            """Por metro de ancho, de `desde` al borde del lado s: la resultante neta y su momento respecto a `ref`."""
+            largo = s * (s * borde - desde)
+            if largo <= 0:
+                return 0.0, 0.0
+            F = M = 0.0
+            dt = largo / n
+            for i in range(n):
+                t = desde + s * (i + 0.5) * dt
+                p = media_positiva(a0 + bt * t + bw * w0, a0 + bt * t + bw * w1) - q
+                F += p * dt
+                M += p * dt * s * (t - ref)
+            return F, M
+
+        MEd = VEd = Td = 0.0
+        for s in (1, -1):
+            cara = eje + s * lado / 2
+            MEd = max(MEd, empuje(cara, cara, s)[1])
+            VEd = max(VEd, empuje(cara + s * d / 1000, cara, s)[0])
+            R1, M1 = empuje(eje, eje, s)
+            # R1·(x1 - 0,25·a)/(0,85·d), con x1 = M1/R1, y en todo el ancho
+            Td = max(Td, (M1 - 0.25 * lado * R1) / (0.85 * d / 1000) * 2 * w)
         r[f"MEd{k}"] = MEd
-        r[f"VEd{k}"] = max(cortante_vuelo(cn, bn, blq, d / 1000), cortante_vuelo(cp, bp, blq, d / 1000))
+        r[f"VEd{k}"] = VEd
         r[f"AsFlexion{k}"] = as_flexion(MEd, h * 1000, d, c["fck"], c["fyk"])
-        # Tirante de cada lado: la resultante del eje al borde y su brazo desde el eje
-        T = 0.0
-        for borde in (bn, bp):
-            t = tramo(eje, borde, blq)
-            if not t:
-                continue
-            R1 = sigma * ancho_t * (t[1] - t[0])
-            x1 = abs((t[0] + t[1]) / 2 - eje)
-            brazo = x1 - 0.25 * a_pilar
-            if brazo > 0:
-                T = max(T, R1 * brazo / (0.85 * d / 1000))
-        r[f"Td{k}"] = T
-        r[f"AsTirante{k}"] = T * 1000 / fyd / largo_t
+        r[f"Td{k}"] = Td
+        r[f"AsTirante{k}"] = Td * 1000 / min(fyd, 400.0) / (2 * w)
     # Punzonamiento
     davg = (dx + dy) / 2
     dm = davg / 1000
@@ -232,11 +240,9 @@ def armado(c):
     rho = min(math.sqrt(asx / (1000 * dx) * asy / (1000 * dy)), 0.02)
     k = min(1 + math.sqrt(200 / davg), 2.0)
     vrdc = max(0.18 / 1.5 * k * (100 * rho * c["fck"]) ** (1 / 3), 0.035 * k ** 1.5 * math.sqrt(c["fck"]))
-    ap_x = (max(-B / 2, bloque_x[0]), min(B / 2, bloque_x[1]))
-    ap_y = (max(-L / 2, bloque_y[0]), min(L / 2, bloque_y[1]))
 
-    def area_contorno(a, n=1500):
-        x0, x1 = max(ap_x[0], cx - bc / 2 - a), min(ap_x[1], cx + bc / 2 + a)
+    def terreno_dentro(a, n=400):
+        x0, x1 = max(-B / 2, cx - bc / 2 - a), min(B / 2, cx + bc / 2 + a)
         if x1 <= x0:
             return 0.0
         s = 0.0
@@ -245,8 +251,8 @@ def armado(c):
             x = x0 + (i + 0.5) * w
             fuera = max(cx - bc / 2 - x, x - cx - bc / 2, 0.0)
             g = math.sqrt(max(a * a - fuera * fuera, 0.0))
-            lo, hi = max(ap_y[0], cy - hc / 2 - g), min(ap_y[1], cy + hc / 2 + g)
-            s += max(hi - lo, 0.0) * w
+            lo, hi = max(-L / 2, cy - hc / 2 - g), min(L / 2, cy + hc / 2 + g)
+            s += (media_positiva(a0 + bx * x + by * lo, a0 + bx * x + by * hi) - q) * max(hi - lo, 0.0) * w
         return s
 
     def perimetro(a):
@@ -269,7 +275,7 @@ def armado(c):
         beta = 1 + 1.8 * math.hypot(eX / (hc + 2 * a), eY / (bc + 2 * a))
         if pos != "interior":
             beta = max(beta, 1.4 if pos == "borde" else 1.5)
-        Vred = max(0.0, R - sigma * area_contorno(a))
+        Vred = max(0.0, R - terreno_dentro(a))
         Vef = Vred + (beta - 1) * R if pos == "interior" else beta * Vred
         vEd = Vef / (perimetro(a) * dm) / 1000
         vRd = vrdc * 2 * dm / a
@@ -303,11 +309,15 @@ def sin_infinitos(x):
     return x
 
 
+def resolver_caso(c0):
+    c = {**BASE, **c0}
+    return {**c, "terreno": terreno(c), "armado": armado(c)}
+
+
 def main():
-    casos = []
-    for c0 in CASOS:
-        c = {**BASE, **c0}
-        casos.append({**c, "terreno": terreno(c), "armado": armado(c)})
+    # (cada caso, en su proceso: lo lento es el área de flexión, por bisección)
+    with ProcessPoolExecutor(max_workers=4) as cola:
+        casos = list(cola.map(resolver_caso, CASOS))
     ruta = os.path.join(os.path.dirname(os.path.abspath(__file__)), "oraculo-zapata.json")
     with io.open(ruta, "w", encoding="utf8", newline="") as f:
         json.dump(sin_infinitos({"casos": casos}), f, ensure_ascii=False, indent=1, allow_nan=False)

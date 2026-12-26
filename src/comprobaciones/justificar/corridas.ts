@@ -193,7 +193,7 @@ class Corrida {
       this.materiales();
       d.bloque("Comparación");
       d.paso("As", "A_{s}", metro(tr), "mm²/m", { que: `La que lleva, ${texto(tr)}` });
-      d.paso("TR", "T_{Rd}", "As*fyd/1000", "kN/m", { articulo: `${A}§6.5` });
+      d.paso("TR", "T_{Rd}", "As*min(fyd, 400)/1000", "kN/m", { que: "En un tirante el acero no pasa de 400 N/mm², para que no fisure", articulo: `${A}§6.5 · EHE-08 40.2` });
       return d.paso("u", "η", "Td/TR", "", uso);
     }
     if (o.que === "flexion") {
@@ -487,7 +487,7 @@ class Corrida {
       this.materiales();
       d.bloque("Comparación");
       d.paso("As", "A_{s}", metro(menor), "mm²/m", { que: `La menor de las dos direcciones, ${texto(menor)}` });
-      d.paso("TR", "T_{Rd}", "As*fyd/1000", "kN/m", { articulo: `${A}§6.5` });
+      d.paso("TR", "T_{Rd}", "As*min(fyd, 400)/1000", "kN/m", { que: "En un tirante el acero no pasa de 400 N/mm², para que no fisure", articulo: `${A}§6.5 · EHE-08 40.2` });
       return d.paso("u", "η", "Td/TR", "", uso);
     }
     if (o.cual === "flexion") {

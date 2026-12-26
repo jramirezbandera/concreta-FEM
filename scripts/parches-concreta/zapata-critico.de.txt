@@ -1,5 +1,7 @@
-  let punz = punzEn(a_max_punch);
-  for (let k = 1; k < 80; k++) {
-    const p = punzEn((a_max_punch * k) / 80);
-    if (p.util > punz.util) punz = p;
+  let punz = punzEn(a_max_punch, leyesElu[0]);
+  for (const ley of leyesElu) {
+    for (let k = 1; k <= 80; k++) {
+      const p = punzEn((a_max_punch * k) / 80, ley);
+      if (p.util > punz.util) punz = p;
+    }
   }

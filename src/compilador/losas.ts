@@ -1428,7 +1428,8 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
       const id = mv.id;
       if (mv.tipo === "huella" || mv.tipo === "ancho") continue;
       if (mv.tipo === "abaco") {
-        diag.aviso("losa/ajuste", `Un ábaco de la losa ${id} se ajusta a lo que lo rodea: su borde se mueve hasta ${cm(mv.d)} (C2-b).`, [id], { distancia: mv.d });
+        // Unos centímetros del borde de un ábaco no cambian nada que haya que revisar: el programa los pone y él los casa
+        diag.info("losa/ajuste", `Un ábaco de la losa ${id} se ajusta a lo que lo rodea: su borde se mueve hasta ${cm(mv.d)} (C2-b).`, [id], { distancia: mv.d });
         continue;
       }
       if (mv.tipo === "losa" || mv.tipo === "hueco") {

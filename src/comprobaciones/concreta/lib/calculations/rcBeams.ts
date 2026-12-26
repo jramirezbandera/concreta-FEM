@@ -18,6 +18,7 @@ import { getBarArea } from '../../data/rebar.ts';
 import { COT_THETA_CORTANTE, GAMMA_C, wkMax } from '../../data/factors.ts';
 import { type CheckRow, detailingStatus, toStatus, makeCheck as check, makeCheckQty, makeDetailingCheck as regla } from './types.ts';
 import { solveAtULU } from './rcBeamsSection.ts';
+import { avisoRecubrimiento, notaAlcance, notaObraExistente, separacionLibreMinima } from './detalladoRC.ts';
 import { asMinRectangular, CUANTIA_MAXIMA } from './cuantiaMinima.ts';
 import { dec } from '../units/format.ts';
 
@@ -86,6 +87,8 @@ export interface SectionInputs {
   barDiamComp: number;    // compression bar diameter
   stirrupSpacing: number;
   bondClass: 'good' | 'poor';
+  /** Tamaño máximo del árido, mm (separación libre mínima); 20 si no se da. */
+  aggSize?: number;
 }
 
 /**
@@ -128,6 +131,7 @@ export function pickSectionInputs(state: RCBeamInputs, kind: 'vano' | 'apoyo'): 
     // tension bars are at the top (unfavorable for h > 250 mm → 'poor').
     // Matches the hardcoded values in calcRCBeam at the two calcSection sites.
     bondClass: isVano ? 'good' : 'poor',
+    aggSize: state.aggSize,
   };
 }
 
@@ -210,6 +214,22 @@ export function calcRcShear(p: RcShearParams): RcShearResult {
   const VRd = p.hasStirrups ? Math.min(VRds, VRdmax) : VRdc;
 
   return { VRdc, VRds, VRdmax, VRd, k, rhoL, nu1, alphaCw, sigmaCpEff };
+}
+
+/**
+ * La sección con la armadura comprimida que se puede CONTAR en la resistencia:
+ * la que sujetan cercos a no más de 15·Ø (CE Anejo 19 §9.2.1.2(3)). Con cercos
+ * más separados (o sin ellos) las barras comprimidas pandean y no cuentan: MRd
+ * sale con ellas a cero. La usan el motor, el lienzo y el PDF, que así dan la
+ * misma rotura.
+ */
+export function conComprimidaSujeta(inp: SectionInputs): SectionInputs {
+  return comprimidaSujeta(inp) ? inp : { ...inp, nBarsComp: 0 };
+}
+
+export function comprimidaSujeta(inp: Pick<SectionInputs, 'nBarsComp' | 'barDiamComp' | 'stirrupSpacing'>): boolean {
+  if (!(inp.nBarsComp > 0)) return true;
+  return inp.stirrupSpacing > 0 && inp.stirrupSpacing <= 15 * inp.barDiamComp + 1e-9;
 }
 
 // ── Fisuración (CE Anejo 19 §7.3) ────────────────────────────────────────────
@@ -332,6 +352,11 @@ export function armaduraCompresionNecesaria(p: {
   return (Md - Mlim) / (sigma * brazo);
 }
 
+/** Sección que gobierna la flecha de la pieza (CE Anejo 19 §7.4.2(2)). */
+export function zonaFlecha(inp: RCBeamInputs): 'vano' | 'apoyo' {
+  return inp.structSystem === 'cantilever' && inp.mode === 'portico' ? 'apoyo' : 'vano';
+}
+
 /** Coeficiente K de la tabla A19.7.4 por sistema estructural. */
 export const K_ESBELTEZ: Record<string, number> = { ss: 1.0, end: 1.3, interior: 1.5, cantilever: 0.4 };
 
@@ -428,13 +453,15 @@ function calcSection(inp: SectionInputs): RCBeamSectionResult {
   // sobre-armadas (en éstas el acero no plastifica) e incluye la contribución
   // del acero comprimido. Sustituye al bloque de Whitney As·fyd/(0.8·b·fcd),
   // que para secciones sobrearmadas divergía (x → ∞, MRd negativo).
-  const ulu = solveAtULU(inp, mat);
+  const ulu = solveAtULU(conComprimidaSujeta(inp), mat);
   const x = ulu.x;
   const MRd = ulu.M_kNm;
 
   checks.push(makeCheckQty(
     'bending',
-    'Momento resistente MRd >= Md',
+    comprimidaSujeta(inp)
+      ? 'Momento resistente MRd >= Md'
+      : `MRd >= Md, sin contar A's: cercos a s > 15Ø = ${15 * inp.barDiamComp} mm`,
     inp.Md, MRd,
     'moment',
     'CE Anejo 19 §6.1',
@@ -608,7 +635,7 @@ function calcSection(inp: SectionInputs): RCBeamSectionResult {
       });
     } else {
       const spacing = available / (inp.nBars - 1);
-      const minLimit = Math.max(inp.barDiam, 20);
+      const minLimit = separacionLibreMinima(inp.barDiam, inp.aggSize);
       const maxLimit = Math.min(300, 3 * inp.h);
 
       // Regla constructiva: dentro del intervalo cumple, los dos extremos
@@ -724,6 +751,7 @@ export function calcRCBeam(inp: RCBeamInputs): RCBeamResult {
     barDiamComp:    inp.vano_top_barDiam as number,
     stirrupSpacing: inp.vano_stirrupSpacing as number,
     bondClass:      'good',
+    aggSize:        inp.aggSize,
   });
 
   const apoyo = calcSection({
@@ -744,6 +772,7 @@ export function calcRCBeam(inp: RCBeamInputs): RCBeamResult {
     barDiamComp:    inp.apoyo_bot_barDiam as number,
     stirrupSpacing: inp.apoyo_stirrupSpacing as number,
     bondClass:      'poor',
+    aggSize:        inp.aggSize,
   });
 
   // DEFLECTION — comprobación de pieza (no de sección), emitida en
@@ -751,7 +780,9 @@ export function calcRCBeam(inp: RCBeamInputs): RCBeamResult {
   // métodos EXCLUYENTES según deflMethod (§7.4.2 exime del cálculo directo
   // cuando L/d cumple — solo el método elegido puntúa):
   //   'ld' (default) → esbeltez L/d sin cálculo directo (CE Anejo 19 §7.4.2,
-  //       fix auditoría #67), armadura de VANO (centro de luz). 310/σs se
+  //       fix auditoría #67), armadura de centro de luz, o la del arranque en
+  //       voladizo: con la de vano, una ménsula de pórtico cumplía con un
+  //       límite de 17,2 donde le toca 5,3 (auditoría 2026-12-25). 310/σs se
   //       aproxima por 500/fyk (As,prov = As,req, lado seguro) y para
   //       L > 7 m se aplica 7/L (tabiquería frágil — conservador).
   //   'direct' → flecha diferida cuasipermanente con sección fisurada:
@@ -771,10 +802,14 @@ export function calcRCBeam(inp: RCBeamInputs): RCBeamResult {
   //       la flecha (vano; ménsula en pórtico → apoyo).
   const L = Math.abs((inp.L as number) ?? 0);
   const deflMethod = (inp.deflMethod as string | undefined) ?? 'ld';
+  // La sección que gobierna la flecha: la de centro de vano y, en voladizos, la
+  // de arranque (CE Anejo 19 §7.4.2(2)). En modo simple la única sección que se
+  // teclea es la de vano, y en una ménsula es ya la de arranque.
+  const secLD = zonaFlecha(inp) === 'apoyo' ? apoyo : vano;
   if (L > 0 && deflMethod === 'direct') {
     const isPortico = inp.mode === 'portico'; // backcompat: sin mode → simple
     const isCant = inp.structSystem === 'cantilever';
-    const useApoyo = isCant && isPortico;
+    const useApoyo = zonaFlecha(inp) === 'apoyo';
     const sec = useApoyo ? apoyo : vano;
     if (vano.valid && sec.valid) {
       const b = inp.b as number;
@@ -820,13 +855,13 @@ export function calcRCBeam(inp: RCBeamInputs): RCBeamResult {
         article: 'CE Anejo 19 §7.4.3 · CTE DB-SE 4.3.3',
       });
     }
-  } else if (L > 0 && vano.valid) {
+  } else if (L > 0 && vano.valid && secLD.valid) {
     const { lamLim } = esbeltezLD({
       structSystem: inp.structSystem as string,
       fck: inp.fck as number, fyk: inp.fyk as number, L,
-      b: inp.b as number, d: vano.d, As: vano.As, AsCompReq: vano.AsCompReq,
+      b: inp.b as number, d: secLD.d, As: secLD.As, AsCompReq: secLD.AsCompReq,
     });
-    const ld = L / vano.d;
+    const ld = L / secLD.d;
     const util = lamLim > 0 ? ld / lamLim : Infinity;
     vano.checks.push({
       id: 'slenderness-ld',
@@ -837,6 +872,29 @@ export function calcRCBeam(inp: RCBeamInputs): RCBeamResult {
       status: toStatus(util),
       article: 'CE Anejo 19 §7.4.2',
     });
+  }
+
+  // NOTAS DE PIEZA — van con las de vano, como la flecha.
+  if (vano.valid) {
+    const h = inp.h as number;
+    const notas = [
+      avisoRecubrimiento(inp.cover as number, inp.exposureClass as string, inp.fck as number),
+      vano.checks.some((c) => c.id === 'slenderness-ld' || c.id === 'deflection-cracked')
+        ? notaAlcance('scope-flecha',
+            'No se comprueban la flecha activa de la tabiquería (L/500 o L/400) ni la de retracción',
+            'CTE DB-SE 4.3.3.1 · CE Anejo 19 §7.4.3')
+        : null,
+      h >= 1000
+        ? notaAlcance('scope-piel',
+            `Canto de ${dec(h, 0)} mm: hay que disponer armadura de piel en las caras laterales; aquí no se calcula`,
+            'CE Anejo 19 §7.3.3(3) y §9.2.4')
+        : null,
+      notaAlcance('scope-torsion-fuego',
+        'No se comprueban la torsión, que puede mandar en vigas de borde, ni la resistencia al fuego',
+        'CE Anejo 19 §6.3 · CTE DB-SI 6'),
+      notaObraExistente(inp.fck as number, inp.fyk as number),
+    ];
+    vano.checks.push(...notas.filter((n) => n !== null));
   }
 
   return { valid: true, vano, apoyo };

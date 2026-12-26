@@ -49,11 +49,12 @@ import { asMinRectangular } from "./concreta/lib/calculations/cuantiaMinima.ts";
 import type { CheckRow } from "./concreta/lib/calculations/types.ts";
 import type { BarrasZapata, ParrillaCombinada, ZapataCombinada } from "./armado.ts";
 import { FILA_GIRO, limiteDe, MZ_MINIMO, valorDe, type DatosZapata, type FilaZapata, type GrupoZapata } from "./comprobar/zapatas.ts";
-import { deslizamientoGiro, filasTerrenoSituacion } from "./terrenoSituacion.ts";
+import { deslizamientoGiro, filaDeslizamiento, filasTerrenoSituacion } from "./terrenoSituacion.ts";
 import { demandasZapata, reaccionBase } from "./demandas/zapatas.ts";
 import { SITUACIONES_ELU } from "./demandas/pilares.ts";
 import { SITUACIONES_GEO } from "./demandas/zapatas.ts";
 import { CANTOS, deObra, LADOS, tablaBarrasZapata, tablaDe, VUELO_MINIMO } from "./armar/zapatas.ts";
+import { alfaPatilla } from "./patilla.ts";
 
 /** ZC-b: un pilar de en medio, a menos de esto (grados) de la recta del primero al último, vista desde el primero. */
 export const ANGULO_ALINEADOS = 15;
@@ -626,6 +627,9 @@ function peorPunzonamiento(pz: PunzonamientoPilar, p: PilarEnEje, N: number, ex:
 }
 
 /** MRd (kN·m) de una sección rectangular de ancho b y canto útil d (mm) con As (mm²); Infinity en la demanda si está sobrearmada. */
+/** N/mm²: el límite del acero de un tirante (EHE-08 58.4.1.1 y 40.2, como el módulo de zapatas y el de encepados): limita la fisuración sin comprobarla. */
+export const fydTirante = (fyk: number): number => Math.min(getFyd(fyk), 400);
+
 export function momentoResistente(As: number, b: number, d: number, fcd: number, fyd: number): { MRd: number; sobrearmada: boolean } {
   if (!(As > 0) || !(d > 0)) return { MRd: 0, sobrearmada: false };
   // Bloque rectangular (λ = 0,8, η = 1; CE A19 §3.1.7), y la deformación del acero en cedencia
@@ -707,6 +711,7 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
   const conc = getConcrete(d.fck);
   const fcd = conc.fcd;
   const fyd = getFyd(d.fyk);
+  const fydT = fydTirante(d.fyk);
   const { dx, dy, dsup } = cantosUtiles(z, d.recubrimiento);
   if (dx <= 0 || dy <= 0 || dsup <= 0) {
     pendiente("el canto no da para el recubrimiento y las barras");
@@ -781,8 +786,8 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
       }
       const sigma = cb.situacion === "GEO-SIS" ? (d.tensionAdmisibleSismo ?? d.tensionAdmisible) : d.tensionAdmisible;
       // En el módulo: ex = My/N según su x (nuestro largo) y ey = −Mx/N (`cargaModulo` de una centrada)
-      const inp: IsolatedFootingInputs = { ...e0, sigma_adm: sigma, N: t.N, Mx: -t.Mx, My: t.My, H: 0, soloTerreno: true };
-      const suyo = (H: boolean) => (): Quitar<OrigenCombinada, "D"> => ({ que: "terreno", cb, entrada: H ? { ...inp, H: t.H } : inp, t, H });
+      const inp: IsolatedFootingInputs = { ...e0, sigma_adm: sigma, N: t.N, Mx: -t.Mx, My: t.My, soloTerreno: true };
+      const suyo = (H: boolean) => (): Quitar<OrigenCombinada, "D"> => ({ que: "terreno", cb, entrada: inp, t, H });
       llamadas++;
       const r = calcIsolatedFooting(inp);
       if (r.error) {
@@ -797,11 +802,7 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
         fila({ id: FILA_GIRO, descripcion: "Deslizamiento con el par alrededor de la vertical (rozamiento de la base)", articulo: "CTE DB-SE-C 4.2.2.1.2 (tabla 2.1)", aprovechamiento: g.aprovechamiento, comb: cb.id, grupo: "planta", valor: g.valor, limite: g.limite }, suyo(false));
       }
       if (!presion || r.qb > presion.qb) presion = { qb: r.qb, sigmaMax: r.sigma_max, sigmaMin: r.sigma_min, tensionAdmisible: sigma, comb: cb.id };
-      if (t.H > 0) {
-        llamadas++;
-        const rd = calcIsolatedFooting({ ...inp, H: t.H });
-        if (!rd.error) tomarModulo(filasTerrenoSituacion(rd.checks.filter((x) => x.id === "sliding"), cb.situacion), cb.id, suyo(true));
-      }
+      if (t.H > 0) tomarModulo(filasTerrenoSituacion([filaDeslizamiento(t.H, r.Rd_slide)], cb.situacion), cb.id, suyo(true));
       if (parado) break;
     }
   }
@@ -893,7 +894,7 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
         if (l.vuelo <= 0) continue;
         if (l.vuelo <= 2 * h) {
           const Td = Math.max(hi[l.iTd]!, 0);
-          fila({ id: `transversal-${p.pilar}`, descripcion: `Armadura a lo ancho bajo ${p.pilar} (biela y tirante, banda de ${w.toFixed(2).replace(".", ",")} m)`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: (Td * 1000) / (AsY * w * fyd), comb: cb.id, grupo: "inferior-y", valor: `Td = ${Td.toFixed(1).replace(".", ",")} kN`, limite: `As·fyd = ${((AsY * w * fyd) / 1000).toFixed(1).replace(".", ",")} kN` }, () => ({ que: "transversal", cb, pilar: i, lado, w, cual: "tirante", valor: Td, j: l.iTd }));
+          fila({ id: `transversal-${p.pilar}`, descripcion: `Armadura a lo ancho bajo ${p.pilar} (biela y tirante, banda de ${w.toFixed(2).replace(".", ",")} m)`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: (Td * 1000) / (AsY * w * fydT), comb: cb.id, grupo: "inferior-y", valor: `Td = ${Td.toFixed(1).replace(".", ",")} kN`, limite: `As·fyd = ${((AsY * w * fydT) / 1000).toFixed(1).replace(".", ",")} kN` }, () => ({ que: "transversal", cb, pilar: i, lado, w, cual: "tirante", valor: Td, j: l.iTd }));
         } else {
           const Mt = Math.max(hi[l.iMt]!, 0);
           const r = momentoResistente(AsY * w, w * 1000, dy, fcd, fyd);
@@ -947,7 +948,7 @@ function comprobarUna(D: DemandasCombinada, z: CombinadaCompleta, d: DatosZapata
       const lbd = Math.max((phi / 4) * (sigma / fbd), 0.3 * lb, 10 * phi, 100);
       const disponible = Math.max(vuelo * 1000 - d.recubrimiento, 1);
       const u = lbd / disponible;
-      const patilla = 0.7 * lbd <= disponible;
+      const patilla = alfaPatilla((barras.separacion - phi) / 2, phi) * lbd <= disponible;
       // Lo arregla un vuelo mayor, no otra barra (como en las aisladas, que crecen con el terreno)
       fila({ id, descripcion: `Anclaje de la armadura ${que}${u > 1 && patilla ? " — recta no cabe: detallar con patilla" : ""}`, articulo: "CE Anejo 19 §8.4 y §9.8.2.1", aprovechamiento: u, estado: u <= 1 ? "ok" : patilla ? "warn" : "fail", grupo: "planta", valor: `lbd = ${lbd.toFixed(0)} mm`, limite: `disp. = ${disponible.toFixed(0)} mm`, ...(u > 1 && patilla ? { informativa: true as const } : {}) }, () => ({ que: "anclaje", barras, ratio, vuelo }));
     };

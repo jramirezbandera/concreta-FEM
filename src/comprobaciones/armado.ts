@@ -64,7 +64,7 @@ export function cercosExtremos(t: Pick<ArmadoTramoPilar, "cercos" | "cercosPie" 
 }
 
 /** Clases de exposición del módulo de vigas: fijan la abertura de fisura admisible (CE A19 tabla 7.1N). */
-export const EXPOSICIONES = ["XC1", "XC2", "XC3", "XC4"] as const;
+export const EXPOSICIONES = ["XC1", "XC2", "XC3", "XC4", "XS1", "XS2", "XS3", "XD1", "XD2", "XD3"] as const;
 export type Exposicion = (typeof EXPOSICIONES)[number];
 
 /** Los límites de la flecha activa del DB SE 4.3.3.1(1): L/500 (tabiques frágiles), L/400 (ordinarios) o L/300. */

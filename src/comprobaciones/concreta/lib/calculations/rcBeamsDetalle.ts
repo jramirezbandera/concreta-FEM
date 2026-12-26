@@ -25,9 +25,10 @@ import { rcElasticModulusMPa } from '../frame-core/sections.ts';
 import { crackedDeflectionFactor } from './crackedDeflection.ts';
 import { asMinRectangular, CUANTIA_MAXIMA } from './cuantiaMinima.ts';
 import {
-  calcRcShear, esbeltezLD, fisuracionRC, pickSectionInputs, psi2Quasi,
+  calcRcShear, conComprimidaSujeta, esbeltezLD, fisuracionRC, pickSectionInputs, psi2Quasi, zonaFlecha,
   type FisuracionRC, type RCBeamResult, type SectionInputs,
 } from './rcBeams.ts';
+import { separacionLibreMinima } from './detalladoRC.ts';
 import { solveAtULU, solveSectionAtMoment, type SectionAtMomentResult } from './rcBeamsSection.ts';
 
 export type ZonaViga = 'vano' | 'apoyo';
@@ -106,8 +107,9 @@ export function detalleSeccionRC(state: RCBeamInputs, zona: ZonaViga, result: RC
   const d = sec.d;
   const dp = si.cover + si.stirrupDiam + si.barDiamComp / 2;
   const eyd = fyd / Es;
-  const rotura = solveAtULU(si, mat);
-  const conMd = solveSectionAtMoment(si, si.Md);
+  const siRes = conComprimidaSujeta(si);
+  const rotura = solveAtULU(siRes, mat);
+  const conMd = solveSectionAtMoment(siRes, si.Md);
 
   const hayCercos = si.stirrupSpacing > 0;
   const Asw1 = si.stirrupLegs * getBarArea(si.stirrupDiam);
@@ -132,7 +134,7 @@ export function detalleSeccionRC(state: RCBeamInputs, zona: ZonaViga, result: RC
     xsTraccion: ejesBarras(si.nBars, si.barDiam, si),
     xsCompresion: ejesBarras(si.nBarsComp, si.barDiamComp, si),
     libre: si.nBars > 1 ? (si.b - 2 * si.cover - 2 * si.stirrupDiam - si.nBars * si.barDiam) / (si.nBars - 1) : NaN,
-    libreMin: Math.max(si.barDiam, 20),
+    libreMin: separacionLibreMinima(si.barDiam, si.aggSize),
     libreMax: Math.min(300, 3 * si.h),
     eyd,
     xLim: (0.0035 / (0.0035 + eyd)) * d,
@@ -215,13 +217,14 @@ export function detalleFlechaRC(state: RCBeamInputs, result: RCBeamResult): Deta
   const h = state.h;
 
   if (fila.id === 'slenderness-ld') {
+    const secLD = result[zonaFlecha(state)];
     // Las mismas expresiones que puntúan en calcRCBeam (una sola fuente).
     const { K, rho, rho0, rhoP, expresion, lamBase, factorAcero, factorLuz, lamLim } = esbeltezLD({
       structSystem: state.structSystem, fck: state.fck, fyk: state.fyk, L,
-      b, d: vano.d, As: vano.As, AsCompReq: vano.AsCompReq,
+      b, d: secLD.d, As: secLD.As, AsCompReq: secLD.AsCompReq,
     });
-    const ld = L / vano.d;
-    return { metodo: 'ld', L, d: vano.d, ld, K, rho, rho0, rhoP, expresion, lamBase, factorAcero, factorLuz, lamLim, utilizacion: fila.utilization };
+    const ld = L / secLD.d;
+    return { metodo: 'ld', L, d: secLD.d, ld, K, rho, rho0, rhoP, expresion, lamBase, factorAcero, factorLuz, lamLim, utilizacion: fila.utilization };
   }
 
   // Cálculo directo: las expresiones del bloque de calcRCBeam.
@@ -230,7 +233,7 @@ export function detalleFlechaRC(state: RCBeamInputs, result: RCBeamResult): Deta
   const McpApoyo = Math.abs(state.apoyo_M_G + psi2 * state.apoyo_M_Q);
   const portico = state.mode === 'portico';
   const voladizo = state.structSystem === 'cantilever';
-  const zona: ZonaViga = voladizo && portico ? 'apoyo' : 'vano';
+  const zona: ZonaViga = zonaFlecha(state);
   const sec = result[zona];
   const phiEf = Math.max(0, state.phiEf ?? 2.0);
   const Ec = rcElasticModulusMPa(state.fck);

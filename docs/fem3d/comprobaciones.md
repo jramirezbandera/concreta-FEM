@@ -2282,3 +2282,44 @@ En la app, 18 s las 80 con tres cantos y 5 s con 0,90 para todas.
 **Validación:** `cantosZapatas.test.ts` (la elección a mano, lo que se lee, y un edificio con cada pilar más cargado que el anterior), `datosObraSolo.test.tsx`, `comprobacion.test.tsx` y, a mano en la app, el edificio de 7 plantas. La referencia congelada de CO5 va con cada zapata con su canto (`cantosZapatas: 0`) y sale idéntica. Los bancos de Chrome no se han pasado.
 
 **Por confirmar por el usuario:** los tres cantos por defecto, y el 5 % y los 10 cm que pide uno más.
+
+### 8.71 Los arreglos de la auditoría de Concreta (2026-12-26)
+
+Tras su auditoría, Concreta corrigió muchos de los módulos que aquí van copiados. **Se han traído todos** (decisión del usuario), y también a las cuentas propias que tenían el mismo fallo. La copia pasa de `ab594239` (261209.0) a **`e881f4d1` (261226.0)**. El cálculo de esfuerzos no cambia.
+
+**Lo que más pesa:**
+
+| Pieza | Qué cambia | Efecto |
+|---|---|---|
+| Zapatas aisladas | La presión en el hormigón es la lineal que equilibra el momento, no un bloque uniforme; el tirante de una rígida, con el acero a 400 N/mm² (EHE-08 40.2); la patilla sólo acorta el anclaje si le sobra recubrimiento (tabla 8.2) | Más acero: un 9 % sin momento y del 18 al 24 % con momento |
+| Combinadas, corridas y comunes | El mismo tirante a 400 N/mm² | Un 9 % más en las rígidas |
+| Vigas centradoras | El flector máximo está **dentro** de la zapata excéntrica, y el cortante mayor, en la cara del pilar | Flector +3 a +7 %; el cortante del arranque, hasta cinco veces el de antes: de cØ8/250 a cØ10/125 en el edificio de prueba |
+| Pilares de acero | El vuelco, con la longitud de pandeo escrita si es mayor que la pieza | IPE 300 con β = 2 y 4 m: de 0,64 a 1,25 |
+| Acero | La abolladura del alma por cortante, en pilares y vigas | Filas nuevas |
+| Losas | La fisura con barras muy separadas, por la ecuación (7.14); en una maciza de menos de 20 cm los cercos no cuentan; la separación de las ramas en los nervios | La fisura sube en losas gruesas y baja en delgadas |
+| Vigas y pilares | 25 mm libres entre barras (el árido más 5), no 20; las comprimidas cuentan sólo si los cercos las sujetan | Alguna barra menos por capa |
+| Micropilotes | El tubo empalmado **a tope** pierde la mitad a tracción (antes, nada si no se decía); camisa perdida; y si el terreno aguanta el empuje de lado (Broms) | Ø88,9 × 9 a tracción: de 953 a 476 kN |
+| Empuje de tierras | El activo, con K no menor de 0,25 (DB SE-C) | Con φ = 40° salía 0,18 a 0,22 |
+
+**Datos nuevos** en la obra: `micropilotes.camisa` (m), la unión `"a-tope"` (por defecto), `"sin-perdida"` u `"otra"`, `fi` en cada capa del terreno, y las exposiciones XS1 a XS3 y XD1 a XD3.
+
+**De las comprobaciones propias:**
+
+- `dentroZapata.ts`: el flector y el cortante de una centradora dentro de su zapata, por caso base y con los signos pésimos del sismo.
+- `patilla.ts`: cuándo la patilla acorta el anclaje, común a combinadas, corridas y encepados corridos.
+- Al proponer una zapata, si sólo falla el anclaje se prueba otra parrilla y, si ninguna cabe, más vuelo. Subir sólo el acero dejaba sin propuesta una medianera pequeña.
+- Las notas de alcance de los módulos («esto no se mira») no salen como comprobaciones.
+- El desarrollo paso a paso (JU) de todo lo anterior, rehecho: sigue cuadrando con cada resultado o no se enseña.
+
+**Los parches de velocidad** de las zapatas se han rehecho sobre el módulo nuevo, con los mismos bits (`parcheZapata.test.ts`): unos 30 µs por llamada; sin ellos, 1 100. El de ρl (A3-8) ya no hace falta: Concreta lo adoptó.
+
+**Referencias congeladas:** regeneradas a sabiendas las de CO1 a CO5, EP1, EP4, MU4, ZT2, AE y LI5 (`validacion/co/out_cambiosRefijado.txt`). Ninguna pieza deja de cumplir con lo que se propone ahora. **Con el armado de antes, sí:** en `viviendas`, las tres zapatas, y en el muestrario, una de dos.
+
+**Validación:** los oráculos en Python de zapatas (ahora con la ley lineal por franjas), losas y zapatas corridas, puestos al día por su cuenta; las 2 344 pruebas de Concreta que vienen con las copias; y las de aquí.
+
+**Lo que no se ha hecho:**
+
+- La zapata común de un núcleo sigue con la presión uniforme al armar (MU4-j).
+- El anclaje de la tracción cerca del borde (9.13) no está en las combinadas ni en las corridas.
+- Las losas siguen con 20 mm libres entre barras, como el módulo de Concreta.
+- El cortante de una centradora en la cara del pilar se le da entero a la viga; la zapata también lleva una parte, así que es del lado seguro.

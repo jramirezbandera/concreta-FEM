@@ -14,7 +14,7 @@ inferior y cómo se equilibra):
   - cada vuelo, integrando la presión en rebanadas: rígido (v ≤ 2h), el tirante Td = R·(x − 0,25·t)/
     (0,85·d) con R y x los de la presión desde el eje del muro; flexible, el momento en la sección a
     0,15·t dentro de la cara y el cortante a un canto útil de ella;
-  - las resistencias: As·fyd, MRd con el bloque rectangular y VRd,c (CE Anejo 19 §6.2.2);
+  - las resistencias: As·fyd (en un tirante, con fyd ≤ 400 N/mm², EHE-08 40.2), MRd con el bloque rectangular y VRd,c (CE Anejo 19 §6.2.2);
   - la centradora: Q = (N·yc − M)/(l − yc);
   - el muro que tira (MU4-g): 1,8·T frente a 0,9 del peso de la zapata y de sus tierras, la presión
     con N + W y los vuelos colgando del muro; y el tramo entero como sólido rígido: su levantamiento, su
@@ -116,7 +116,7 @@ def caso(id, t, vi, vd, h, N, M, H, modo, fck=25, fyk=500, rec=50, phi=12, sep=2
             F, S = integrar(s, min(0, borde), max(0, borde))
             x1 = abs(S / F) if F > 0 else 0
             Td = max(0.0, F * (x1 - 0.25 * t) / (0.85 * d / 1000))
-            r["tirante-" + lado] = {"Td": Td, "u": Td * 1000 / (As * fyd)}
+            r["tirante-" + lado] = {"Td": Td, "u": Td * 1000 / (As * min(fyd, 400.0))}
         else:
             ref = sg * 0.35 * t
             F, S = integrar(s, min(ref, borde), max(ref, borde))
@@ -382,7 +382,7 @@ def comun(id, t, vuelo, h, tramos, sismo=False, tension=200, gamma=18, mu=0.5, f
         d = h * 1000 - rec - phi - phi / 2
         r["q"] = q
         if vuelo <= 2 * h + 1e-9:
-            r["tirante"] = q * vuelo * (vuelo / 2 + 0.25 * t) / (0.85 * d / 1000) * 1000 / (As * fyd)
+            r["tirante"] = q * vuelo * (vuelo / 2 + 0.25 * t) / (0.85 * d / 1000) * 1000 / (As * min(fyd, 400.0))
         else:
             x = As * fyd / (0.8 * 1000 * fcd)
             r["flexion"] = q * (vuelo + 0.15 * t) ** 2 / 2 / (As * fyd * (d - 0.4 * x) / 1e6)

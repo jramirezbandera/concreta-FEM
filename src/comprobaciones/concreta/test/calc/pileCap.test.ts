@@ -27,7 +27,9 @@ import { describe, expect, it } from 'vitest';
 import { calcPileCap, autoEdge3, polygonArea, triCapOutline } from '../../lib/calculations/pileCap.ts';
 import { pileCapDefaults } from '../../data/defaults.ts';
 
-const base = { ...pileCapDefaults };
+// s_x = 2400 (el doble que entre filas, como el plano tipo): los oráculos de
+// n = 6 están derivados con esa separación, no con la del ejemplo.
+const base = { ...pileCapDefaults, s_x: 2400 };
 
 // ── FTUX defaults ─────────────────────────────────────────────────────────
 describe('FTUX defaults (n=2, d_p=220)', () => {
@@ -259,7 +261,7 @@ describe('Reacciones Navier', () => {
 
   it('n=2 con My=60: ΔR = ±50 kN (Σx² = 2·600²)', () => {
     const r = calcPileCap({ ...base, My_Ed: 60 });
-    expect(r.R_max - r.R_min).toBeCloseTo(100, 3);
+    expect(r.R_max - Math.min(...r.reactions)).toBeCloseTo(100, 3);
     expect(r.R_max).toBeCloseTo((base.N_Ed + 1.35 * r.W_cap) / 2 + 50, 3);
   });
 
@@ -275,7 +277,7 @@ describe('Reacciones Navier', () => {
 
   it('n=4 con My=120: ΔR = ±50 kN (Σx² = 4·600²)', () => {
     const r = calcPileCap({ ...base, n: 4, My_Ed: 120 });
-    expect(r.R_max - r.R_min).toBeCloseTo(100, 3);
+    expect(r.R_max - Math.min(...r.reactions)).toBeCloseTo(100, 3);
   });
 
   it('n=3 con Mx=72: pilote superior +69.3, inferiores −34.6 (Σy² = 720000)', () => {
@@ -1043,5 +1045,90 @@ describe('reglas constructivas — cumple o no', () => {
     const r = calcPileCap(base);
     const tie = r.checks.find((c) => c.id === 'tie-steel-x')!;
     expect(tie.status).toBe(tie.utilization < 0.95 ? 'ok' : tie.utilization < 1 ? 'warn' : 'fail');
+  });
+});
+
+describe('Micropilote a tracción: tirante superior y peso propio favorable (auditoría 261223.1)', () => {
+  const trac = { ...base, n: 4, N_Ed: 200, My_Ed: 900, R_adm: 600, phi_tie: 16, plate_on: true, d_plate: 350 };
+
+  it('R_min lleva el peso propio con γG = 0,80 y R_max con 1,35', () => {
+    const r = calcPileCap({ ...base, N_Ed: 200, My_Ed: 155 });
+    expect(r.R_min).toBeCloseTo((200 + 0.8 * r.W_cap) / 2 - 155000 / 1200, 3);
+    expect(r.R_max).toBeCloseTo((200 + 1.35 * r.W_cap) / 2 + 155000 / 1200, 3);
+    // Con 1,35 en las dos salía +1,1 kN y no se avisaba.
+    expect(Math.min(...r.reactions)).toBeGreaterThan(0);
+    expect(r.checks.find((c) => c.id === 'pile-react-tension')!.status).toBe('warn');
+  });
+
+  it('n=4: As superior = |R_min|·(0,5·s − 0,25·a)/(0,85·d)/fyd por banda — oráculo manual', () => {
+    const r = calcPileCap(trac);
+    const T = (-r.R_min * (600 - 100)) / (0.85 * Math.min(r.d_eff, 800 - 40 - 6));
+    expect(r.Ft_sup).toBeCloseTo(T, 6);
+    expect(r.As_top_tie).toBeCloseTo((T * 1000) / 400, 6);
+    const c = r.checks.find((q) => q.id === 'top-tie')!;
+    expect(c.status).toBe('fail');   // 622 mm² frente a 2Ø12
+    expect(r.checks.find((q) => q.id === 'secondary-info')!.description).not.toMatch(/Superior/);
+    expect(calcPileCap({ ...trac, n_top: 4, phi_top: 16 }).checks.find((q) => q.id === 'top-tie')!.status).toBe('ok');
+  });
+
+  it('sin tracción no hay fila del tirante superior', () => {
+    for (const n of [2, 3, 4, 6]) {
+      const r = calcPileCap({ ...base, n });
+      expect(r.As_top_tie).toBe(0);
+      expect(r.checks.some((c) => c.id === 'top-tie')).toBe(false);
+    }
+  });
+});
+
+describe('Separación de barras del tirante en cada dirección (auditoría 261223.1)', () => {
+  const malla = {
+    ...base, n: 4, N_Ed: 600, R_adm: 400, phi_tie: 25, bars_auto: false, n_bar_x: 6, n_bar_y: 2,
+    plate_on: true, d_plate: 350, plate_shape: 'cuad' as const, phi_g: 16,
+  };
+
+  it('la máxima mira la dirección más abierta y la mínima la más cerrada', () => {
+    const r = calcPileCap(malla);
+    const max = r.checks.find((c) => c.id === 'bar-spacing')!;
+    expect(max.value).toBe('340 mm');   // antes 68 mm, la de x
+    expect(max.status).toBe('fail');
+    expect(max.description).toMatch(/dir\. y/);
+    const min = r.checks.find((c) => c.id === 'bar-spacing-min')!;
+    expect(min.limit).toBe('68 mm');
+    expect(min.status).toBe('ok');
+  });
+
+  it('una sola barra en y avisa, y la separación de x se sigue comprobando', () => {
+    const r = calcPileCap({ ...malla, n_bar_y: 1 });
+    expect(r.checks.find((c) => c.id === 'bar-single')!.status).toBe('warn');
+    expect(r.checks.find((c) => c.id === 'bar-spacing')!.value).toBe('68 mm');
+  });
+});
+
+describe('Patilla del tirante: α1 = 0,7 sólo con cd > 3φ (tabla A19.8.2, auditoría 261223.1)', () => {
+  const alfa = (r: ReturnType<typeof calcPileCap>) => /α1 = ([\d,]+)/.exec(r.checks.find((c) => c.id === 'anchorage')!.description)![1];
+
+  it('barras juntas en la banda: α1 = 1', () => {
+    const r = calcPileCap({ ...base, n: 4 });
+    expect((r.s_bar_x - 12) / 2).toBeLessThan(36);
+    expect(alfa(r)).toBe('1,0');
+    expect(r.lb_net).toBeCloseTo(r.lb * Math.max(r.As_adopted_x / r.As_prov_x, r.As_adopted_y! / r.As_prov_y!), 6);
+  });
+
+  it('barras separadas: α1 = 0,7', () => {
+    expect(alfa(calcPileCap(base))).toBe('0,7');
+  });
+});
+
+describe('Alcance y citas (auditoría 261223.1)', () => {
+  it('avisa de lo que no incluye, sin tocar el veredicto', () => {
+    const c = calcPileCap(base).checks.find((q) => q.id === 'scope-cargas')!;
+    expect(c.neutral).toBe(true);
+    expect(c.description).toMatch(/peso de tierras.*esfuerzo horizontal/);
+  });
+
+  it('no cita artículos que no existen', () => {
+    for (const n of [2, 3, 4, 6]) {
+      for (const c of calcPileCap({ ...base, n }).checks) expect(c.article).not.toMatch(/§5\.1/);
+    }
   });
 });

@@ -6,6 +6,7 @@
 import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
 import type { MicropilesResult } from "../concreta/lib/calculations/micropiles.ts";
+import { FH_BROMS } from "../concreta/lib/calculations/micropilesBroms.ts";
 import type { PileCapResult } from "../concreta/lib/calculations/pileCap.ts";
 import type { DatosArmado } from "../armado.ts";
 import type { EncepadoCompleto } from "../armadoEncepados.ts";
@@ -18,6 +19,7 @@ import { origenDe } from "../origenFila.ts";
 import { Desarrollo, NoCuadra } from "./desarrollo.ts";
 import { bloqueAgotamiento } from "./seccionAgotada.ts";
 import { desarrolloVigaCimentacion } from "./vigasCimentacion.ts";
+import { alfaPatilla } from "../patilla.ts";
 
 const A = "CE Anejo 19 ";
 const GUIA = "Guía de Fomento 2005, micropilotes";
@@ -41,12 +43,12 @@ function resiste(d: Desarrollo, cap: { compresion: number; traccion: number | nu
     return "el tope dado";
   }
   const fuste = () => {
-    d.bloque("El terreno, por el fuste", { nota: "Lo que roza el micropilote con cada capa que atraviesa. La punta no cuenta." });
+    d.bloque("El terreno, por el fuste", { nota: `Lo que roza el micropilote con cada capa que atraviesa. La punta no cuenta${o.camisa > 0 ? `, ni los ${String(o.camisa).replace(".", ",")} m con camisa perdida` : ""}.` });
     d.dato("D", "D", o.perforacion, "mm", { que: "Perforación" });
     let z = 0;
     const sumandos: string[] = [];
     o.capas.forEach((c, i) => {
-      const l = Math.min(z + c.espesor, o.cabeza + o.longitud) - Math.max(z, o.cabeza, 0);
+      const l = Math.min(z + c.espesor, o.cabeza + o.longitud) - Math.max(z, o.cabeza + o.camisa, 0);
       z += c.espesor;
       if (!(l > 0)) return;
       d.dato(`l${i}`, `ℓ_{${i + 1}}`, l, "m", { que: `Dentro de la capa ${i + 1}${c.nombre ? `, ${c.nombre}` : ""}` });
@@ -55,12 +57,12 @@ function resiste(d: Desarrollo, cap: { compresion: number; traccion: number | nu
     });
     d.paso("Rf", "R_{fc,d}", sumandos.length ? `pi*D*(${sumandos.join(" + ")})/${FR}` : "0", "kN", { que: "Con F_{r} = 1,65", articulo: `${GUIA}, 3.6.1` });
   };
-  const tubo = (r: MicropilesResult) => {
+  const tubo = (r: MicropilesResult, traccion = false) => {
     const x = r.detalle!;
     d.dato("di", "d_{i}", o.tubo.de - 2 * o.tubo.e, "mm", { que: "Diámetro interior del tubo" });
     d.dato("de", "d_{e}", x.deNet, "mm", { que: `El exterior, de ${o.tubo.de} mm, sin lo que se lleva la corrosión` });
     d.paso("As", "A_{s}", "pi/4*(de^2 - di^2)", "mm²", { que: "Acero que queda" });
-    d.dato("Fu", "F_{u}", x.Fu, "", { que: "Por la unión de los tramos del tubo", articulo: "Tablas 3.6 y 3.7" });
+    d.dato("Fu", traccion ? "F_{u,t}" : "F_{u,c}", traccion ? x.FuT : x.Fu, "", { que: "Por la unión de los tramos del tubo", articulo: traccion ? "Tabla 3.7" : "Tabla 3.4" });
   };
   if (que === "compresion") {
     fuste();
@@ -88,7 +90,7 @@ function resiste(d: Desarrollo, cap: { compresion: number; traccion: number | nu
   d.dato("Wm", "W/1,2", o.arranque! - MU_TRACCION * d.valor("Rf"), "kN", { que: "El peso del micropilote, sin lo que flota bajo el agua" });
   d.paso("Rt", "N_{t,arr}", "Ra + Wm", "kN", { articulo: `${GUIA}, 3.5.2`, modulo: o.arranque! });
   d.bloque("El tubo");
-  tubo(o.traccion);
+  tubo(o.traccion, true);
   d.dato("fyd", "f_{yd}", o.traccion.detalle!.fydRaw, "N/mm²", { que: "Acero del tubo" });
   d.paso("Nt", "N_{t,Rd}", "As*fyd*Fu/1.1/1000", "kN", { articulo: `${GUIA}, 3.6.2`, modulo: o.traccion.Tc_rd });
   d.paso("Rd", "R_{d}", "min(Rt, Nt)", "kN", { que: "El menor de los dos", modulo: Rd });
@@ -123,6 +125,14 @@ function micropilote(d: Desarrollo, o: OrigenMicropilote, V: string, reaccion: (
   d.dato("f", "f", x.f, "", { que: "Por el terreno de la cabeza y el de abajo", articulo: "Tabla 3.8" });
   d.paso("Lef", "L_{ef}", "1.2*f*Le", "m", { que: "Hasta donde se da por empotrado", articulo: `${GUIA}, 3.7`, modulo: r.Lef });
   if (x.Llibre > 0) d.dato("Ll", "L_{ℓ}", x.Llibre, "m", { que: "Lo que asoma del terreno" });
+  if (o.que === "horizontal-terreno") {
+    const t = o.h.terreno as { Rhd: number; capa: number };
+    d.bloque("El terreno junto a la cabeza", { nota: "Rompe cuando el tubo se pliega y el terreno de delante cede a la vez. Con la cabeza libre: el encepado la sujeta algo, y daría más." });
+    d.dato("HB", "H_{B}", x.broms!.HB, "kN", { que: "Lo que lo rompe, por el método de Broms", articulo: `${GUIA}, 3.5` });
+    d.paso("Rh", "R_{h,d}", `HB/${FH_BROMS}`, "kN", { modulo: t.Rhd });
+    d.bloque("Comparación");
+    return { u: d.paso("u", "η", "V/Rh", "", uso) };
+  }
   d.dato("me", "m_{e}", x.me, "", { que: "Lo que baja el momento máximo", articulo: "Tabla 3.9" });
   d.paso("M", "M_{Ed}", `V*${x.Llibre > 0 ? "(Ll + Lef)" : "Lef"}*me`, "kN·m", { modulo: o.h.M });
   d.bloque("Lo que aguanta el tubo");
@@ -132,6 +142,13 @@ function micropilote(d: Desarrollo, o: OrigenMicropilote, V: string, reaccion: (
   d.dato("VR", "V_{Rd}", o.h.VRd, "kN", { que: "A cortante", articulo: "CE Anejo 22 §6.2.6" });
   d.bloque("Comparación");
   return { u: d.paso("u", "η", "max(M/MR, V/VR)", "", uso) };
+}
+
+/** α₁ de la patilla. Deja `a1`. */
+function patillaDe(d: Desarrollo, cd: number, phi: number): void {
+  d.dato("cd", "c_{d}", cd, "mm", { que: "Medio hueco entre barras, o lo que las separa de la cara de lado", articulo: `${A}fig. 8.3` });
+  const a1 = alfaPatilla(cd, phi);
+  d.dato("a1", "α_{1}", a1, "", { que: a1 < 1 ? `La patilla acorta el anclaje: c_{d} pasa de 3·Ø = ${3 * phi} mm` : `La patilla no lo acorta: c_{d} no pasa de 3·Ø = ${3 * phi} mm`, articulo: `${A}tabla 8.2` });
 }
 
 /** El hormigón del encepado de un pilar, fila a fila del módulo. */
@@ -281,16 +298,19 @@ class Encepado {
         }
         return { u: d.paso("u", "η", "m/As", "", uso) };
       }
+      case "bar-single":
       case "bar-spacing":
       case "bar-spacing-min":
       case "bar-spacing-libre": {
-        if (id === "bar-spacing" && r.n_bars_x === 1) {
+        if (id === "bar-single" || (id === "bar-spacing" && r.n_bars_x === 1 && (r.n_bars_y ?? 1) === 1)) {
           d.bloque("Una sola barra", { nota: "Conviene que el tirante lleve al menos dos." });
           return { u: null };
         }
         const [juntas, util] = [Math.min(r.s_bar_x, r.s_bar_y ?? Infinity), id === "bar-spacing-libre"];
         d.bloque(util ? "Distancia libre entre las barras" : "Separación entre las barras de los tirantes");
-        const peor = r.s_bar_y !== null ? Math.min(r.s_layer_x, r.s_bar_y) : r.s_layer_x;
+        // La máxima, con el sentido más abierto; la mínima, con el más cerrado
+        const huecos = [...(r.n_bars_x > 1 ? [r.s_layer_x] : []), ...(r.s_bar_y !== null && r.n_bars_y !== 1 ? [r.s_bar_y] : [])];
+        const peor = id === "bar-spacing" ? Math.max(...huecos) : Math.min(...huecos);
         d.dato("s", util ? "a" : "s", util ? juntas - e.inferior.diametro : peor, "mm", { que: util ? "Hueco entre dos barras" : "Entre ejes" });
         if (id === "bar-spacing") {
           d.paso("m", "s_{máx}", `min(250, 15*${e.inferior.diametro})`, "mm", { modulo: r.s_max });
@@ -305,8 +325,17 @@ class Encepado {
         d.paso("fbd", "f_{bd}", "2.25*0.7*fctm/1.5", "N/mm²", { que: "Tensión de adherencia", articulo: `${A}(8.2)` });
         this.fyd();
         d.paso("lb", "l_{b}", `${e.inferior.diametro}/4*fyd/fbd`, "mm", { que: "Anclaje de la barra recta", articulo: `${A}(8.3)`, modulo: r.lb });
-        d.dato("q", "A_{s,nec} / A_{s}", Math.min(r.As_adopted_x / r.As_prov_x, 1), "", { que: "Cuánto trabaja" });
-        d.paso("l", "l_{bd}", `max(0.7*lb*q, 0.3*lb, 10*${e.inferior.diametro}, 100)`, "mm", { que: "Con patilla", articulo: `${A}§8.4.4`, modulo: r.lb_net });
+        {
+          // La peor de las dos direcciones, como el módulo
+          const phi = e.inferior.diametro;
+          const lado = n === 2 ? o.recubrimiento : Math.max(o.recubrimiento, r.e_borde - r.w_band / 2);
+          const dirs = ([["x", r.As_adopted_x, r.As_prov_x, r.s_layer_x, r.n_bars_x], ["y", r.As_adopted_y, r.As_prov_y, r.s_bar_y, r.n_bars_y]] as const).flatMap(([z, nec, hay, s, barras]) => (nec === null || hay === null || s === null || barras === null ? [] : [{ z, q: Math.min(nec / hay, 1), cd: barras > 1 ? Math.min((s - phi) / 2, lado) : lado }]));
+          const pide = (y: (typeof dirs)[number]) => alfaPatilla(y.cd, phi) * y.q;
+          const y = dirs.reduce((p, q) => (pide(q) > pide(p) ? q : p));
+          d.dato("q", "A_{s,nec} / A_{s}", y.q, "", { que: "Cuánto trabaja" });
+          patillaDe(d, y.cd, phi);
+          d.paso("l", "l_{bd}", `max(a1*lb*q, 0.3*lb, 10*${phi}, 100)`, "mm", { que: "Con patilla", articulo: `${A}§8.4.4`, modulo: r.lb_net });
+        }
         d.paso("di", "l_{disp}", `${r.e_borde} - ${o.recubrimiento} + ${1000 * e.h} - ${o.recubrimiento} - max(40, ${e.inferior.diametro})`, "mm", { que: "Hasta el borde y hacia arriba", modulo: r.lb_avail });
         return { u: d.paso("u", "η", "l/di", "", uso) };
       case "top-steel":
@@ -582,7 +611,8 @@ function corrido(d: Desarrollo, o: OrigenCorrido, e: EncepadoCorridoCompleto, x:
       d.paso("fbd", "f_{bd}", "2.25*0.7*fctm/1.5", "N/mm²", { que: "Tensión de adherencia", articulo: `${A}(8.2)` });
       d.paso("lb", "l_{b}", `${o.phi}/4*(${x.fyk}/1.15)/fbd`, "mm", { que: "Anclaje de la barra recta", articulo: `${A}(8.3)` });
       d.dato("q", "σ_{s} / f_{yd}", o.usado, "", { que: "Cuánto trabaja" });
-      d.paso("m", "l_{bd}", `max(0.7*lb*q, 0.3*lb, 10*${o.phi}, 100)`, "mm", { que: "Con patilla", articulo: `${A}§8.4.4` });
+      patillaDe(d, o.hueco / 2, o.phi);
+      d.paso("m", "l_{bd}", `max(a1*lb*q, 0.3*lb, 10*${o.phi}, 100)`, "mm", { que: "Con patilla", articulo: `${A}§8.4.4` });
       d.paso("s", "l_{disp}", `${1000 * o.borde} - ${x.recubrimiento} + ${h} - 2*${x.recubrimiento}`, "mm", { que: "Lo que hay" });
       return { u: d.paso("u", "η", "m/s", "", uso) };
   }
@@ -596,7 +626,7 @@ export function desarrolloEncepado(x: VistaEncepado, fila: { id: string }, armad
   const y = f as FilaEncepado;
   const o = origenDe<OrigenMicropilote | OrigenCorrido>(y);
   const dato = (): DesarrolloEncepado => ({ d: new Desarrollo().bloque(y.estado === "fail" ? "Por qué no vale" : "Un dato, no una comprobación", { nota: `${y.descripcion}.` }), u: y.estado === "fail" ? Infinity : null });
-  const esMicro = (z: typeof o): z is OrigenMicropilote => !!z && ["compresion", "traccion", "horizontal", "horizontal-tubo", "horizontal-poca"].includes(z.que);
+  const esMicro = (z: typeof o): z is OrigenMicropilote => !!z && ["compresion", "traccion", "horizontal", "horizontal-tubo", "horizontal-terreno", "horizontal-poca"].includes(z.que);
   if (x.que === "muro") {
     if (!o || o.que === "texto") return dato();
     const d = new Desarrollo();

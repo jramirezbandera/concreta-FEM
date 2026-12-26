@@ -185,7 +185,19 @@ El armado, en `armado.chapas.<paño>` = `{ puntales, malla: { diametro, separaci
   debajo. Del lado seguro, a veces mucho: en el edificio de prueba, uno de 7 kN/m la deja en tres veces lo que resiste.
 - El fuego, los conectores con la viga (la viga no trabaja como mixta), el anclaje de extremo y el hueco en
   la chapa. (Los planos: hechos el 2026-12-25, `planos.md` §19.)
-- En el 3D, una losa del canto total, sin los nervios.
+
+### 6.6 El dibujo (2026-12-26, de la prueba de uso)
+
+No se veía en qué sentido iba la chapa: en planta salía una raya cada 3 m y, en el 3D, una placa lisa.
+
+- **En planta,** una raya por nervio, al paso de la ficha, y una flecha doble en su dirección. La flecha la llevan
+  también los forjados de viguetas (`fondoModelo`).
+- **En el 3D sólido,** la losa con su cara de abajo grecada (`losaDeChapa`, con la línea de `lineaChapa`), del color del
+  acero. Su volumen es el del hormigón de la ficha. Por arriba es lisa, como se hormigona.
+- El primer nervio va a medio paso del borde, igual en las dos vistas. Es ilustrativo: el sitio lo da el montaje.
+- En Comprobación, la losa sigue lisa si no se piden los casetones, y en la estampa del inicio también.
+
+Prueba: `src/visor/chapaDibujo.test.ts` (superficie cerrada, volumen, aristas según los nervios, planta oblicua con hueco).
 
 ## 7. Decisiones de Claude, por confirmar por el usuario
 

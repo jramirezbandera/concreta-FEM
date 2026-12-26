@@ -1173,7 +1173,7 @@ function fachadasQueFaltan(m: ModeloFisico, rasante: number, conFachadas: Readon
     if (huecos.length && (conFachadas.has(planta) || plantaRigida(m, planta)))
       r.errores.push({
         codigo: "viento/fachadas-abiertas",
-        mensaje: `La cubierta de ${planta} no tiene fachada ${huecos.join(", ")}: el viento de ${huecos.length === 1 ? "ese lado" : "esos lados"} no estaría en el cálculo. Créela en Modelo, con «Cubierta ligera»; si ese lado está abierto, con sus m² en «Grandes huecos». Un porche, abierto por dos lados o más, se marca en su faldón y no lleva fachadas.`,
+        mensaje: `La cubierta de ${planta} no tiene fachada ${huecos.join(", ")}: el viento de ${huecos.length === 1 ? "ese lado" : "esos lados"} no estaría en el cálculo. Créela en Modelo, con «Paños»; si ese lado está abierto, con sus m² en «Grandes huecos». Un porche, abierto por dos lados o más, se marca en su faldón y no lleva fachadas.`,
         ids: [planta],
       });
   }

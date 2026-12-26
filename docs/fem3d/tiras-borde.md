@@ -65,6 +65,8 @@ Una carga lineal por la cara de fuera del ancho de una viga (el peto de un zunch
 
 «Vigas de borde» y «Con zunchos» ya no tocan la losa ni las cargas: sólo crean la sección (si es nueva) y las vigas, con el eje de siempre (por el de los pilares, o enrasado por fuera). Un lado se salta si ya está atado como lo ve el compilador. Los demás se trazan con lo que los ata por su eje o su ancho, como antes: en L-CUB-S, la viga de la pérgola a 0,27 m que llega a la esquina no convierte el lado en uno «libre en parte». En la vivienda salen las mismas vigas que los zunchos hechos a mano.
 
+**Cambiado el 2026-12-26** (de la prueba de uso con el edificio de los ejemplos): si los pilares del lado tienen su cara de fuera en el borde (a no más de 1 cm) y son más anchos que la viga, el zuncho va **enrasado por fuera** y no por su eje. Por el eje, con un pilar de 50 y una viga de 30, asomaban 10 cm de forjado por delante de la viga. Con los pilares metidos hacia dentro, por su eje, como antes.
+
 ## 2. Lo medido
 
 ### 2.1 La vivienda (`validacion/tb/out_medir.txt`)

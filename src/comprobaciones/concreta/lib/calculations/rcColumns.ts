@@ -15,8 +15,9 @@ import { type RCColumnInputs } from '../../data/defaults.ts';
 import { getConcrete, getFyd, Es } from '../../data/materials.ts';
 import { GAMMA_C, GAMMA_S } from '../../data/factors.ts';
 import { getBarArea } from '../../data/rebar.ts';
-import { type CheckRow, toStatus, makeCheckQty, makeDetailingCheck } from './types.ts';
+import { type CheckRow, toStatus, detailingStatus, makeCheckQty, makeDetailingCheck } from './types.ts';
 import { dec } from '../units/format.ts';
+import { avisoRecubrimiento, notaAlcance, notaObraExistente, separacionLibreMinima } from './detalladoRC.ts';
 
 export type { CheckStatus, CheckRow } from './types.ts';
 
@@ -345,6 +346,29 @@ interface SectionModel {
   NRd_max: number;      // N — compresión pura, área neta (CE Anejo 19 §3.1)
 }
 
+/**
+ * Distancia de la cara al eje de una barra intermedia, mm. Todas apoyan en el
+ * cerco, así que una más gruesa que la de esquina queda más adentro: con el
+ * recubrimiento de la esquina el brazo salía largo. A las más finas se les deja
+ * el de la esquina, del lado de la seguridad.
+ */
+export function ejeIntermedia(
+  inp: Pick<RCColumnInputs, 'cover' | 'stirrupDiam' | 'cornerBarDiam'>, diam: number,
+): number {
+  return inp.cover + inp.stirrupDiam + Math.max(inp.cornerBarDiam, diam) / 2;
+}
+
+/** Las dos caras principales de un canto: esquinas e intermedias, en una capa si coinciden. */
+function capas(canto: number, dEsq: number, aEsq: number, dInt: number, aInt: number): BarGroup[] {
+  if (aInt <= 0 || dInt === dEsq) {
+    return [{ y: dEsq, area: aEsq + aInt }, { y: canto - dEsq, area: aEsq + aInt }];
+  }
+  return [
+    { y: dEsq, area: aEsq }, { y: canto - dEsq, area: aEsq },
+    { y: dInt, area: aInt }, { y: canto - dInt, area: aInt },
+  ];
+}
+
 function buildSectionModel(inp: RCColumnInputs): SectionModel | { error: string } {
   const { b, h, cover, cornerBarDiam, nBarsX, barDiamX, nBarsY, barDiamY,
           stirrupDiam, fck, fyk } = inp;
@@ -370,21 +394,13 @@ function buildSectionModel(inp: RCColumnInputs): SectionModel | { error: string 
   if (d_z <= d_prime) return { error: 'Ancho insuficiente para el diámetro de barra esquina' };
 
   // Y-axis: depth = h, width = b. Caras primarias sup/inf; barras laterales izq/der.
-  const As_top = 2 * cornerArea + nBarsX * areaX;
-  const barsY: BarGroup[] = [
-    { y: d_prime, area: As_top },
-    { y: d_y, area: As_top },
-  ];
+  const barsY: BarGroup[] = capas(h, d_prime, 2 * cornerArea, ejeIntermedia(inp, barDiamX), nBarsX * areaX);
   for (let i = 1; i <= nBarsY; i++) {
     barsY.push({ y: d_prime + i * (h - 2 * d_prime) / (nBarsY + 1), area: 2 * areaY });
   }
 
   // Z-axis: depth = b, width = h. Caras primarias izq/der; barras laterales sup/inf.
-  const As_left = 2 * cornerArea + nBarsY * areaY;
-  const barsZ: BarGroup[] = [
-    { y: d_prime, area: As_left },
-    { y: d_z, area: As_left },
-  ];
+  const barsZ: BarGroup[] = capas(b, d_prime, 2 * cornerArea, ejeIntermedia(inp, barDiamY), nBarsY * areaY);
   for (let i = 1; i <= nBarsX; i++) {
     barsZ.push({ y: d_prime + i * (b - 2 * d_prime) / (nBarsX + 1), area: 2 * areaX });
   }
@@ -427,6 +443,22 @@ export function cantoCurvatura(bars: BarGroup[], canto: number): number {
     I += g.area * (g.y - canto / 2) ** 2;
   }
   return A > 0 ? canto / 2 + Math.sqrt(I / A) : canto / 2;
+}
+
+/** Avisos y notas de alcance, comunes a la sección rectangular y a la circular. */
+function notasPilar(inp: RCColumnInputs, relacion: number): CheckRow[] {
+  // El módulo no pide la clase: se avisa sólo si no llega ni a la de interior.
+  const notas = [
+    avisoRecubrimiento(inp.cover, 'XC1', inp.fck),
+    notaAlcance('scope-cortante', 'No se comprueban el cortante, que el módulo no pide, ni la resistencia al fuego', 'CE Anejo 19 §6.2 · CTE DB-SI 6'),
+    relacion > 4
+      ? notaAlcance('scope-muro',
+          `Lados en relación ${dec(relacion, 1)} > 4: es un muro, con su armadura vertical y horizontal propia (§9.6); aquí se comprueba como pilar`,
+          'CE Anejo 19 §5.3.1(7) y §9.6.1')
+      : null,
+    notaObraExistente(inp.fck, inp.fyk),
+  ];
+  return notas.filter((n) => n !== null);
 }
 
 export function calcRCColumn(inp: RCColumnInputs): RCColumnResult {
@@ -794,9 +826,9 @@ export function calcRCColumn(inp: RCColumnInputs): RCColumnResult {
     } else {
       clearX = (innerX - nBarsX * barDiamX) / (nBarsX + 1);
     }
-    const sMinX = Math.max(barDiamX, cornerBarDiam, 20);
+    const sMinX = separacionLibreMinima(Math.max(nBarsX > 0 ? barDiamX : 0, cornerBarDiam), inp.aggSize);
     const effectiveClear = nPerFaceX <= 1 ? innerX : clearX;
-    const status: CheckStatus = effectiveClear < 0 ? 'fail' : effectiveClear < sMinX ? 'fail' : 'ok';
+    const status: CheckStatus = effectiveClear <= 0 ? 'fail' : detailingStatus(sMinX / effectiveClear);
     checks.push({
       id: 'bar-spacing-x',
       description: 'Separaci\u00f3n libre cara X (sup./inf.)',
@@ -804,7 +836,7 @@ export function calcRCColumn(inp: RCColumnInputs): RCColumnResult {
       limit: `\u2265 ${sMinX} mm`,
       utilization: effectiveClear > 0 ? sMinX / effectiveClear : Infinity,
       status,
-      article: 'CE Anejo 19 §9.5.3',
+      article: 'CE Anejo 19 §8.2(2)',
     });
   }
 
@@ -817,8 +849,8 @@ export function calcRCColumn(inp: RCColumnInputs): RCColumnResult {
     } else {
       clearY = (innerY - nBarsY * barDiamY) / (nBarsY + 1);
     }
-    const sMinY = Math.max(barDiamY, cornerBarDiam, 20);
-    const status: CheckStatus = clearY < 0 ? 'fail' : clearY < sMinY ? 'fail' : 'ok';
+    const sMinY = separacionLibreMinima(Math.max(nBarsY > 0 ? barDiamY : 0, cornerBarDiam), inp.aggSize);
+    const status: CheckStatus = clearY <= 0 ? 'fail' : detailingStatus(sMinY / clearY);
     checks.push({
       id: 'bar-spacing-y',
       description: 'Separaci\u00f3n libre cara Y (laterales)',
@@ -827,6 +859,27 @@ export function calcRCColumn(inp: RCColumnInputs): RCColumnResult {
       utilization: clearY > 0 ? sMinY / clearY : Infinity,
       status,
       article: 'CE Anejo 19 §9.5.3',
+    });
+  }
+
+  // Barras intermedias sujetas — CE Anejo 19 §9.5.3(6): ninguna barra comprimida a
+  // más de 150 mm (entre ejes) de otra sujeta. El cerco perimetral sólo sujeta
+  // las de esquina; las intermedias, las horquillas, si se declaran.
+  if (nBarsX > 0 || nBarsY > 0) {
+    const lejana = (n: number, canto: number) =>
+      n > 0 ? Math.ceil(n / 2) * (canto - 2 * d_prime) / (n + 1) : 0;
+    const dist = Math.max(lejana(nBarsX, b), lejana(nBarsY, h));
+    const util = inp.horquillas ? 0 : dist / 150;
+    checks.push({
+      id: 'bar-restraint',
+      description: inp.horquillas
+        ? 'Barras intermedias sujetas con horquillas o cercos interiores (declarado)'
+        : 'Barras intermedias a ≤ 150 mm de una sujeta (las de esquina)',
+      value: inp.horquillas ? 'Sujetas' : `${dist.toFixed(0)} mm`,
+      limit: '≤ 150 mm',
+      utilization: util,
+      status: detailingStatus(util),
+      article: 'CE Anejo 19 §9.5.3(6)',
     });
   }
 
@@ -888,6 +941,8 @@ export function calcRCColumn(inp: RCColumnInputs): RCColumnResult {
       });
     }
   }
+
+  checks.push(...notasPilar(inp, Math.max(b, h) / Math.min(b, h)));
 
   // ── Detalle para el lienzo: las mismas cifras, partidas ──────────────────
   const excentricidad = (
@@ -1283,8 +1338,8 @@ function calcRCColumnCirc(inp: RCColumnInputs): RCColumnResult {
   // bar-spacing-circ: separación libre por CUERDA entre barras adyacentes del anillo
   {
     const clear = 2 * r_s * Math.sin(Math.PI / nBars) - circBarDiam;
-    const sMin = Math.max(circBarDiam, 20);
-    const status: CheckStatus = clear < 0 ? 'fail' : clear < sMin ? 'fail' : 'ok';
+    const sMin = separacionLibreMinima(circBarDiam, inp.aggSize);
+    const status: CheckStatus = clear <= 0 ? 'fail' : detailingStatus(sMin / clear);
     checks.push({
       id: 'bar-spacing-circ',
       description: 'Separación libre entre barras del anillo (cuerda)',
@@ -1344,6 +1399,8 @@ function calcRCColumnCirc(inp: RCColumnInputs): RCColumnResult {
       });
     }
   }
+
+  checks.push(...notasPilar(inp, 1));
 
   // ── Detalle para el lienzo (dirección resultante, anillo en θ*) ──────────
   const betaPhi = 0.35 + inp.fck / 200 - lambda / 150;

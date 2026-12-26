@@ -258,7 +258,7 @@ export function ModoDiagramas() {
   const navegador = (
     <>
       {grupos.map(([g, ps]) => (
-        <Seccion key={g} titulo={g === "Vigas" ? `Vigas de ${planta}` : g === "Barras" ? `Barras que llegan a ${planta}` : `Viguetas del paño ${g}`} valor={ps.length}>
+        <Seccion key={g} titulo={g === "Vigas" ? `Vigas de ${planta}` : g === "Barras" ? `Barras que llegan a ${planta}` : `Viguetas del forjado ${g}`} valor={ps.length}>
           {ps.map((p) => (
             <button key={p.id} type="button" className="lista-fila" data-on={p.id === id} style={{ gridTemplateColumns: "1fr auto auto" }} onClick={() => setSeleccion(p.id)}>
               <span className="mono truncate">{p.id}</span>

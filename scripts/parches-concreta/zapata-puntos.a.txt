@@ -1,17 +1,13 @@
 /**
- * La integral de las esquinas redondeadas del perímetro de punzonamiento (`areaComun`): de cada punto
- * medio θ de [th0, th1], la media altura g del contorno en x = cara + s·a·sen θ (la de `alto`) y cos θ,
- * con las mismas cuentas en el mismo orden. Sólo dependen de la geometría del pilar y de a, no de las
+ * La integral de las esquinas redondeadas del perímetro de punzonamiento (`reaccionDentro`): de cada punto
+ * medio θ de [th0, th1], la x = cara + s·a·sen θ, la media altura g del contorno en ella (la de `alto`) y
+ * cos θ, con las mismas cuentas en el mismo orden. Sólo dependen de la geometría del pilar y de a, no de las
  * cargas, así que se repiten de una llamada a otra: se guardan (parche de Concreta FEM, por velocidad).
  */
 interface PuntosTramo {
   cara: number; s: number; th0: number; th1: number; n: number;
-  /** g y cos θ de cada punto. */
+  /** x, g y cos θ de cada punto. */
   t: Float64Array;
-  /** El mayor g. */
-  gmax: number;
-  /** La suma de `tramo` cuando el bloque abarca entero el contorno en y (no depende de él), con las caras en y para las que se hizo. */
-  libre?: { yn: number; yp: number; suma: number };
 }
 /** Por las caras del pilar según x, y dentro por a. La última geometría, a mano: casi todas las llamadas la repiten. */
 const puntosGuardados = new Map<string, Map<number, PuntosTramo[]>>();
@@ -23,7 +19,7 @@ function puntosTramo(caraXneg: number, caraXpos: number, cara: number, s: 1 | -1
     const clave = `${caraXneg}|${caraXpos}`;
     let g = puntosGuardados.get(clave);
     if (!g) {
-      if (puntosCuenta >= 4096) {
+      if (puntosCuenta >= 2048) {
         puntosGuardados.clear();
         puntosCuenta = 0;
       }
@@ -35,21 +31,36 @@ function puntosTramo(caraXneg: number, caraXpos: number, cara: number, s: 1 | -1
   if (lista) {
     for (const p of lista) if (p.th1 === th1 && p.th0 === th0 && p.cara === cara && p.s === s && p.n === n) return p;
   } else ultimaGeometria.set(a, (lista = []));
-  const t = new Float64Array(2 * n);
-  let gmax = 0;
+  const t = new Float64Array(3 * n);
   for (let i = 0; i < n; i++) {
     const th = th0 + ((i + 0.5) * (th1 - th0)) / n;
     const x = cara + s * a * Math.sin(th);
     const fuera = Math.max(caraXneg - x, x - caraXpos, 0);
-    const g = fuera >= a ? 0 : Math.sqrt(a * a - fuera * fuera);
-    t[2 * i] = g;
-    t[2 * i + 1] = Math.cos(th);
-    if (g > gmax) gmax = g;
+    t[3 * i] = x;
+    t[3 * i + 1] = fuera >= a ? 0 : Math.sqrt(a * a - fuera * fuera);
+    t[3 * i + 2] = Math.cos(th);
   }
-  const p: PuntosTramo = { cara, s, th0, th1, n, t, gmax };
+  const p: PuntosTramo = { cara, s, th0, th1, n, t };
   lista.push(p);
   puntosCuenta++;
   return p;
 }
 
-export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFootingResult {
+/**
+ * Las sumas de los puntos medios de una esquina entera (θ de 0 a π/2): Σ cos θ, Σ cos² θ, Σ sen θ·cos θ,
+ * Σ sen θ·cos² θ y Σ cos³ θ, por Δθ. Con ellas, la integral de una presión lineal dentro de un perímetro
+ * sale sin recorrer sus puntos (parche de Concreta FEM, por velocidad).
+ */
+const SUMAS_ESQUINA = (() => {
+  const n = 256, dth = Math.PI / 2 / n, r = [0, 0, 0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const c = Math.cos((i + 0.5) * dth), s = Math.sin((i + 0.5) * dth);
+    r[0] += c * dth; r[1] += c * c * dth; r[2] += s * c * dth; r[3] += s * c * c * dth; r[4] += c * c * c * dth;
+  }
+  return r;
+})();
+/** Las cotas de cada perímetro, y el polígono de `integraRect` (parche de Concreta FEM). */
+const cotasPunz = new Float64Array(1 + 4 * 80);
+const poliX = new Float64Array(8), poliY = new Float64Array(8);
+
+export function calcIsolatedFooting(entrada: IsolatedFootingInputs): IsolatedFootingResult {

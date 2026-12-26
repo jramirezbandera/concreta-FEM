@@ -493,9 +493,9 @@ export function ModoLosas() {
                   </tbody>
                 </table>
               ) : (
-                <p className="nota">La planta no tiene losas ni paños.</p>
+                <p className="nota">La planta no tiene forjados.</p>
               )}
-              <p className="nota">Hacia abajo, positivas. Relativa: a las esquinas de su recuadro de pilares (losas) o a los extremos del vano (paños).</p>
+              <p className="nota">Hacia abajo, positivas. Relativa: a las esquinas de su recuadro de pilares (losas) o a los extremos del vano (unidireccionales).</p>
             </Seccion>
             )}
           </>

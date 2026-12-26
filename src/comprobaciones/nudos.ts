@@ -23,6 +23,7 @@ import { ramasDe, type ArmadoVanoViga, type BarrasSeccion, type DatosArmado, DAT
 import { SEPARACION_LIBRE } from "./armar/vigas.ts";
 import { armaduraZona } from "./comprobar/vigas.ts";
 import { getConcrete } from "./concreta/data/materials.ts";
+import { conComprimidaSujeta } from "./concreta/lib/calculations/rcBeams.ts";
 import { solveAtULU } from "./concreta/lib/calculations/rcBeamsSection.ts";
 
 /** Lo que se deja entre dos barras que se cruzan, por las corrugas, mm. */
@@ -125,11 +126,11 @@ export function perdidaMRd(g: { b: number; h: number; fck: number }, a: ArmadoVa
   const mat = getConcrete(g.fck);
   const MRd = (h: number) =>
     solveAtULU(
-      {
+      conComprimidaSujeta({
         b: g.b, h, cover: d?.recubrimiento ?? DATOS_ARMADO.recubrimiento, stirrupDiam: cercos.diametro, stirrupLegs: ramasDe(cercos), stirrupSpacing: cercos.separacion,
         fck: g.fck, fyk: d?.fyk ?? DATOS_ARMADO.fyk, exposureClass: "XC2", bondClass: "good", Md: 0, VEd: 0, Ms: 0,
         nBars: t!.n, barDiam: t!.diametro, nBarsComp: c!.n, barDiamComp: c!.diametro || t!.diametro,
-      },
+      }),
       mat,
     ).M_kNm;
   const [M0, M1] = [MRd(g.h), MRd(g.h - baja)];

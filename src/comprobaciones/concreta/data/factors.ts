@@ -22,16 +22,50 @@ export const COT_THETA_CORTANTE = 2.0;
  */
 export const FS_VUELCO_EXTRAORDINARIA = 1.2 / 0.9;
 
+/**
+ * Aumento de la tensión admisible del terreno en situación extraordinaria
+ * (sismo): en la tabla 2.1 del DB SE-C el γR de hundimiento baja de 3,0 a 2,0.
+ */
+export const SIGMA_ADM_EXTRAORDINARIA = 3.0 / 2.0;
+
+/**
+ * Presión mínima de tierras sobre un elemento de contención, en fracción de la
+ * tensión efectiva vertical: CTE DB-SE-C §6.2.5(9)c, «en cualquier caso … no
+ * será inferior a 0,25 veces la tensión efectiva vertical». Acota Ka por debajo:
+ * con rellenos de φ ≳ 35° Coulomb da menos (φ = 40° → 0,20).
+ */
+export const KA_MINIMO = 0.25;
+
+/**
+ * Coeficiente de las acciones para la capacidad estructural de un muro, CTE
+ * DB-SE-C tabla 2.1 y §6.3.3.3(4): los esfuerzos se calculan con valores
+ * representativos y se mayoran con un único γE, sin separar permanentes y
+ * variables (no con el 1,35/1,50 del DB SE). En situación persistente depende
+ * del control de ejecución: 1,6 con intenso o normal y 1,8 con reducido (nota 5
+ * de la tabla).
+ */
+export const GAMMA_E_MURO = { persistente: { normal: 1.6, reducido: 1.8 }, extraordinaria: 1.0 };
+/** Cualquier valor que no sea 'reducido' (enlace o estado antiguos) es el normal. */
+export const gammaEMuro = (control: 'normal' | 'reducido' | undefined): number =>
+  control === 'reducido' ? GAMMA_E_MURO.persistente.reducido : GAMMA_E_MURO.persistente.normal;
+
 // Derived design values helper
 export const fcd = (fck: number) => (ALPHA_CC * fck) / GAMMA_C;
 export const fyd = (fyk: number) => fyk / GAMMA_S;
 
 // Límite de abertura de fisura wk por clase de exposición
-// (CE Anejo 19 Tabla 7.1N / EC2 Tabla 7.1N, combinación cuasipermanente).
-// XC2-XC4 → 0.3 mm; el 0.2 corresponde a clases con cloruros (XD/XS).
+// (CE tabla 27.2, hormigón armado, combinación cuasipermanente). El EC2 da 0,3 a
+// todas las de cloruros; el Código baja a 0,2 y, en la zona de carrera de mareas
+// (XS3), a 0,1.
 export const wkMax: Record<string, number> = {
   XC1: 0.4,
   XC2: 0.3,
   XC3: 0.3,
   XC4: 0.3,
+  XS1: 0.2,
+  XS2: 0.2,
+  XS3: 0.1,
+  XD1: 0.2,
+  XD2: 0.2,
+  XD3: 0.2,
 };

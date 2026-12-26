@@ -1,6 +1,6 @@
 # Copias de Concreta
 
-Módulos de comprobación de [Concreta](https://github.com/wh0am1-dev/concreta), copiados del commit `ab59423932e2fbc52e43ad5ae0bb1667248776c1`
+Módulos de comprobación de [Concreta](https://github.com/wh0am1-dev/concreta), copiados del commit `e881f4d133e02fc54766778e95a95980a3db4315`
 por `scripts/copiar-concreta.ts` (fase CO, `docs/fem3d/comprobaciones.md` §4.1).
 
 - **Un solo cambio, mecánico:** las importaciones relativas llevan la extensión `.ts`, que Node

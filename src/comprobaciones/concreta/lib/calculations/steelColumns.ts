@@ -16,7 +16,8 @@ import {
   type SectionKind,
 } from '../sections/index.ts';
 import type { PiezaClase } from '../sections/types.ts';
-import { type SteelCheckRow, type SteelCheckStatus } from './steelBeams.ts';
+import { chiVuelco, type SteelCheckRow, type SteelCheckStatus } from './steelBeams.ts';
+import { BEAM_CASES } from './beamCases.ts';
 import { detailingStatus, makeCheckQty, makeCheckNeutral, WARN_UTIL } from './types.ts';
 import { bucklingChi } from './buckling.ts';
 import { dec } from '../units/format.ts';
@@ -137,6 +138,11 @@ export interface SteelColumnResult {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 function toStatus(util: number): Exclude<SteelCheckStatus, 'neutral'> {
+  // Un aprovechamiento negativo no existe: demanda y capacidad son magnitudes.
+  // Sale de un dato con el signo cambiado (un cortante o un momento negativo
+  // guardado o llegado por enlace) y, sin esto, «−549 %» caía en «cumple».
+  // NaN también incumple (ninguna comparación lo deja pasar).
+  if (!(util >= 0)) return 'fail';
   if (util < WARN_UTIL) return 'ok';
   if (util < 1.0) return 'warn';
   return 'fail';
@@ -234,8 +240,8 @@ export function calcSteelColumn(inp: SteelColumnInputs): SteelColumnResult {
   }
   // Tubos rectangulares degenerados (t=0, b≤2t…): el adapter produce sección
   // de valores nulos en vez de lanzar — rechazo explícito aquí.
-  if (kind === 'RHS' && !(section.A > 0)) {
-    return invalidResult('Dimensiones de tubo no válidas (se requiere h, b > 2t y t > 0)', 1, kind);
+  if ((kind === 'RHS' || kind === 'CHS') && !(section.A > 0)) {
+    return invalidResult(`Dimensiones de tubo no válidas (se requiere ${kind === 'CHS' ? 'D' : 'h, b'} > 2t y t > 0)`, 1, kind);
   }
 
   const isBox = section.kind === '2UPN';
@@ -331,13 +337,22 @@ export function calcSteelColumn(inp: SteelColumnInputs): SteelColumnResult {
   //   con momento uniforme una ménsula empotrada es media viga biapoyada de
   //   2L (su base hace de centro de vano), igual que su pandeo por flexión va
   //   con β = 2. Con Lz el Mcr salía inflado del lado inseguro (HEB 200 de
-  //   3,5 m: 510,8 kNm por 216,4). C1=1.0 (momento
+  //   3,5 m: 510,8 kNm por 216,4). Lo que lo decide es β_z y no el nombre
+  //   de la condición de apoyo: el mismo pilar escrito como «personalizado»
+  //   con β_z = 2 calculaba el vuelco con Lz (IPE 300 de 2,7 m: 0,93 donde la
+  //   ménsula daba 1,48; auditoría 2026-12-25). Con β_z ≤ 1 se queda en Lz: el
+  //   giro impedido en los extremos no se cuenta. C1=1.0 (momento
   //   uniforme, caso pésimo) y zg=0 son correctos aquí: el módulo solo
   //   recibe momentos de extremo, sin carga transversal — la asimetría con
   //   steelBeams (que sí usa C2·zg para UDL en ala superior) es deliberada
   //   (auditoría #98).
-  const L_LT = inp.L_LT !== undefined && inp.L_LT > 0 ? inp.L_LT : inp.bcType === 'fc' ? 2 * Lz : Lz;
-  const Mcr_raw = My_Ed > 0 ? section.computeMcr(L_LT, 1.0, E, G) : Infinity;
+  const L_LT = inp.L_LT !== undefined && inp.L_LT > 0 ? inp.L_LT : Math.max(1, inp.bcType === 'fc' ? 2 : 1, beta_z) * Lz;
+  const caso = inp.casoVuelco ? BEAM_CASES[inp.casoVuelco] : null;
+  const Mcr_raw = !(My_Ed > 0)
+    ? Infinity
+    : caso
+      ? section.computeMcr(L_LT, caso.C1, E, G, caso.C2, section.h / 2)
+      : section.computeMcr(L_LT, 1.0, E, G);
   const Mcr = Mcr_raw;  // may be Infinity (closed sections) — handled below
 
   let lambda_LT = 0;
@@ -353,7 +368,8 @@ export function calcSteelColumn(inp: SteelColumnInputs): SteelColumnResult {
       // mezcla DOBLEMENTE conservadora frente al caso laminados completo que
       // usa steelBeams (λLT,0=0.4, β=0.75, tope 1/λ̄²). Elección deliberada
       // del lado seguro para pilares; documentada en auditoría #95.
-      chi_LT = bucklingChi(lambda_LT, alpha_LT);
+      // Con `casoVuelco` (FEM 2D), la curva de laminados del motor de vigas.
+      chi_LT = caso ? chiVuelco(lambda_LT, alpha_LT) : bucklingChi(lambda_LT, alpha_LT);
       Mb_Rd  = chi_LT * My_Rk / γM1;
     }
   }
@@ -486,7 +502,7 @@ export function calcSteelColumn(inp: SteelColumnInputs): SteelColumnResult {
 
   // LTB
   if (hasLTB) {
-    checks.push(makeCheckQty('LTB', `Pandeo lateral${inp.L_LT !== undefined && inp.L_LT > 0 ? ` con L = ${dec(L_LT / 1000, 2)} m` : L_LT !== Lz ? ' con 2·Lz (ménsula)' : ''}  (λ̄LT=${dec(lambda_LT, 2)}, χLT=${dec(chi_LT, 2)})`,
+    checks.push(makeCheckQty('LTB', `Pandeo lateral${inp.L_LT !== undefined && inp.L_LT > 0 ? ` con L = ${dec(L_LT / 1000, 2)} m` : L_LT !== Lz ? ` con ${dec(L_LT / Lz, L_LT === 2 * Lz ? 0 : 2)}·Lz (extremo libre)` : ''}  (λ̄LT=${dec(lambda_LT, 2)}, χLT=${dec(chi_LT, 2)})`,
       My_Ed, Mb_Rd, 'moment', 'CE Anejo 22 §6.3.2'));
   }
 
@@ -511,6 +527,12 @@ export function calcSteelColumn(inp: SteelColumnInputs): SteelColumnResult {
   checks.push(checkStr('sz',
     `Esbeltez reducida  λ̄ (eje z) = ${dec(lambda_z, 2)}`,
     lambda_z, SLEND_MAX, dec(lambda_z, 2), `${dec(SLEND_MAX, 1)}`, 'CTE DB-SE-A 6.3 (recomendación)'));
+
+  // Lo que el módulo no pide: el cortante. Los momentos entran como dato de
+  // extremo y no hay de dónde deducir el V que los acompaña.
+  checks.push(makeCheckNeutral('scope-note',
+    'No incluye el cortante VEd ni su interacción con el momento: comprobar aparte',
+    'ALCANCE', 'CE Anejo 22 §6.2.6 y §6.2.8'));
 
   // Silence unused geometry readouts (h, b) — kept destructured for future
   // feature hooks (e.g. utilization warnings) without re-reading from `section`.

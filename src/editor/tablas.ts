@@ -1935,7 +1935,7 @@ const cargas: DefTabla = {
     {
       clave: "sobre",
       titulo: "sobre",
-      ayuda: "la pieza que carga: la viga, el pilar, la barra, el muro de un empuje, la losa de una de borde, o la losa, el paño o el faldón de una de superficie (una de superficie sin ninguno necesita su zona en «puntos»)",
+      ayuda: "la pieza que carga: la viga, el pilar, la barra, el muro de un empuje, la losa de una de borde, o el forjado o el faldón de una de superficie (una de superficie sin ninguno necesita su zona en «puntos»)",
       defecto: (f) => (tipoCarga(f) === "superficie" && (f.puntos ?? "").trim() ? "los forjados de la zona" : undefined),
       opciones: opcionesSobre,
     },

@@ -138,6 +138,11 @@ describe("AE: los pilares de acero", () => {
     expect(m.valid).toBe(true);
     expect(r.llamadas).toBe(1);
     for (const f of m.checks) {
+      // Las notas de alcance del módulo no son una comprobación
+      if (f.id === "scope-note") {
+        expect(r.filas.has(f.id)).toBe(false);
+        continue;
+      }
       const mia = r.filas.get(f.id)!;
       expect(mia, f.id).toBeDefined();
       expect(mia.fila).toEqual(f);
@@ -145,7 +150,7 @@ describe("AE: los pilares de acero", () => {
       expect(mia.extremo).toBe("base");
     }
     // Sin cortante ni torsión ni tracción, no hay más filas que las del módulo
-    expect([...r.filas.keys()].sort()).toEqual(m.checks.map((f) => f.id).sort());
+    expect([...r.filas.keys()].sort()).toEqual(m.checks.map((f) => f.id).filter((id) => id !== "scope-note").sort());
   });
 
   it("de varias demandas queda la peor de cada fila, con su combinación y su sección", () => {

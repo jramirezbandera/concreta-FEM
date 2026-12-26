@@ -174,7 +174,7 @@ function pasoSuperficie(e: EstadoHerramienta, ev: Evento, ctx: ContextoHerramien
     const f = t.modo === "faldon" ? null : forjadoEn(ctx.modelo, ctx.planta, q);
     const fa = f ? null : faldonEn(ctx.modelo, ctx.planta, q);
     if (fa) return comoPaso(e, carga(ctx, { tipo: "superficie", planta: ctx.planta, q: t.q, faldon: fa.id }, `superficie en ${fa.id}`));
-    if (!f) return { estado: e, error: t.modo === "faldon" ? "Haga clic dentro de un faldón de la planta (se crean en Modelo, con «Cubierta ligera»)." : "Haga clic dentro de una losa, de un paño o de un faldón de la planta (o dibuje una zona, en Propiedades)." };
+    if (!f) return { estado: e, error: t.modo === "faldon" ? "Haga clic dentro de un faldón de la planta (se crean en Modelo, con «Paños»)." : "Haga clic dentro de un forjado o de un faldón de la planta (o dibuje una zona, en Propiedades)." };
     return comoPaso(e, carga(ctx, { tipo: "superficie", planta: ctx.planta, q: t.q, ...(f.coleccion === "losas" ? { losa: f.id } : { pano: f.id }) }, `superficie en ${f.id}`));
   }
   return pasoPolilinea(e, ev, {

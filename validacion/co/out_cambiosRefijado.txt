@@ -1,0 +1,244 @@
+
+== CO1, los pilares
+  · bar-spacing-x: suben 103 (hasta +0.089, edificio-cargado-sismo/P1@F2 0.357 → 0.446), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · bar-spacing-y: suben 103 (hasta +0.089, edificio-cargado-sismo/P1@F2 0.357 → 0.446), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+
+== CO2, las vigas
+  · centro/inf-bending: suben 0 (hasta +0.000), bajan 12 (hasta -0.000), nuevas 0, ya no están 0, iguales 42
+  · centro/sup-bending: suben 0 (hasta +0.000), bajan 8 (hasta -0.000), nuevas 0, ya no están 0, iguales 40
+  · fin/inf-bending: suben 0 (hasta +0.000), bajan 12 (hasta -0.000), nuevas 0, ya no están 0, iguales 38
+  · fin/sup-bending: suben 0 (hasta +0.000), bajan 20 (hasta -0.000), nuevas 0, ya no están 0, iguales 46
+  · inicio/inf-bending: suben 0 (hasta +0.000), bajan 12 (hasta -0.000), nuevas 0, ya no están 0, iguales 34
+  · inicio/sup-bending: suben 4 (hasta +0.000, portico-viento/F1-X1 0.322 → 0.322), bajan 16 (hasta -0.001), nuevas 0, ya no están 0, iguales 48
+
+== CO3, las losas
+  losa-plana-sismo/L: armado {"base":{"x-inf":{"diametro":12,"separacion":250},"x-sup":{"diametro":12,"separacion":250},"y-inf":{"diametro":12,"separacion":250},"y-sup":{"diametro":12,"separacion":250}},"refuerzos":[{"armadura":"x-sup","s":[3.6,6.4],"t":[3.5,6.5],"barras":{"diametro":1… → {"base":{"x-inf":{"diametro":12,"separacion":250},"x-sup":{"diametro":12,"separacion":250},"y-inf":{"diametro":12,"separacion":250},"y-sup":{"diametro":12,"separacion":250}},"refuerzos":[{"armadura":"x-sup","s":[3.6,6.4],"t":[3.5,6.5],"barras":{"diametro":1…
+  vivienda/L-CUB: armado {"base":{"x-inf":{"diametro":12,"n":1},"x-sup":{"diametro":16,"n":1},"y-inf":{"diametro":12,"n":1},"y-sup":{"diametro":16,"n":1}},"abacos":{"x-inf":{"diametro":12,"separacion":200},"x-sup":{"diametro":12,"separacion":200},"y-inf":{"diametro":12,"separacion"… → {"base":{"x-inf":{"diametro":12,"n":1},"x-sup":{"diametro":16,"n":1},"y-inf":{"diametro":12,"n":1},"y-sup":{"diametro":16,"n":1}},"abacos":{"x-inf":{"diametro":12,"separacion":200},"x-sup":{"diametro":12,"separacion":200},"y-inf":{"diametro":12,"separacion"…
+  · x-inf/as-max: suben 1 (hasta +0.055, vivienda/L-CUB 0.047 → 0.102), bajan 1 (hasta -0.015), nuevas 0, ya no están 1, iguales 71
+  · x-inf/as-min: suben 1 (hasta +0.035, vivienda/L-CUB 0.511 → 0.546), bajan 2 (hasta -0.227), nuevas 0, ya no están 1, iguales 64
+  · x-inf/bar-spacing-maciza: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 0, ya no están 1, iguales 17
+  · x-inf/bending: suben 2 (hasta +0.465, vivienda/L-CUB 0.353 → 0.818), bajan 2 (hasta -0.185), nuevas 0, ya no están 1, iguales 63
+  · x-inf/cracking: suben 29 (hasta +0.359, vivienda/L-CUB 0.231 → 0.590), bajan 9 (hasta -0.282), nuevas 0, ya no están 1, iguales 27
+  · x-sup/as-max: suben 1 (hasta +0.041, vivienda/L-CUB 0.061 → 0.102), bajan 1 (hasta -0.015), nuevas 0, ya no están 1, iguales 71
+  · x-sup/as-min: suben 1 (hasta +0.194, vivienda/L-CUB 0.655 → 0.848), bajan 1 (hasta -0.084), nuevas 0, ya no están 1, iguales 50
+  · x-sup/bar-spacing-maciza: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 0, ya no están 1, iguales 17
+  · x-sup/bending: suben 1 (hasta +0.327, vivienda/L-CUB 0.511 → 0.838), bajan 3 (hasta -0.376), nuevas 0, ya no están 1, iguales 48
+  · x-sup/cracking: suben 16 (hasta +0.206, vivienda/L-CUB 0.619 → 0.825), bajan 5 (hasta -0.447), nuevas 0, ya no están 1, iguales 31
+  · x/shear: suben 2 (hasta +0.517, vivienda/L-CUB 0.239 → 0.756), bajan 2 (hasta -0.178), nuevas 0, ya no están 1, iguales 81
+  · x/stirrup-legs-spacing: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 30, ya no están 0, iguales 0
+  · y-inf/bending: suben 0 (hasta +0.000), bajan 2 (hasta -0.117), nuevas 0, ya no están 0, iguales 53
+  · y-inf/cracking: suben 23 (hasta +0.066, vivienda/L-CUB-S 0.557 → 0.623), bajan 3 (hasta -0.356), nuevas 0, ya no están 2, iguales 27
+  · y-sup/cracking: suben 12 (hasta +0.047, losa-reticular/L 0.355 → 0.402), bajan 2 (hasta -0.328), nuevas 0, ya no están 0, iguales 38
+  · y/shear: suben 3 (hasta +0.220, losa-plana-sismo/L 0.229 → 0.449), bajan 1 (hasta -0.156), nuevas 0, ya no están 2, iguales 80
+  · y/stirrup-legs-spacing: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 24, ya no están 0, iguales 0
+
+== CO4, el punzonamiento
+  · superior/punz-rho-min: suben 1 (hasta +0.100, vivienda/P2@L-CUB@CUB 0.858 → 0.958), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 67
+
+== CO5, las zapatas
+  borde/P1: texto "1,90 × 1,90 × 0,80 · inf. x Ø12/100, y Ø12/100" → "1,90 × 1,90 × 0,80 · inf. x Ø20/250, y Ø20/250"
+  borde/P3: texto "1,90 × 1,90 × 0,80 · inf. x Ø12/100, y Ø12/100" → "1,90 × 1,90 × 0,80 · inf. x Ø20/250, y Ø20/250"
+  borde/P4: texto "1,80 × 1,55 × 0,45 · inf. x Ø12/175, y Ø12/175" → "1,80 × 1,55 × 0,45 · inf. x Ø16/300, y Ø12/175"
+  borde/P6: texto "1,80 × 1,55 × 0,45 · inf. x Ø12/175, y Ø12/175" → "1,80 × 1,55 × 0,45 · inf. x Ø16/300, y Ø12/175"
+  borde/P7: texto "1,90 × 1,90 × 0,80 · inf. x Ø12/100, y Ø12/100" → "1,90 × 1,90 × 0,80 · inf. x Ø20/250, y Ø20/250"
+  borde/P9: texto "1,90 × 1,90 × 0,80 · inf. x Ø12/100, y Ø12/100" → "1,90 × 1,90 × 0,80 · inf. x Ø20/250, y Ø20/250"
+  borde/VC1: texto "0,50 × 0,70 · inf 4Ø12 · sup 10Ø16 · cØ8/250" → "0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ10/125"
+  borde/VC2: texto "0,40 × 0,70 · inf 2Ø16 · sup 6Ø20 · cØ8/300" → "0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ10/125"
+  borde/VC3: texto "0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ8/300" → "0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ10/125"
+  borde/VC4: texto "0,50 × 0,70 · inf 4Ø12 · sup 10Ø16 · cØ8/250" → "0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ10/125"
+  borde/VC5: texto "0,40 × 0,70 · inf 2Ø16 · sup 6Ø20 · cØ8/300" → "0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ10/125"
+  borde/VC6: texto "0,40 × 0,60 · inf 3Ø12 · sup 5Ø20 · cØ8/300" → "0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ10/125"
+  borde/VC7: texto "0,40 × 0,60 · inf 3Ø12 · sup 5Ø20 · cØ8/300" → "0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ10/125"
+  borde/VC8: texto "0,50 × 0,70 · inf 4Ø12 · sup 10Ø16 · cØ8/250" → "0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ10/125"
+  borde/VC9: texto "0,40 × 0,70 · inf 2Ø16 · sup 6Ø20 · cØ8/300" → "0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ10/125"
+  borde/VC10: texto "0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ8/300" → "0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ10/125"
+  borde/VC11: texto "0,50 × 0,70 · inf 4Ø12 · sup 10Ø16 · cØ8/250" → "0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ10/125"
+  borde/VC12: texto "0,40 × 0,70 · inf 2Ø16 · sup 6Ø20 · cØ8/300" → "0,50 × 0,70 · inf 4Ø12 · sup 7Ø20 · cØ10/125"
+  combinada/VC1: texto "0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ8/300" → "0,40 × 0,60 · inf 3Ø12 · sup 6Ø20 · cØ10/125"
+  · anclaje-x: suben 22 (hasta +0.316, borde/P4 0.733 → 1.049), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 4
+  · anclaje-y: suben 4 (hasta +0.324, borde/P1 0.333 → 0.656), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 22
+  · biela-tirante-x: suben 2 (hasta +0.008, borde/P4 0.982 → 0.990), bajan 4 (hasta -0.016), nuevas 0, ya no están 0, iguales 16
+  · biela-tirante-y: suben 0 (hasta +0.000), bajan 4 (hasta -0.006), nuevas 0, ya no están 0, iguales 19
+  · centro/as-max: suben 6 (hasta +0.033, borde/VC6 0.164 → 0.196), bajan 4 (hasta -0.011), nuevas 0, ya no están 0, iguales 3
+  · centro/rho-w-min: suben 0 (hasta +0.000), bajan 13 (hasta -0.699), nuevas 0, ya no están 0, iguales 0
+  · centro/shear: suben 0 (hasta +0.000), bajan 13 (hasta -0.475), nuevas 0, ya no están 0, iguales 0
+  · centro/shear-max: suben 9 (hasta +0.001, borde/VC1 0.109 → 0.109), bajan 4 (hasta -0.026), nuevas 0, ya no están 0, iguales 0
+  · centro/stirrup-legs-spacing: suben 4 (hasta +0.205, borde/VC2 0.599 → 0.804), bajan 9 (hasta -0.007), nuevas 0, ya no están 0, iguales 0
+  · centro/stirrup-spacing-max: suben 0 (hasta +0.000), bajan 13 (hasta -0.583), nuevas 0, ya no están 0, iguales 0
+  · centro/sup-as-min: suben 4 (hasta +0.013, borde/VC2 0.182 → 0.195), bajan 6 (hasta -0.031), nuevas 0, ya no están 0, iguales 3
+  · centro/sup-bar-spacing: suben 8 (hasta +0.050, borde/VC1 0.083 → 0.133), bajan 5 (hasta -0.047), nuevas 0, ya no están 0, iguales 0
+  · centro/sup-bending: suben 3 (hasta +0.004, borde/VC3 0.750 → 0.754), bajan 10 (hasta -0.114), nuevas 0, ya no están 0, iguales 0
+  · centro/sup-cracking: suben 3 (hasta +0.018, borde/VC3 0.641 → 0.659), bajan 10 (hasta -0.145), nuevas 0, ya no están 0, iguales 0
+  · cuantia-min-x: suben 0 (hasta +0.000), bajan 6 (hasta -0.087), nuevas 0, ya no están 0, iguales 20
+  · cuantia-min-y: suben 0 (hasta +0.000), bajan 4 (hasta -0.087), nuevas 0, ya no están 0, iguales 22
+  · diametro-min: suben 0 (hasta +0.000), bajan 4 (hasta -0.400), nuevas 0, ya no están 0, iguales 21
+  · fin/as-max: suben 6 (hasta +0.033, borde/VC6 0.164 → 0.196), bajan 4 (hasta -0.011), nuevas 0, ya no están 0, iguales 3
+  · fin/rho-w-min: suben 0 (hasta +0.000), bajan 13 (hasta -0.699), nuevas 0, ya no están 0, iguales 0
+  · fin/shear: suben 0 (hasta +0.000), bajan 13 (hasta -0.475), nuevas 0, ya no están 0, iguales 0
+  · fin/shear-max: suben 9 (hasta +0.001, borde/VC1 0.109 → 0.109), bajan 4 (hasta -0.026), nuevas 0, ya no están 0, iguales 0
+  · fin/stirrup-legs-spacing: suben 4 (hasta +0.205, borde/VC2 0.599 → 0.804), bajan 9 (hasta -0.007), nuevas 0, ya no están 0, iguales 0
+  · fin/stirrup-spacing-max: suben 0 (hasta +0.000), bajan 13 (hasta -0.583), nuevas 0, ya no están 0, iguales 0
+  · fin/sup-as-min: suben 4 (hasta +0.013, borde/VC2 0.182 → 0.195), bajan 6 (hasta -0.031), nuevas 0, ya no están 0, iguales 3
+  · fin/sup-bar-spacing: suben 8 (hasta +0.050, borde/VC1 0.083 → 0.133), bajan 5 (hasta -0.047), nuevas 0, ya no están 0, iguales 0
+  · fin/sup-bending: suben 3 (hasta +0.002, borde/VC3 0.362 → 0.364), bajan 10 (hasta -0.056), nuevas 0, ya no están 0, iguales 0
+  · fin/sup-cracking: suben 7 (hasta +0.006, borde/VC10 0.243 → 0.249), bajan 6 (hasta -0.057), nuevas 0, ya no están 0, iguales 0
+  · inicio/as-max: suben 6 (hasta +0.033, borde/VC6 0.164 → 0.196), bajan 4 (hasta -0.011), nuevas 0, ya no están 0, iguales 3
+  · inicio/inf-as-min: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 2, ya no están 0, iguales 0
+  · inicio/inf-bar-spacing: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 2, ya no están 0, iguales 0
+  · inicio/inf-bending: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 2, ya no están 0, iguales 0
+  · inicio/inf-cracking: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 2, ya no están 0, iguales 0
+  · inicio/rho-w-min: suben 0 (hasta +0.000), bajan 13 (hasta -0.699), nuevas 0, ya no están 0, iguales 0
+  · inicio/shear: suben 13 (hasta +0.383, borde/VC6 0.484 → 0.866), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · inicio/shear-max: suben 13 (hasta +0.566, borde/VC3 0.119 → 0.685), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · inicio/stirrup-legs-spacing: suben 4 (hasta +0.205, borde/VC2 0.599 → 0.804), bajan 9 (hasta -0.007), nuevas 0, ya no están 0, iguales 0
+  · inicio/stirrup-spacing-max: suben 0 (hasta +0.000), bajan 13 (hasta -0.583), nuevas 0, ya no están 0, iguales 0
+  · inicio/sup-as-min: suben 4 (hasta +0.013, borde/VC2 0.182 → 0.195), bajan 6 (hasta -0.031), nuevas 0, ya no están 0, iguales 3
+  · inicio/sup-bar-spacing: suben 8 (hasta +0.050, borde/VC1 0.083 → 0.133), bajan 5 (hasta -0.047), nuevas 0, ya no están 0, iguales 0
+  · inicio/sup-bending: suben 3 (hasta +0.025, borde/VC3 0.944 → 0.969), bajan 10 (hasta -0.130), nuevas 0, ya no están 0, iguales 0
+  · inicio/sup-cracking: suben 7 (hasta +0.046, borde/VC3 0.858 → 0.904), bajan 6 (hasta -0.180), nuevas 0, ya no están 0, iguales 0
+  · minimos/inf-as-min: suben 4 (hasta +0.095, borde/VC2 0.854 → 0.949), bajan 0 (hasta 0.000), nuevas 0, ya no están 2, iguales 7
+  · punzonamiento: suben 22 (hasta +0.018, borde/P1 0.928 → 0.946), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 3
+  · punzonamiento-max: suben 6 (hasta +0.007, borde/P1 0.606 → 0.613), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 19
+  · separacion-x: suben 6 (hasta +0.500, borde/P1 0.333 → 0.833), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 20
+  · separacion-y: suben 4 (hasta +0.500, borde/P1 0.333 → 0.833), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 22
+  · transversal-P#: suben 2 (hasta +0.037, combinada/ZC1 0.426 → 0.463), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+
+== EP1, los encepados
+  viento/P1: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  viento/P2: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  viento/P3: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  viento/P4: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  viento/P5: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  viento/P6: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  viento/P7: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  viento/P8: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  viento/P9: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  tope-y-vigas/P4: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  tope-y-vigas/P5: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  tope-y-vigas/P6: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P1: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P10: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P11: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P12: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P13: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P14: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P15: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P16: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P17: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P18: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P19: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P2: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P20: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P21: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P22: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P23: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P3: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P4: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P5: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P6: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P7: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P8: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  vivienda/P9: texto "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300" → "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300"
+  · anchorage: suben 44 (hasta +0.180, sismo/P1 0.420 → 0.600), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 3
+  · bar-spacing: suben 0 (hasta +0.000), bajan 35 (hasta -0.268), nuevas 0, ya no están 0, iguales 12
+  · bar-spacing-libre: suben 35 (hasta +0.255, viento/P1 0.208 → 0.463), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 12
+  · bar-spacing-min: suben 35 (hasta +0.143, viento/P1 0.143 → 0.286), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 12
+  · cap-depth: suben 0 (hasta +0.000), bajan 35 (hasta -0.008), nuevas 0, ya no están 0, iguales 12
+  · grid-h: suben 35 (hasta +0.053, viento/P1 0.792 → 0.845), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 9
+  · horizontal-terreno: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 14, ya no están 0, iguales 0
+  · min-ratio: suben 0 (hasta +0.000), bajan 35 (hasta -0.008), nuevas 0, ya no están 0, iguales 12
+  · strut-angle: suben 0 (hasta +0.000), bajan 35 (hasta -0.002), nuevas 0, ya no están 0, iguales 12
+  · strut-capacity: suben 0 (hasta +0.000), bajan 35 (hasta -0.002), nuevas 0, ya no están 0, iguales 12
+  · tie-steel-#p: suben 0 (hasta +0.000), bajan 35 (hasta -0.023), nuevas 0, ya no están 0, iguales 0
+  · tie-steel-min-x: suben 0 (hasta +0.000), bajan 35 (hasta -0.060), nuevas 0, ya no están 0, iguales 12
+  · traccion-superior: suben 0 (hasta +0.000), bajan 1 (hasta -0.000), nuevas 0, ya no están 0, iguales 9
+
+== EP4, los encepados corridos
+  nucleo-u/U: texto "12 micropilotes · al tresbolillo a 1,10 m como mucho, filas a 0,75 · canto 0,55 · inf. 12Ø16 · sup. 7Ø20 · transv. 8Ø12 (arriba 8) en cada uno · cØ12/300 de 6 ramas · caras Ø12/200" → "12 micropilotes · al tresbolillo a 1,10 m como mucho, filas a 0,75 · canto 0,55 · inf. 12Ø16 · sup. 11Ø16 · transv. 8Ø12 (arriba 8) en cada uno · cØ12/300 de 6 ramas · caras Ø12/200"
+  · anclaje-largo: suben 0 (hasta +0.000), bajan 1 (hasta -0.153), nuevas 0, ya no están 0, iguales 7
+  · anclaje-transversal: suben 1 (hasta +0.187, nucleo-u/U 0.437 → 0.624), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 4
+  · horizontal-terreno: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 5, ya no están 0, iguales 0
+  · largo-biela: suben 0 (hasta +0.000), bajan 1 (hasta -0.001), nuevas 0, ya no están 0, iguales 7
+  · largo-cercos: suben 0 (hasta +0.000), bajan 1 (hasta -0.003), nuevas 0, ya no están 0, iguales 7
+  · largo-superior: suben 0 (hasta +0.000), bajan 1 (hasta -0.008), nuevas 0, ya no están 0, iguales 7
+  · libre-superior: suben 1 (hasta +0.091, nucleo-u/U 0.126 → 0.217), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 7
+  · minima-superior: suben 0 (hasta +0.000), bajan 1 (hasta -0.003), nuevas 0, ya no están 0, iguales 7
+  · separacion-ramas: suben 0 (hasta +0.000), bajan 1 (hasta -0.003), nuevas 0, ya no están 0, iguales 7
+  · separacion-superior: suben 0 (hasta +0.000), bajan 1 (hasta -0.289), nuevas 0, ya no están 0, iguales 7
+
+== MU4, las zapatas corridas
+  muro-con-pilar/M: zapata {"vueloIzquierda":0.7,"vueloDerecha":0.7,"h":0.4,"inferior":{"transversal":{"diametro":16,"separacion":275},"longitudinal":{"diametro":12,"separacion":300}}} → {"vueloIzquierda":0.7,"vueloDerecha":0.7,"h":0.4,"inferior":{"transversal":{"diametro":12,"separacion":150},"longitudinal":{"diametro":12,"separacion":300}}}
+  medianera-centradoras/M: zapata {"lindero":"izquierda","centradoras":{"P1":{"b":0.4,"h":0.4,"armado":{"inferior":{"n":3,"diametro":12},"superior":{"n":3,"diametro":12},"cercos":{"diametro":6,"separacion":250,"ramas":3}}},"P2":{"b":0.4,"h":0.4,"armado":{"inferior":{"n":3,"diametro":12},"su… → {"lindero":"izquierda","centradoras":{"P1":{"b":0.4,"h":0.4,"armado":{"inferior":{"n":3,"diametro":12},"superior":{"n":3,"diametro":12},"cercos":{"diametro":6,"separacion":250,"ramas":3}}},"P2":{"b":0.4,"h":0.4,"armado":{"inferior":{"n":3,"diametro":12},"su…
+  muestrario/P6: texto "2,30 × 2,30 × 0,50 · inf. x Ø16/225, y Ø16/225" → "2,30 × 2,30 × 0,50 · inf. x Ø16/200, y Ø16/200"
+  muestrario/P7: texto "2,00 × 2,00 × 0,40 · inf. x Ø16/225, y Ø16/225" → "2,00 × 2,00 × 0,40 · inf. x Ø16/200, y Ø16/200"
+  · T#:tirante-derecha: suben 15 (hasta +0.045, muro-con-pilar/M 0.926 → 0.971), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 1
+  · T#:tirante-izquierda: suben 17 (hasta +0.060, muestrario/M1 0.694 → 0.754), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · anclaje-transversal: suben 0 (hasta +0.000), bajan 1 (hasta -0.170), nuevas 0, ya no están 0, iguales 9
+  · centradora-P#/centro/rho-w-min: suben 0 (hasta +0.000), bajan 1 (hasta -0.412), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/centro/shear: suben 0 (hasta +0.000), bajan 1 (hasta -0.057), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/centro/shear-max: suben 1 (hasta +0.000, medianera-centradoras/M 0.027 → 0.027), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/centro/stirrup-legs-spacing: suben 0 (hasta +0.000), bajan 1 (hasta -0.005), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/centro/stirrup-spacing-max: suben 1 (hasta +0.006, medianera-centradoras/M 0.986 → 0.992), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/centro/sup-bar-spacing: suben 0 (hasta +0.000), bajan 1 (hasta -0.003), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/centro/sup-bending: suben 3 (hasta +0.014, medianera-centradoras/M 0.528 → 0.543), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · centradora-P#/centro/sup-cracking: suben 1 (hasta +0.015, medianera-centradoras/M 0.575 → 0.590), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/fin/rho-w-min: suben 0 (hasta +0.000), bajan 1 (hasta -0.412), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/fin/shear: suben 0 (hasta +0.000), bajan 1 (hasta -0.057), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/fin/shear-max: suben 1 (hasta +0.000, medianera-centradoras/M 0.027 → 0.027), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/fin/stirrup-legs-spacing: suben 0 (hasta +0.000), bajan 1 (hasta -0.005), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/fin/stirrup-spacing-max: suben 1 (hasta +0.006, medianera-centradoras/M 0.986 → 0.992), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/fin/sup-bar-spacing: suben 0 (hasta +0.000), bajan 1 (hasta -0.003), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/fin/sup-bending: suben 3 (hasta +0.005, medianera-centradoras/M 0.176 → 0.181), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · centradora-P#/fin/sup-cracking: suben 1 (hasta +0.005, medianera-centradoras/M 0.192 → 0.197), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/inicio/rho-w-min: suben 0 (hasta +0.000), bajan 1 (hasta -0.412), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/inicio/shear: suben 3 (hasta +0.835, medianera-centradoras/M 0.132 → 0.967), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · centradora-P#/inicio/shear-max: suben 3 (hasta +0.325, medianera-centradoras/M 0.027 → 0.352), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · centradora-P#/inicio/stirrup-legs-spacing: suben 0 (hasta +0.000), bajan 1 (hasta -0.005), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/inicio/stirrup-spacing-max: suben 1 (hasta +0.006, medianera-centradoras/M 0.986 → 0.992), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/inicio/sup-bar-spacing: suben 0 (hasta +0.000), bajan 1 (hasta -0.003), nuevas 0, ya no están 0, iguales 2
+  · centradora-P#/inicio/sup-bending: suben 3 (hasta +0.020, medianera-centradoras/M 0.705 → 0.725), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · centradora-P#/inicio/sup-cracking: suben 3 (hasta +0.025, medianera-centradoras/M 0.775 → 0.800), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · comun:tirante-vuelo: suben 1 (hasta +0.029, nucleo-comun/U 0.332 → 0.361), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · cuantia-min-transversal: suben 0 (hasta +0.000), bajan 1 (hasta -0.024), nuevas 0, ya no están 0, iguales 10
+  · separacion-transversal: suben 0 (hasta +0.000), bajan 1 (hasta -0.417), nuevas 0, ya no están 0, iguales 10
+
+== ZT2, la cimentación en el cálculo
+  · T#:tirante-derecha: suben 6 (hasta +0.028, te/M 0.322 → 0.350), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 1
+  · T#:tirante-izquierda: suben 6 (hasta +0.014, pilar-en-muro/M 0.157 → 0.171), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · comun:tirante-vuelo: suben 1 (hasta +0.293, nucleo-comun/U 3.375 → 3.669), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · punzonamiento: suben 19 (hasta +0.006, medianera-articulada/P1 0.059 → 0.066), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+  · transversal-P#: suben 2 (hasta +0.006, medianera-combinada/ZC1 0.072 → 0.078), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 0
+
+== AE, el acero
+  · LTB: suben 2 (hasta +0.021, edificio-acero-escrito/S4/P1 0.142 → 0.163), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 46
+  · int#: suben 4 (hasta +0.022, edificio-acero-escrito/S4/P1 0.633 → 0.655), bajan 0 (hasta 0.000), nuevas 0, ya no están 0, iguales 116
+
+== LI5, las losas inclinadas
+  losas/dos-aguas-30: armado {"base":{"x-inf":{"diametro":12,"separacion":250},"x-sup":{"diametro":12,"separacion":250},"y-inf":{"diametro":12,"separacion":250},"y-sup":{"diametro":12,"separacion":250}},"refuerzos":[{"armadura":"x-inf","s":[0.65,6],"t":[-0.15,1.742308],"barras":{"diame… → {"base":{"x-inf":{"diametro":12,"separacion":250},"x-sup":{"diametro":12,"separacion":250},"y-inf":{"diametro":12,"separacion":250},"y-sup":{"diametro":12,"separacion":250}},"refuerzos":[{"armadura":"x-inf","s":[5,6],"t":[-0.15,0.796154],"barras":{"diametro…
+  losas/dos-aguas-30-vigas: armado {"base":{"x-inf":{"diametro":12,"separacion":250},"x-sup":{"diametro":12,"separacion":250},"y-inf":{"diametro":12,"separacion":250},"y-sup":{"diametro":12,"separacion":250}},"refuerzos":[{"armadura":"x-sup","s":[3.95,6],"t":[-0.15,12.15],"barras":{"diametro… → {"base":{"x-inf":{"diametro":12,"separacion":250},"x-sup":{"diametro":12,"separacion":250},"y-inf":{"diametro":12,"separacion":250},"y-sup":{"diametro":12,"separacion":250}},"refuerzos":[{"armadura":"x-sup","s":[4.45,6],"t":[4.580769,7.419231],"barras":{"di…
+  · x-inf/as-max: suben 1 (hasta +0.017, losas/dos-aguas-30 0.045 → 0.062), bajan 1 (hasta -0.017), nuevas 2, ya no están 4, iguales 23
+  · x-inf/as-min: suben 1 (hasta +0.247, losas/dos-aguas-30 0.668 → 0.915), bajan 1 (hasta -0.247), nuevas 2, ya no están 4, iguales 21
+  · x-inf/bar-spacing-maciza: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 2, ya no están 4, iguales 11
+  · x-inf/bending: suben 2 (hasta +0.265, losas/dos-aguas-30 0.666 → 0.931), bajan 4 (hasta -0.155), nuevas 2, ya no están 4, iguales 17
+  · x-inf/cracking: suben 12 (hasta +0.300, losas/dos-aguas-30 0.660 → 0.960), bajan 3 (hasta -0.440), nuevas 2, ya no están 4, iguales 8
+  · x-sup/as-max: suben 2 (hasta +0.101, losas/dos-aguas-30 0.045 → 0.146), bajan 1 (hasta -0.028), nuevas 2, ya no están 4, iguales 22
+  · x-sup/as-min: suben 1 (hasta +0.210, losas/dos-aguas-30-vigas 0.458 → 0.668), bajan 2 (hasta -0.631), nuevas 2, ya no están 4, iguales 22
+  · x-sup/bar-spacing-maciza: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 2, ya no están 4, iguales 11
+  · x-sup/bending: suben 5 (hasta +0.787, losas/dos-aguas-30 0.105 → 0.892), bajan 1 (hasta -0.140), nuevas 2, ya no están 4, iguales 19
+  · x-sup/cracking: suben 15 (hasta +0.714, losas/dos-aguas-30 0.186 → 0.900), bajan 1 (hasta -0.124), nuevas 2, ya no están 4, iguales 9
+  · x/shear: suben 6 (hasta +0.240, losas/dos-aguas-30-vigas 0.135 → 0.376), bajan 3 (hasta -0.105), nuevas 1, ya no están 6, iguales 20
+  · x/stirrup-legs-spacing: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 10, ya no están 0, iguales 0
+  · y-inf/as-max: suben 0 (hasta +0.000), bajan 2 (hasta -0.017), nuevas 0, ya no están 7, iguales 10
+  · y-inf/as-min: suben 2 (hasta +0.247, losas/dos-aguas-30 0.668 → 0.915), bajan 0 (hasta 0.000), nuevas 0, ya no están 7, iguales 10
+  · y-inf/bar-spacing-maciza: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 0, ya no están 7, iguales 7
+  · y-inf/bending: suben 2 (hasta +0.239, losas/dos-aguas-30 0.523 → 0.762), bajan 1 (hasta -0.474), nuevas 0, ya no están 7, iguales 9
+  · y-inf/cracking: suben 3 (hasta +0.317, losas/dos-aguas-30 0.536 → 0.853), bajan 3 (hasta -0.545), nuevas 0, ya no están 7, iguales 6
+  · y-inf/libre: suben 0 (hasta +0.000), bajan 1 (hasta -0.077), nuevas 0, ya no están 0, iguales 2
+  · y-sup/as-max: suben 2 (hasta +0.063, losas/dos-aguas-30 0.045 → 0.108), bajan 0 (hasta 0.000), nuevas 0, ya no están 7, iguales 10
+  · y-sup/as-min: suben 0 (hasta +0.000), bajan 2 (hasta -0.532), nuevas 0, ya no están 7, iguales 10
+  · y-sup/bar-spacing-maciza: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 0, ya no están 7, iguales 7
+  · y-sup/bending: suben 4 (hasta +0.875, losas/dos-aguas-30 0.094 → 0.969), bajan 0 (hasta 0.000), nuevas 0, ya no están 7, iguales 8
+  · y-sup/cracking: suben 4 (hasta +0.730, losas/dos-aguas-30 0.241 → 0.971), bajan 2 (hasta -0.222), nuevas 0, ya no están 7, iguales 6
+  · y-sup/libre: suben 0 (hasta +0.000), bajan 1 (hasta -0.077), nuevas 0, ya no están 0, iguales 2
+  · y/shear: suben 4 (hasta +0.321, losas/dos-aguas-30-vigas 0.257 → 0.578), bajan 1 (hasta -0.019), nuevas 0, ya no están 9, iguales 12
+  · y/stirrup-legs-spacing: suben 0 (hasta +0.000), bajan 0 (hasta 0.000), nuevas 2, ya no están 0, iguales 0

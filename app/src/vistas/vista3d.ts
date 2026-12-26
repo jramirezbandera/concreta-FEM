@@ -1468,6 +1468,7 @@ export class Vista3D extends Vista {
       const [baseB, baseTB, plB, plTB, acB] = [base.map(bytes), baseT.map(bytes), porPlanta.map(bytes), porPlantaT.map(bytes), bytes(acento)];
       SELECCION_SOLIDO.value.set(acB[0]! / 255, acB[1]! / 255, acB[2]! / 255);
       const [casB, casTB] = [bytes(rgb(c.caseton)), bytes(tenue(rgb(c.caseton)))];
+      const [chaB, chaTB] = [bytes(rgb(c.acero)), bytes(tenue(rgb(c.acero)))];
       const planta = this.color === "planta";
       // VC3: con las clases de la comprobación, cada triángulo de una parte del color de su clase y lo demás, tenue
       const cl = this.clasesSol && this.clasesSol.clase.length === x.objeto.length ? this.clasesSol : null;
@@ -1478,7 +1479,7 @@ export class Vista3D extends Vista {
         const p = x.planta[t]!;
         const fuera = ia >= 0 && p !== ia;
         const k = cl ? cl.clase[t]! : 0;
-        const cc = elegido[o] ? acB : k ? (fuera ? clTB[k - 1]! : clB[k - 1]!) : cl ? baseTB[o]! : x.caseton[t] ? (fuera ? casTB : casB) : planta && x.objetos[o]!.tipo !== "apoyo" ? (fuera ? plTB[p]! : plB[p]!) : fuera ? baseTB[o]! : baseB[o]!;
+        const cc = elegido[o] ? acB : k ? (fuera ? clTB[k - 1]! : clB[k - 1]!) : cl ? baseTB[o]! : x.caseton[t] === 2 ? (fuera ? chaTB : chaB) : x.caseton[t] ? (fuera ? casTB : casB) : planta && x.objetos[o]!.tipo !== "apoyo" ? (fuera ? plTB[p]! : plB[p]!) : fuera ? baseTB[o]! : baseB[o]!;
         for (let v = 0; v < 9; v += 3) {
           C[9 * t + v] = cc[0]!;
           C[9 * t + v + 1] = cc[1]!;

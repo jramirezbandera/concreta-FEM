@@ -54,6 +54,7 @@ export const ESTILOS: Record<Estilo, Pintura> = {
   "zona-viento-presion": { fill: "#fbe3da", stroke: "#c96f4a", sw: 1 },
   "zona-viento-succion": { fill: "#dce9f7", stroke: "#4f7fb5", sw: 1 },
   "pano-viguetas": { stroke: "#b49a68", sw: 1 },
+  "chapa-nervio": { stroke: "#a3b1c2", sw: 0.8 },
   nervio: { stroke: "#94aa72", sw: 0.8 },
   "forjado-direccion": { stroke: "#3f5a40", sw: 1.6 },
   "forjado-pendiente": { stroke: "#b45309", sw: 2.4 },

@@ -330,7 +330,7 @@ export function vistaArmado(r: ResultadosRender, planta: string, armadura: Armad
   }
   const ordenados = extremos.sort((a, b) => b.valor - a.valor || ((a.objeto ?? "") < (b.objeto ?? "") ? -1 : (a.objeto ?? "") > (b.objeto ?? "") ? 1 : 0));
   const paños = pl.enPlanta(pl.f.panos);
-  if (paños.length) notas.push(`Los paños (${paños.map((p) => p.id).join(", ")}) no llevan franjas: sus viguetas, con «fem consultar pieza».`);
+  if (paños.length) notas.push(`Los forjados unidireccionales (${paños.map((p) => p.id).join(", ")}) no llevan franjas: sus viguetas, con «fem consultar pieza».`);
   if (!m.franjas.length) notas.push("La planta no tiene losas macizas ni reticulares: no hay franjas.");
   const mayor = m.franjas.flatMap((f) => f.tramos).reduce<TramoArmado | null>((a, t) => (t.v > (a?.v ?? 0) ? t : a), null);
   if (mayor) notas.push(`Mayor: ${rotulo(mayor.v)} ${u} en ${mayor.franja} (${mayor.comb}).`);

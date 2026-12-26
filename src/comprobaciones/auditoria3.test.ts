@@ -176,7 +176,8 @@ function sint(ps: P[], cargas: number[][]): DemandasCombinada {
 const D0 = { fck: 25, fyk: 500, recubrimiento: 50, pesoEspecifico: 18, rozamiento: 0.5, tierras: 0, balasto: 30000, tensionAdmisible: 250 };
 const INF = { x: { diametro: 20, separacion: 150 }, y: { diametro: 16, separacion: 200 } };
 const SUP = { diametro: 20, separacion: 150 };
-const FYD = 500 / 1.15;
+// El acero de un tirante, a 400 N/mm² como mucho (EHE-08 40.2)
+const FYD = 400;
 
 describe("A3-4: la banda transversal de la combinada", () => {
   const N = 1800;
@@ -384,7 +385,7 @@ describe("A3-5 y A3-9: las centradoras que no se pueden dar por comprobadas", ()
 
 describe("A3-8: la cuantía del punzonamiento de la zapata aislada", () => {
   it("es √(ρx·ρy): con parrillas distintas, vRd,c a mano; con las dos iguales, lo de siempre", () => {
-    const base = { ...isolatedFootingDefaults, title: "", tipo: "centrada", B: 3, L: 3, h: 0.5, bc: 0.4, hc: 0.4, sigma_adm: 200, fck: 25, fyk: 500, vigaX: false, vigaY: false, supLleva: false, N: 1800, Mx: 0, My: 0, loadsAreFactored: true, H: 0 } as never as Parameters<typeof calcIsolatedFooting>[0];
+    const base = { ...isolatedFootingDefaults, title: "", tipo: "centrada", B: 3, L: 3, h: 0.5, bc: 0.4, hc: 0.4, sigma_adm: 200, fck: 25, fyk: 500, vigaX: false, vigaY: false, supLleva: false, N: 1800, Mx: 0, My: 0, loadsAreFactored: true, Hx: 0, Hy: 0 } as never as Parameters<typeof calcIsolatedFooting>[0];
     const As = (phi: number, s: number) => ((Math.PI * phi * phi) / 4 / s) * 1000;
     for (const [px, sx, py, sy] of [[16, 200, 16, 200], [20, 125, 12, 200], [25, 100, 12, 300]] as const) {
       const r = calcIsolatedFooting({ ...base, phi_x: px, s_x: sx, phi_y: py, s_y: sy });

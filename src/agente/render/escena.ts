@@ -40,6 +40,7 @@ export type Estilo =
   | "zona-viento-presion"
   | "zona-viento-succion"
   | "pano-viguetas"
+  | "chapa-nervio"
   /** Los ejes de los nervios de un reticular, en su zona aligerada (por su punto de paso). */
   | "nervio"
   /** La dirección de una losa (eje 1) o de los nervios de un reticular: flechas dobles en su rótulo. */
@@ -462,8 +463,11 @@ export function momento2D(P: Vec2, giro: number, enPlano: Vec2, estilo: Estilo, 
   return out;
 }
 
-/** Tramos de las rectas paralelas a `d` separadas `paso` que caen dentro de unos anillos (par-impar). */
-export function rayado(anillos: readonly (readonly Vec2[])[], d: Vec2, paso: number): [Vec2, Vec2][] {
+/**
+ * Tramos de las rectas paralelas a `d` separadas `paso` que caen dentro de unos anillos (par-impar). Una pasa
+ * por el origen del plano o, con `borde`, a esa distancia del borde de los anillos (a la derecha de `d`).
+ */
+export function rayado(anillos: readonly (readonly Vec2[])[], d: Vec2, paso: number, borde?: number): [Vec2, Vec2][] {
   // En ejes (u a lo largo de d, v perpendicular): las rectas son v = cte
   const n: Vec2 = [-d[1], d[0]];
   const giro = (q: Vec2): Vec2 => [q[0] * d[0] + q[1] * d[1], q[0] * n[0] + q[1] * n[1]];
@@ -472,9 +476,10 @@ export function rayado(anillos: readonly (readonly Vec2[])[], d: Vec2, paso: num
   // La caja de todos los anillos: una banda de isovalores puede tener varios separados
   const [, v0, , v1] = cajaDe(a.flat());
   const r: [Vec2, Vec2][] = [];
-  const primero = Math.ceil(v0 / paso + 1e-9);
-  for (let k = primero; k * paso < v1 - 1e-9; k++) {
-    const v = k * paso;
+  const o = borde === undefined ? 0 : v0 + borde;
+  const primero = Math.ceil((v0 - o) / paso + 1e-9);
+  for (let k = primero; o + k * paso < v1 - 1e-9; k++) {
+    const v = o + k * paso;
     for (const [u0, u1] of intervalosHorizontales(a, v)) r.push([vuelta(u0, v), vuelta(u1, v)]);
   }
   return r;

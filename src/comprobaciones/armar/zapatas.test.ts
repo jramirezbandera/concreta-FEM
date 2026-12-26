@@ -71,9 +71,12 @@ describe("CO5: proponer una zapata", () => {
 
   it("rígidas por defecto: el canto sube hasta vuelo ≤ 2h; con zapatasRigidas false, el menor que cumple", () => {
     const D = sintetica(GEO, ELU, { cx: 0.5, cy: 0.3 });
-    const flex = datosZapata(25, { recubrimientoZapatas: 50, zapatasRigidas: false }, { tensionAdmisible: 200, tierras: 0.5 });
-    expect(DATOS.rigidas).toBe(true);
-    const r = proponerZapata(D, {}, DATOS);
+    // (con 150 kPa: con 200, la menor que cumple ya es rígida)
+    const terreno = { tensionAdmisible: 150, tierras: 0.5 };
+    const flex = datosZapata(25, { recubrimientoZapatas: 50, zapatasRigidas: false }, terreno);
+    const rigidas = datosZapata(25, { recubrimientoZapatas: 50 }, terreno);
+    expect(rigidas.rigidas).toBe(true);
+    const r = proponerZapata(D, {}, rigidas);
     const f = proponerZapata(D, {}, flex);
     expect(r.comprobacion.rigida).toBe(true);
     expect(r.zapata!.h).toBeGreaterThanOrEqual((r.zapata!.B - 0.5) / 4 - 1e-9);
@@ -82,7 +85,7 @@ describe("CO5: proponer una zapata", () => {
     expect(f.comprobacion.rigida).toBe(false);
     expect(r.zapata!.h).toBeGreaterThan(f.zapata!.h);
     // La de esquina sin centradoras vuela más de 2·2,00 m: se propone flexible, con su aviso
-    const e = proponerZapata(D, { linderos: ["+x", "-y"] }, DATOS);
+    const e = proponerZapata(D, { linderos: ["+x", "-y"] }, rigidas);
     expect(e.zapata).not.toBeNull();
     expect(e.aviso).toMatch(/rígida/);
     expect(e.comprobacion.rigida).toBe(false);

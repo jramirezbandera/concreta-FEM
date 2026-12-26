@@ -1,6 +1,6 @@
 // Isolated footing — sigma_adm input + stress distribution classification
 //
-// Loads: single set {N, Mx, My, H} + global toggle mayoradas/sin_mayorar + γ.
+// Loads: single set {N, Mx, My, Hx, Hy} + global toggle mayoradas/sin_mayorar + γ.
 //   SLS  → bearing & distribution
 //   ELU  → overturning, sliding, armado
 //
@@ -51,13 +51,21 @@ export interface VigaCentradoraResult {
   luz: number;
   /** kN — descarga al pilar interior en servicio, ΔN = (R·e − M)/ℓ con N completo. */
   dN_sls: number;
-  /** kN — cortante de cálculo de la viga (constante entre zapatas) = ΔN en ELU. */
+  /** kN — cortante de cálculo MÁXIMO: en la cara interior del pilar, donde el
+   *  terreno aún no ha compensado su carga. */
   Vd: number;
-  /** kNm — flector de cálculo en la cara interior de la zapata, Vd·(ℓ − (B − bc/2)). */
+  /** kN — cortante de cálculo entre zapatas, constante = ΔN en ELU. */
+  VdVano: number;
+  /** kNm — flector de cálculo MÁXIMO: dentro de la zapata, donde se anula el
+   *  cortante, o en la cara del pilar si su momento supera a R·e. */
   Md: number;
+  /** kNm — flector en la cara interior de la zapata, ΔN·(ℓ − (B − bc/2)). */
+  MdCara: number;
+  /** kNm — el mayor flector del signo contrario al de Md; 0 si no lo hay. */
+  MdContrario: number;
   /** m — distancia del eje del pilar a la cara interior de la zapata. */
   dCara: number;
-  /** Cara traccionada de la viga: arriba si la viga tira del pilar interior (ΔN > 0). */
+  /** Cara traccionada por Md: arriba si la viga tira del pilar interior (ΔN > 0). */
   traccion: 'superior' | 'inferior';
 }
 
@@ -72,8 +80,12 @@ export interface IsolatedFootingResult {
   punchingPosition: PunchingPosition;
 
   // ── Cargas derivadas ──
-  N_sls: number; Mx_sls: number; My_sls: number; H_sls: number;
-  N_elu: number; Mx_elu: number; My_elu: number; H_elu: number;
+  N_sls: number; Mx_sls: number; My_sls: number;
+  N_elu: number; Mx_elu: number; My_elu: number;
+  /** kN — cortantes en la base del pilar, en valor absoluto (el sentido se
+   *  toma el más desfavorable). H es la resultante √(Hx² + Hy²): la del deslizamiento. */
+  Hx_sls: number; Hy_sls: number; H_sls: number;
+  Hx_elu: number; Hy_elu: number; H_elu: number;
   /** kN — reacción del terreno debida a las cargas (sin peso propio). = N sin vigas. */
   R_sls: number; R_elu: number;
 
@@ -104,8 +116,6 @@ export interface IsolatedFootingResult {
   qb: number;
   /** m — lados del cimiento equivalente: B − 2·eB, o el lado real si e < lado/20. */
   B_eq: number; L_eq: number;
-  /** Dirección en la que se ha supuesto H para la presión del terreno (la peor). */
-  H_dir: 'x' | 'y' | null;
   bearing_check: { utilization: number; status: 'ok' | 'warn' | 'fail' };
 
   // ── Estabilidad ──
@@ -115,8 +125,13 @@ export interface IsolatedFootingResult {
   Rd_slide: number; FS_sliding: number;
 
   // ── ELU armado ──
-  sigma_Ed_uniform: number;
-  /** m — resultante ELU (sin peso propio) respecto al c.d.g., CON SIGNO: centra el bloque de Meyerhof. */
+  /** Presión neta de cálculo (kPa, sin peso propio) a lo largo de x (m), media en
+   *  el ancho L, con el sentido del cortante que más arma pide en x. Vacía si la
+   *  resultante sale de la zapata. */
+  leyEd_x: { x: number; sigma: number }[];
+  /** kPa — el máximo de `leyEd_x`. */
+  sigma_Ed_max: number;
+  /** m — resultante ELU (sin peso propio) de esa ley respecto al c.d.g., CON SIGNO. */
   exE_elu: number; eyE_elu: number;
   /** ¿Vuelan como ménsula las barras de cada dirección? No las paralelas a la única viga centradora. */
   mensulaX: boolean; mensulaY: boolean;
@@ -169,6 +184,8 @@ const FS_VUELCO_MIN = 2.0;   // CTE DB-SE-C tabla 2.1 (vuelco): 1,8/0,9 sobre ca
 const FS_SLIDE_MIN = 1.5;    // CTE DB-SE-C tabla 2.1 (deslizamiento): γR = 1,5 con γF = 1
 /** CE Anejo 19 §9.8.2.1(1): diámetro mínimo de la armadura principal de una zapata. */
 const PHI_MIN_ZAPATA = 12;
+/** N/mm² — tope de la armadura de los tirantes, EHE-08 40.2. */
+const FYD_TIRANTE_MAX = 400;
 const NR_MAX_ITER = 50;
 const NR_TOL = 1e-7;         // dimensionless residuals (/N) tolerance
 /** kNm/m — por debajo no se rotula la tracción superior (ruido del muestreo). */
@@ -179,20 +196,20 @@ const ALPHA_CT_PL = 0.8;
 const EMPTY: IsolatedFootingResult = {
   valid: false,
   tipo: 'centrada', cx_pilar: 0, cy_pilar: 0, punchingPosition: 'interior',
-  N_sls: 0, Mx_sls: 0, My_sls: 0, H_sls: 0,
-  N_elu: 0, Mx_elu: 0, My_elu: 0, H_elu: 0,
+  N_sls: 0, Mx_sls: 0, My_sls: 0, Hx_sls: 0, Hy_sls: 0, H_sls: 0,
+  N_elu: 0, Mx_elu: 0, My_elu: 0, Hx_elu: 0, Hy_elu: 0, H_elu: 0,
   R_sls: 0, R_elu: 0,
   vigaX: null, vigaY: null,
   ex_sls: 0, ey_sls: 0, exR_sls: 0, eyR_sls: 0, ex_over_B6: 0, ey_over_L6: 0,
   distributionType: 'trapezoidal',
   sigma_max: 0, sigma_min: 0, loaded_area_fraction: 0, planoSls: null,
-  qb: 0, B_eq: 0, L_eq: 0, H_dir: null,
+  qb: 0, B_eq: 0, L_eq: 0,
   bearing_check: { utilization: 0, status: 'ok' },
   W_footing: 0, W_soil: 0,
   M_stab_x: 0, M_dest_x: 0, FS_overturn_x: 0,
   M_stab_y: 0, M_dest_y: 0, FS_overturn_y: 0,
   Rd_slide: 0, FS_sliding: 0,
-  sigma_Ed_uniform: 0, exE_elu: 0, eyE_elu: 0, mensulaX: true, mensulaY: true,
+  leyEd_x: [], sigma_Ed_max: 0, exE_elu: 0, eyE_elu: 0, mensulaX: true, mensulaY: true,
   d_x: 0, d_y: 0, isRigid: false, v_max: 0,
   ax: 0, ay: 0, vuelos: { xNeg: 0, xPos: 0, yNeg: 0, yPos: 0 }, ell_x: 0, ell_y: 0,
   MEd_x: 0, MEd_y: 0, Td_x: 0, Td_y: 0,
@@ -209,19 +226,57 @@ function invalid(msg: string): IsolatedFootingResult {
   return { ...EMPTY, error: msg };
 }
 
+/**
+ * Aviso que acompaña al deslizamiento y al vuelco cuando hay cortante: el motor
+ * no combina, y la hipótesis peor para estas dos es la de axil mínimo.
+ */
+export const AVISO_AXIL_MINIMO =
+  'El vuelco y el deslizamiento se comprueban con el axil N introducido. Si Hx o Hy proceden del viento o del sismo, compruebe también la hipótesis de axil mínimo: la carga permanente sola, sin sobrecarga de uso ni nieve, con los cortantes de esa misma combinación. Con menos axil bajan el rozamiento y el momento estabilizador.';
+
+/**
+ * Los momentos del cortante que cargan el terreno: «el momento Hx·h», «el
+ * momento Hy·h», «los momentos Hx·h y Hy·h» o '' si no hay ninguno. En una
+ * dirección con viga centradora el momento es de la viga, no del terreno.
+ */
+export function momentosCortante(r: Pick<IsolatedFootingResult, 'Hx_sls' | 'Hy_sls' | 'vigaX' | 'vigaY'>): string {
+  const x = r.Hx_sls > 0 && !r.vigaX, y = r.Hy_sls > 0 && !r.vigaY;
+  return x && y ? 'los momentos Hx·h y Hy·h' : x ? 'el momento Hx·h' : y ? 'el momento Hy·h' : '';
+}
+
+// ── Cortante de las obras de antes ───────────────────────────────────────────
+/**
+ * Hasta el 2026-12-10 la zapata pedía un solo cortante `H`, sin dirección, y
+ * el motor lo probaba en x y en y. Desde entonces pide Hx y Hy, que es lo que
+ * da el análisis de la estructura. Una obra, un enlace o una pieza del anejo
+ * de antes trae `H` y no trae Hx ni Hy (o los trae a cero, de los valores por
+ * defecto): se lee como Hx = H, Hy = 0. Siempre devuelve el objeto sin `H`.
+ */
+export function migrarCortante<T extends Partial<Pick<IsolatedFootingInputs, 'Hx' | 'Hy'>>>(
+  inp: T & { H?: unknown },
+): Omit<T, 'H'> & Pick<IsolatedFootingInputs, 'Hx' | 'Hy'> {
+  const { H, ...resto } = inp;
+  const Hx = Number.isFinite(resto.Hx) ? (resto.Hx as number) : 0;
+  const Hy = Number.isFinite(resto.Hy) ? (resto.Hy as number) : 0;
+  const viejo = typeof H === 'number' && Number.isFinite(H) && H !== 0 && Hx === 0 && Hy === 0;
+  return { ...resto, Hx: viejo ? (H as number) : Hx, Hy };
+}
+
 // ── Derive SLS / ELU loads from single input set + toggle ────────────────────
 function deriveLoads(inp: IsolatedFootingInputs) {
   const f = inp.loadFactor;
   const factored = inp.loadsAreFactored;
+  // El sentido del cortante no se pide: se toma el que más carga (ver momentosBase).
+  const Hx = Math.abs(inp.Hx), Hy = Math.abs(inp.Hy);
+  const H = Math.hypot(Hx, Hy);
   if (factored) {
     return {
-      N_sls: inp.N / f, Mx_sls: inp.Mx / f, My_sls: inp.My / f, H_sls: inp.H / f,
-      N_elu: inp.N,     Mx_elu: inp.Mx,     My_elu: inp.My,     H_elu: inp.H,
+      N_sls: inp.N / f, Mx_sls: inp.Mx / f, My_sls: inp.My / f, Hx_sls: Hx / f, Hy_sls: Hy / f, H_sls: H / f,
+      N_elu: inp.N,     Mx_elu: inp.Mx,     My_elu: inp.My,     Hx_elu: Hx,     Hy_elu: Hy,     H_elu: H,
     };
   }
   return {
-    N_sls: inp.N,     Mx_sls: inp.Mx,     My_sls: inp.My,     H_sls: inp.H,
-    N_elu: inp.N * f, Mx_elu: inp.Mx * f, My_elu: inp.My * f, H_elu: inp.H * f,
+    N_sls: inp.N,     Mx_sls: inp.Mx,     My_sls: inp.My,     Hx_sls: Hx,     Hy_sls: Hy,     H_sls: H,
+    N_elu: inp.N * f, Mx_elu: inp.Mx * f, My_elu: inp.My * f, Hx_elu: Hx * f, Hy_elu: Hy * f, H_elu: H * f,
   };
 }
 
@@ -286,6 +341,52 @@ function classifyDistribution(ex: number, ey: number, B: number, L: number): Dis
   return 'bitriangular_biaxial';
 }
 
+/**
+ * Resultante y momentos (ΣF, Σσ·y, Σσ·x) de la ley σ = a + bx·x + by·y, sólo
+ * donde σ ≥ 0, sobre el rectángulo [x0, x1] × [y0, y1]. EXACTA: la región
+ * apoyada es el rectángulo recortado por una recta —un polígono convexo—, y σ,
+ * σ·x y σ·y son polinomios de grado ≤ 2, que la cuadratura de los puntos medios
+ * de los lados integra sin error en cada triángulo. Antes se sumaba sobre una
+ * malla de 16 × 16 celdas y σmax salía entre un 0,7 y un 2 % por encima de la
+ * solución cerrada del triángulo de esquina.
+ */
+function integraRect(
+  { a, bx, by }: PlanoPresiones, x0: number, x1: number, y0: number, y1: number,
+): { F: number; Mx: number; My: number; A_loaded: number } {
+  if (!(x1 > x0) || !(y1 > y0)) return { F: 0, Mx: 0, My: 0, A_loaded: 0 };
+  // Parche de Concreta FEM, por velocidad: el polígono, en dos vectores que se reutilizan, y no en arrays de
+  // pares nuevos en cada llamada. Las mismas cuentas en el mismo orden.
+  let n = 0;
+  for (let i = 0; i < 4; i++) {
+    const Px = i === 0 || i === 3 ? x0 : x1, Py = i < 2 ? y0 : y1;
+    const Qx = i === 0 || i === 1 ? x1 : x0, Qy = i === 1 || i === 2 ? y1 : y0;
+    const fp = a + bx * Px + by * Py, fq = a + bx * Qx + by * Qy;
+    if (fp >= 0) { poliX[n] = Px; poliY[n++] = Py; }
+    if ((fp >= 0) !== (fq >= 0)) {
+      const t = fp / (fp - fq);
+      poliX[n] = Px + t * (Qx - Px); poliY[n++] = Py + t * (Qy - Py);
+    }
+  }
+  let F = 0, Mx = 0, My = 0, A_loaded = 0;
+  const xa = poliX[0], ya = poliY[0];
+  for (let i = 1; i < n - 1; i++) {
+    const xb = poliX[i], yb = poliY[i], xc = poliX[i + 1], yc = poliY[i + 1];
+    const area = Math.abs((xb - xa) * (yc - ya) - (xc - xa) * (yb - ya)) / 2;
+    const w = area / 3;
+    let mx = (xa + xb) / 2, my = (ya + yb) / 2;
+    let sg = a + bx * mx + by * my;
+    F += sg * w; Mx += sg * my * w; My += sg * mx * w;
+    mx = (xb + xc) / 2; my = (yb + yc) / 2;
+    sg = a + bx * mx + by * my;
+    F += sg * w; Mx += sg * my * w; My += sg * mx * w;
+    mx = (xc + xa) / 2; my = (yc + ya) / 2;
+    sg = a + bx * mx + by * my;
+    F += sg * w; Mx += sg * my * w; My += sg * mx * w;
+    A_loaded += area;
+  }
+  return { F, Mx, My, A_loaded };
+}
+
 // ── Newton-Raphson for biaxial bitriangular ──────────────────────────────────
 // Linear pressure: σ(x, y) = a + bx·x + by·y over the loaded region (σ ≥ 0).
 // Three unknowns (a, bx, by), three equilibrium residuals (N, Mx, My).
@@ -312,40 +413,8 @@ function solveBiaxialNR(
   const Mx = Math.abs(Mx_app);
   const My = Math.abs(My_app);
 
-  // (ΣF, ΣMx, ΣMy) sobre la región apoyada para un plano (a, bx, by). EXACTA:
-  // la región σ ≥ 0 es el rectángulo recortado por una recta —un polígono
-  // convexo—, y σ, σ·x y σ·y son polinomios de grado ≤ 2, que la cuadratura de
-  // los puntos medios de los lados integra sin error en cada triángulo. Antes
-  // se sumaba sobre una malla de 16 × 16 celdas y σmax salía entre un 0,7 y un
-  // 2 % por encima de la solución cerrada del triángulo de esquina.
-  function integrate(a: number, bx: number, by: number) {
-    const f = (x: number, y: number) => a + bx * x + by * y;
-    const rect: Array<[number, number]> = [[-B / 2, -L / 2], [B / 2, -L / 2], [B / 2, L / 2], [-B / 2, L / 2]];
-    const poli: Array<[number, number]> = [];
-    for (let i = 0; i < 4; i++) {
-      const P = rect[i], Q = rect[(i + 1) % 4];
-      const fp = f(P[0], P[1]), fq = f(Q[0], Q[1]);
-      if (fp >= 0) poli.push(P);
-      if ((fp >= 0) !== (fq >= 0)) {
-        const t = fp / (fp - fq);
-        poli.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]);
-      }
-    }
-    let F = 0, Mx_int = 0, My_int = 0, A_loaded = 0;
-    for (let i = 1; i < poli.length - 1; i++) {
-      const [x0, y0] = poli[0], [x1, y1] = poli[i], [x2, y2] = poli[i + 1];
-      const area = Math.abs((x1 - x0) * (y2 - y0) - (x2 - x0) * (y1 - y0)) / 2;
-      const w = area / 3;
-      for (const [mx, my] of [[(x0 + x1) / 2, (y0 + y1) / 2], [(x1 + x2) / 2, (y1 + y2) / 2], [(x2 + x0) / 2, (y2 + y0) / 2]]) {
-        const sg = f(mx, my);
-        F      += sg * w;
-        Mx_int += sg * my * w;   // moment about x-axis
-        My_int += sg * mx * w;   // moment about y-axis
-      }
-      A_loaded += area;
-    }
-    return { F, Mx: Mx_int, My: My_int, A_loaded };
-  }
+  const integrate = (a: number, bx: number, by: number) =>
+    integraRect({ a, bx, by }, -B / 2, B / 2, -L / 2, L / 2);
 
   // Initial guess: assume full contact trapezoid
   const A = B * L;
@@ -484,7 +553,7 @@ function solveStress(
   };
 }
 
-// ── Ley lineal de presiones (para el despegue) ───────────────────────────────
+// ── Ley lineal de presiones (terreno, armado y despegue) ───────────────────────────────
 // σ(x, y) = max(0, a + bx·x + by·y) con la resultante V en (ex, ey) CON SIGNO.
 // Devuelve null si la resultante sale de la zapata (vuelco).
 export type PlanoPresiones = { a: number; bx: number; by: number };
@@ -595,41 +664,76 @@ function flectorSuperior(
 /** Los puntos de `flectorSuperior` (parche de Concreta FEM). */
 const flectorT = new Float64Array(160), flectorP = new Float64Array(160), flectorFijo = new Float64Array(60);
 
-// ── Vuelos con un bloque de presión uniforme (Meyerhof) ─────────────────────
-// Coordenada local t desde la cara del pilar hacia el borde: el bloque cubre
-// [t1, t2] ∩ [0, vuelo]. Momento y cortante por metro de ancho (σ en kPa).
-interface Vuelo { len: number; t1: number; t2: number }
-
-function vuelo(cara: number, borde: number, blq1: number, blq2: number): Vuelo {
-  const len = Math.abs(borde - cara);
-  const s = borde >= cara ? 1 : -1;
-  // Pasar el bloque a coordenada t = s·(x − cara).
-  const a = s * (blq1 - cara), b = s * (blq2 - cara);
-  const t1 = Math.max(0, Math.min(a, b));
-  const t2 = Math.min(len, Math.max(a, b));
-  return { len, t1, t2: Math.max(t1, t2) };
+// ── Esfuerzos de armado con la ley lineal ────────────────────────────────────
+// Hasta el 2026-12-25 los vuelos se cargaban con el bloque uniforme de Meyerhof,
+// que es un modelo de HUNDIMIENTO del terreno: con momento pedía hasta un 16 %
+// menos de armadura que la ley lineal de presiones.
+interface LeyElu {
+  /** kN — reacción de las cargas, sin peso propio, y su posición (m) respecto al c.d.g., como mucho en el borde. */
+  R: number; ex: number; ey: number;
+  /** Ley lineal con el peso; null si la resultante sale de la zapata. */
+  plano: PlanoPresiones | null;
+  /** kPa — peso de zapata y tierras, que se descuenta: baja, y no flecta. */
+  q: number;
 }
 
-const momentoVuelo = (v: Vuelo, sigma: number) => (sigma * (v.t2 * v.t2 - v.t1 * v.t1)) / 2;
-const cortanteVuelo = (v: Vuelo, sigma: number, d: number) =>
-  v.t2 > d ? sigma * (v.t2 - Math.max(v.t1, d)) : 0;
+/** Resultante NETA (kN) y su momento (kNm) respecto a la recta `t = eje` de lo
+ *  que hay entre t0 y t1 en la dirección dada, en la franja [w0, w1] del ancho. */
+function netoEntre(
+  ley: LeyElu, dir: 'x' | 'y', eje: number, t0: number, t1: number, w0: number, w1: number,
+): { F: number; M: number } {
+  if (!(t1 > t0)) return { F: 0, M: 0 };
+  if (!ley.plano) {
+    // Vuelco: no hay ley que valga. Toda la carga en su punto, o en el borde.
+    const e = dir === 'x' ? ley.ex : ley.ey;
+    return e >= t0 && e <= t1 ? { F: ley.R, M: ley.R * (e - eje) } : { F: 0, M: 0 };
+  }
+  const r = dir === 'x'
+    ? integraRect(ley.plano, t0, t1, w0, w1)
+    : integraRect(ley.plano, w0, w1, t0, t1);
+  const peso = ley.q * (t1 - t0) * (w1 - w0);
+  return {
+    F: r.F - peso,
+    M: (dir === 'x' ? r.My : r.Mx) - r.F * eje - peso * ((t0 + t1) / 2 - eje),
+  };
+}
+
+interface EsfuerzosVuelo { M: number; V: number; Td: number }
 
 /**
- * Tracción del tirante de un lado (EHE-08 58.4.1.1): Td = R1d·(x1 − 0,25a)/(0,85d),
- * con R1d la resultante de las presiones del eje del pilar al borde y x1 su
- * distancia al eje. Con zapata centrada se reduce al σ·L·B·(B − bc)/(6,8d) clásico.
+ * Lo que pide una ley de presiones en una dirección, el peor de los dos vuelos:
+ * flector en la cara del pilar y cortante a d (por metro de ancho) y tracción
+ * del tirante (EHE-08 58.4.1.1), Td = R1d·(x1 − 0,25a)/(0,85d), con R1d la
+ * resultante del eje del pilar al borde y x1 su distancia al eje. Con zapata
+ * centrada sin momento se reduce al σ·L·B·(B − bc)/(6,8d) clásico.
+ *
+ * Con excentricidad también en la otra dirección, los tres son los de la mitad
+ * más cargada del ancho: la media de todo el ancho los repartiría por igual
+ * entre el lado cargado y el descargado. Td se da para el ancho entero, con esa
+ * mitad en los dos lados.
  */
-function tiranteLado(
-  eje: number, borde: number, blq1: number, blq2: number,
-  sigma: number, anchoTransversal: number, a: number, d_m: number,
-): number {
-  const v = vuelo(eje, borde, blq1, blq2);
-  const largo = v.t2 - v.t1;
-  if (largo <= 0) return 0;
-  const R1d = sigma * anchoTransversal * largo;
-  const x1 = (v.t1 + v.t2) / 2;
-  const brazo = x1 - 0.25 * a;
-  return brazo > 0 ? (R1d * brazo) / (0.85 * d_m) : 0;
+function esfuerzosVuelo(
+  ley: LeyElu, dir: 'x' | 'y', B: number, L: number,
+  eje: number, a: number, d: number,
+): EsfuerzosVuelo {
+  const borde = (dir === 'x' ? B : L) / 2, w = (dir === 'x' ? L : B) / 2;
+  const pend = ley.plano ? (dir === 'x' ? ley.plano.by : ley.plano.bx) : 0;
+  const [w0, w1] = Math.abs(pend) * w < 1e-9 ? [-w, w] : pend > 0 ? [0, w] : [-w, 0];
+  const peor: EsfuerzosVuelo = { M: 0, V: 0, Td: 0 };
+  for (const s of [1, -1]) {
+    const tramo = (desde: number, ref: number, wa: number, wb: number) => {
+      const r = s > 0
+        ? netoEntre(ley, dir, ref, desde, borde, wa, wb)
+        : netoEntre(ley, dir, ref, -borde, desde, wa, wb);
+      return { F: r.F, M: s * r.M };
+    };
+    const cara = eje + (s * a) / 2;
+    peor.M = Math.max(peor.M, tramo(cara, cara, w0, w1).M / (w1 - w0));
+    peor.V = Math.max(peor.V, tramo(cara + s * d, cara, w0, w1).F / (w1 - w0));
+    const medio = tramo(eje, eje, w0, w1);
+    peor.Td = Math.max(peor.Td, ((medio.M - 0.25 * a * medio.F) / (0.85 * d)) * ((2 * w) / (w1 - w0)));
+  }
+  return peor;
 }
 
 /** Ø y separación (múltiplo de 25 mm, entre 100 y 300) que dan al menos As (mm²/m). */
@@ -642,19 +746,15 @@ function proponerBarras(As: number): string {
 }
 
 /**
- * La integral de las esquinas redondeadas del perímetro de punzonamiento (`areaComun`): de cada punto
- * medio θ de [th0, th1], la media altura g del contorno en x = cara + s·a·sen θ (la de `alto`) y cos θ,
- * con las mismas cuentas en el mismo orden. Sólo dependen de la geometría del pilar y de a, no de las
+ * La integral de las esquinas redondeadas del perímetro de punzonamiento (`reaccionDentro`): de cada punto
+ * medio θ de [th0, th1], la x = cara + s·a·sen θ, la media altura g del contorno en ella (la de `alto`) y
+ * cos θ, con las mismas cuentas en el mismo orden. Sólo dependen de la geometría del pilar y de a, no de las
  * cargas, así que se repiten de una llamada a otra: se guardan (parche de Concreta FEM, por velocidad).
  */
 interface PuntosTramo {
   cara: number; s: number; th0: number; th1: number; n: number;
-  /** g y cos θ de cada punto. */
+  /** x, g y cos θ de cada punto. */
   t: Float64Array;
-  /** El mayor g. */
-  gmax: number;
-  /** La suma de `tramo` cuando el bloque abarca entero el contorno en y (no depende de él), con las caras en y para las que se hizo. */
-  libre?: { yn: number; yp: number; suma: number };
 }
 /** Por las caras del pilar según x, y dentro por a. La última geometría, a mano: casi todas las llamadas la repiten. */
 const puntosGuardados = new Map<string, Map<number, PuntosTramo[]>>();
@@ -666,7 +766,7 @@ function puntosTramo(caraXneg: number, caraXpos: number, cara: number, s: 1 | -1
     const clave = `${caraXneg}|${caraXpos}`;
     let g = puntosGuardados.get(clave);
     if (!g) {
-      if (puntosCuenta >= 4096) {
+      if (puntosCuenta >= 2048) {
         puntosGuardados.clear();
         puntosCuenta = 0;
       }
@@ -678,26 +778,40 @@ function puntosTramo(caraXneg: number, caraXpos: number, cara: number, s: 1 | -1
   if (lista) {
     for (const p of lista) if (p.th1 === th1 && p.th0 === th0 && p.cara === cara && p.s === s && p.n === n) return p;
   } else ultimaGeometria.set(a, (lista = []));
-  const t = new Float64Array(2 * n);
-  let gmax = 0;
+  const t = new Float64Array(3 * n);
   for (let i = 0; i < n; i++) {
     const th = th0 + ((i + 0.5) * (th1 - th0)) / n;
     const x = cara + s * a * Math.sin(th);
     const fuera = Math.max(caraXneg - x, x - caraXpos, 0);
-    const g = fuera >= a ? 0 : Math.sqrt(a * a - fuera * fuera);
-    t[2 * i] = g;
-    t[2 * i + 1] = Math.cos(th);
-    if (g > gmax) gmax = g;
+    t[3 * i] = x;
+    t[3 * i + 1] = fuera >= a ? 0 : Math.sqrt(a * a - fuera * fuera);
+    t[3 * i + 2] = Math.cos(th);
   }
-  const p: PuntosTramo = { cara, s, th0, th1, n, t, gmax };
+  const p: PuntosTramo = { cara, s, th0, th1, n, t };
   lista.push(p);
   puntosCuenta++;
   return p;
 }
 
-const cotasPunz = new Float64Array(80);
+/**
+ * Las sumas de los puntos medios de una esquina entera (θ de 0 a π/2): Σ cos θ, Σ cos² θ, Σ sen θ·cos θ,
+ * Σ sen θ·cos² θ y Σ cos³ θ, por Δθ. Con ellas, la integral de una presión lineal dentro de un perímetro
+ * sale sin recorrer sus puntos (parche de Concreta FEM, por velocidad).
+ */
+const SUMAS_ESQUINA = (() => {
+  const n = 256, dth = Math.PI / 2 / n, r = [0, 0, 0, 0, 0];
+  for (let i = 0; i < n; i++) {
+    const c = Math.cos((i + 0.5) * dth), s = Math.sin((i + 0.5) * dth);
+    r[0] += c * dth; r[1] += c * c * dth; r[2] += s * c * dth; r[3] += s * c * c * dth; r[4] += c * c * c * dth;
+  }
+  return r;
+})();
+/** Las cotas de cada perímetro, y el polígono de `integraRect` (parche de Concreta FEM). */
+const cotasPunz = new Float64Array(1 + 4 * 80);
+const poliX = new Float64Array(8), poliY = new Float64Array(8);
 
-export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFootingResult {
+export function calcIsolatedFooting(entrada: IsolatedFootingInputs): IsolatedFootingResult {
+  const inp: IsolatedFootingInputs = migrarCortante(entrada);
   // ── Validation ────────────────────────────────────────────────────────────
   const B  = inp.B, L = inp.L, h = inp.h, bc = inp.bc, hc = inp.hc, Df = inp.Df;
   const cover = inp.cover;
@@ -733,53 +847,68 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   }
 
   // ── Loads ─────────────────────────────────────────────────────────────────
-  const { N_sls, Mx_sls, My_sls, H_sls, N_elu, Mx_elu, My_elu, H_elu } = deriveLoads(inp);
+  const {
+    N_sls, Mx_sls, My_sls, Hx_sls, Hy_sls, H_sls,
+    N_elu, Mx_elu, My_elu, Hx_elu, Hy_elu, H_elu,
+  } = deriveLoads(inp);
 
-  const eqS = equilibrio(N_sls, Mx_sls, My_sls, cx, cy, vigas.x, vigas.y, luzX, luzY);
-  const eqE = equilibrio(N_elu, Mx_elu, My_elu, cx, cy, vigas.x, vigas.y, luzX, luzY);
-  if (eqS.den <= 0 || eqS.R <= 0 || eqE.R <= 0) {
+  // En una dirección con viga centradora el momento del cortante en la base de
+  // la zapata (Hx·h a My, Hy·h a Mx) no va al terreno: lo recoge la viga, así
+  // que entra en su equilibrio. El sentido del cortante no se pide: s = −1
+  // resta del momento del pilar, que es lo que sube R y la descarga ΔN; s = +1
+  // es el contrario, que sólo manda en la viga cuando ΔN cambia de signo (un
+  // momento de pilar mayor que R·e). Hasta el 2026-12-10 ese momento se perdía:
+  // ni terreno ni viga. El armado prueba los dos sentidos (ver `leyesElu`).
+  const equilibrioConCortante = (
+    N: number, Mx: number, My: number, Hx: number, Hy: number, s: 1 | -1,
+  ) => equilibrio(
+    N, vigas.y ? Mx + s * Hy * h : Mx, vigas.x ? My + s * Hx * h : My,
+    cx, cy, vigas.x, vigas.y, luzX, luzY,
+  );
+  const eqS = equilibrioConCortante(N_sls, Mx_sls, My_sls, Hx_sls, Hy_sls, -1);
+  const eqE = equilibrioConCortante(N_elu, Mx_elu, My_elu, Hx_elu, Hy_elu, -1);
+  const eqS_inv = equilibrioConCortante(N_sls, Mx_sls, My_sls, Hx_sls, Hy_sls, 1);
+  const eqE_inv = equilibrioConCortante(N_elu, Mx_elu, My_elu, Hx_elu, Hy_elu, 1);
+  // Los dos sentidos del cortante: si uno de ellos levanta la zapata, la viga
+  // tendría que tirar de ella hacia abajo y no hay equilibrio con el terreno.
+  if (eqS.den <= 0 || eqS.R <= 0 || eqE.R <= 0 || eqS_inv.R <= 0 || eqE_inv.R <= 0) {
     return invalid('Las vigas centradoras no equilibran la zapata: la reacción del terreno saldría nula o negativa');
   }
   const R_sls = eqS.R, R_elu = eqE.R;
+  // La R del otro sentido del cortante, la menor: es la que estabiliza frente
+  // al deslizamiento y al vuelco. Sin viga, o sin cortante en su dirección, es
+  // la misma. Hasta el 2026-12-21 se usaba la mayor, del lado inseguro.
+  const R_sls_min = Math.min(eqS.R, eqS_inv.R);
 
   // ── Self weights ──────────────────────────────────────────────────────────
   const W_footing = GAMMA_C_RC * B * L * h;
   const W_soil = inp.gamma_soil_kN_m3 * Math.max(Df - h, 0) * (B * L - bc * hc);
 
   // ── Presión del terreno (servicio) ────────────────────────────────────────
-  // N, M y H se dan en la base del pilar: en la base de la zapata H añade un
-  // momento H·h. H no tiene dirección, así que se prueba en cada una —en el
-  // sentido que aumenta la excentricidad— y se queda la peor. En una dirección
-  // con viga centradora ese momento es de la viga. Antes H·h entraba en el
-  // vuelco y no en la presión.
+  // N, M, Hx y Hy se dan en la base del pilar: en la base de la zapata cada
+  // cortante añade su momento, Hx·h a My y Hy·h a Mx, los dos a la vez. El
+  // sentido del cortante no se pide: se suma en el que aumenta la
+  // excentricidad. En una dirección con viga centradora ese momento es de la
+  // viga. Hasta el 2026-12-10 había un solo H, que se probaba en x y en y.
   const Ntot_sls = R_sls + W_footing + W_soil;
   const signo = (v: number) => (v < 0 ? -1 : 1);
-  const momentosBase = (My_c: number, Mx_c: number, H: number, dir: 'x' | 'y' | null) => ({
-    My: My_c + (dir === 'x' ? signo(My_c) * Math.abs(H) * h : 0),
-    Mx: Mx_c + (dir === 'y' ? signo(Mx_c) * Math.abs(H) * h : 0),
+  const momentosBase = (My_c: number, Mx_c: number, Hx: number, Hy: number) => ({
+    My: My_c + (vigas.x ? 0 : signo(My_c) * Hx * h),
+    Mx: Mx_c + (vigas.y ? 0 : signo(Mx_c) * Hy * h),
   });
   // CTE DB-SE-C 4.3.1.3: cimiento equivalente B* = B − 2·eB, L* = L − 2·eL
   // (4.2, 4.3) y presión total bruta media qb = V/(B*·L*) (4.4). Con e < lado/20
   // vale la sección real (punto 5).
   const ladoEq = (e: number, lado: number) => (e < lado / 20 ? lado : lado - 2 * e);
-  const casoSls = (dir: 'x' | 'y' | null) => {
-    const m = momentosBase(eqS.My_c, eqS.Mx_c, H_sls, dir);
+  const caso = (() => {
+    const m = momentosBase(eqS.My_c, eqS.Mx_c, Hx_sls, Hy_sls);
     const exR = m.My / Ntot_sls, eyR = m.Mx / Ntot_sls;
     const ex = Math.abs(exR), ey = Math.abs(eyR);
     const st = solveStress(classifyDistribution(ex, ey, B, L), ex, ey, Ntot_sls, B, L);
     const Beq = ladoEq(ex, B), Leq = ladoEq(ey, L);
     const q = st.distributionType === 'overturning_fail' || Beq <= 0 || Leq <= 0 ? Infinity : Ntot_sls / (Beq * Leq);
-    return { dir, exR, eyR, st, Beq, Leq, q };
-  };
-  let caso = casoSls(null);
-  if (Math.abs(H_sls) > 0) {
-    for (const dir of ['x', 'y'] as const) {
-      if (dir === 'x' ? vigas.x : vigas.y) continue;
-      const c = casoSls(dir);
-      if (caso.dir === null || c.q > caso.q || (c.q === caso.q && c.st.sigma_max > caso.st.sigma_max)) caso = c;
-    }
-  }
-  const H_dir = caso.dir;
+    return { exR, eyR, st, Beq, Leq, q };
+  })();
   const exR_sls = caso.exR;
   const eyR_sls = caso.eyR;
   const ex_sls = Math.abs(exR_sls);
@@ -805,47 +934,35 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   // Respecto a cada borde: el axil (con las descargas de las vigas de la otra
   // dirección, que pasan por la línea del pilar) estabiliza con su brazo REAL
   // hasta ese borde —en medianera, bc/2 hasta el lindero—, el peso con B/2; el
-  // momento que empuja hacia ese borde y H·h desestabilizan. Se toma el peor
+  // momento que empuja hacia ese borde y el cortante de esa dirección por el
+  // canto (Hx·h en x, Hy·h en y) desestabilizan. Se toma el peor
   // borde. En una dirección con viga centradora no hay vuelco: lo impide la viga.
   // Convention: FS_overturn_x = tipping in x direction (about y-axis edge).
   const W_tot = W_footing + W_soil;
-  const vuelcoDir = (M: number, c: number, semi: number) => {
+  const vuelcoDir = (M: number, H: number, c: number, semi: number) => {
     let peor = { stab: 0, dest: 0, FS: Infinity };
     for (const s of [1, -1]) {
-      const dest = Math.max(s * M, 0) + Math.abs(H_sls) * h;
+      const dest = Math.max(s * M, 0) + H * h;
       if (dest <= 0) continue;
-      const stab = R_sls * (semi - s * c) + W_tot * semi;
+      const stab = R_sls_min * (semi - s * c) + W_tot * semi;
       const FS = stab / dest;
       if (FS < peor.FS) peor = { stab, dest, FS };
     }
     return peor;
   };
-  const vx_ = vigas.x ? { stab: 0, dest: 0, FS: Infinity } : vuelcoDir(My_sls, cx, B / 2);
-  const vy_ = vigas.y ? { stab: 0, dest: 0, FS: Infinity } : vuelcoDir(Mx_sls, cy, L / 2);
+  const vx_ = vigas.x ? { stab: 0, dest: 0, FS: Infinity } : vuelcoDir(My_sls, Hx_sls, cx, B / 2);
+  const vy_ = vigas.y ? { stab: 0, dest: 0, FS: Infinity } : vuelcoDir(Mx_sls, Hy_sls, cy, L / 2);
   const M_dest_x = vx_.dest, M_stab_x = vx_.stab, FS_overturn_x = vx_.FS;
   const M_dest_y = vy_.dest, M_stab_y = vy_.stab, FS_overturn_y = vy_.FS;
 
   // ── Deslizamiento (CTE DB-SE-C 4.2.2.1.2 y tabla 2.1) ─────────────────────
   // γR = 1,5 con γF = 1: acciones CARACTERÍSTICAS. Antes se comparaban las de
   // cálculo, con el peso sin mayorar: un 4 % del lado seguro y otro criterio
-  // que el del vuelco.
-  const Rd_slide = inp.mu_friction * (R_sls + W_footing + W_soil);
-  const FS_sliding = Math.abs(H_sls) > 0 ? Rd_slide / Math.abs(H_sls) : Infinity;
-
-  // ── ELU armado: effective uniform pressure on Meyerhof B'×L' ──────────────
-  // Sin peso propio (el peso no flecta la zapata). En una dirección con viga
-  // centradora el terreno trabaja centrado: B' = B.
-  const mE = momentosBase(eqE.My_c, eqE.Mx_c, H_elu, H_dir);
-  const exE = mE.My / R_elu;
-  const eyE = mE.Mx / R_elu;
-  const ex_Ed = Math.abs(exE);
-  const ey_Ed = Math.abs(eyE);
-  const B_Ed  = Math.max(B - 2 * ex_Ed, 0.01);
-  const L_Ed  = Math.max(L - 2 * ey_Ed, 0.01);
-  const sigma_Ed_uniform = R_elu / (B_Ed * L_Ed);  // kPa
-  // Bloque de Meyerhof, pegado al lado hacia el que va la resultante.
-  const blqX: [number, number] = exE >= 0 ? [B / 2 - B_Ed, B / 2] : [-B / 2, -B / 2 + B_Ed];
-  const blqY: [number, number] = eyE >= 0 ? [L / 2 - L_Ed, L / 2] : [-L / 2, -L / 2 + L_Ed];
+  // que el del vuelco. La zapata desliza en la dirección de la resultante
+  // H = √(Hx² + Hy²). Con viga centradora, con la R menor de los dos sentidos
+  // del cortante.
+  const Rd_slide = inp.mu_friction * (R_sls_min + W_footing + W_soil);
+  const FS_sliding = H_sls > 0 ? Rd_slide / H_sls : Infinity;
 
   // ── Effective depths (mm) ─────────────────────────────────────────────────
   const d_x = h * 1000 - cover - inp.phi_x / 2;
@@ -861,13 +978,9 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   // ── Vuelos a cada lado (m) ────────────────────────────────────────────────
   const caraXneg = cx - bc / 2, caraXpos = cx + bc / 2;
   const caraYneg = cy - hc / 2, caraYpos = cy + hc / 2;
-  const vXneg = vuelo(caraXneg, -B / 2, blqX[0], blqX[1]);
-  const vXpos = vuelo(caraXpos,  B / 2, blqX[0], blqX[1]);
-  const vYneg = vuelo(caraYneg, -L / 2, blqY[0], blqY[1]);
-  const vYpos = vuelo(caraYpos,  L / 2, blqY[0], blqY[1]);
   const vuelos = {
-    xNeg: vXneg.len * 1000, xPos: vXpos.len * 1000,
-    yNeg: vYneg.len * 1000, yPos: vYpos.len * 1000,
+    xNeg: (caraXneg + B / 2) * 1000, xPos: (B / 2 - caraXpos) * 1000,
+    yNeg: (caraYneg + L / 2) * 1000, yPos: (L / 2 - caraYpos) * 1000,
   };
   const ax = Math.max(vuelos.xNeg, vuelos.xPos);
   const ay = Math.max(vuelos.yNeg, vuelos.yPos);
@@ -883,9 +996,51 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   const v_max = Math.max(mensulaX ? ax / 1000 : 0, mensulaY ? ay / 1000 : 0);
   const isRigid = v_max <= 2 * h;
 
+  // ── ELU armado: leyes lineales de presión, una por sentido del cortante ───
+  // El sentido no se pide, y el que más aleja la resultante del centro —el peor
+  // para el terreno— no es siempre el peor para el armado: en medianera y
+  // esquina el contrario carga el vuelo interior, el único que hay. Hasta el
+  // 2026-12-25 sólo se probaba el primero. Peso propio sin mayorar, que con
+  // despegue es lo que más concentra la presión; se descuenta de la ley, porque
+  // baja a la vez que el terreno sube.
+  const combinaciones = (Hx_elu > 0 ? [1, -1] : [1]).flatMap((sx) => (Hy_elu > 0 ? [1, -1] : [1]).map((sy) => {
+    const MxH = Mx_elu + sy * Hy_elu * h, MyH = My_elu + sx * Hx_elu * h;
+    const eq = equilibrio(
+      N_elu, vigas.y ? MxH : Mx_elu, vigas.x ? MyH : My_elu,
+      cx, cy, vigas.x, vigas.y, luzX, luzY,
+    );
+    const My = vigas.x ? 0 : eq.My_c + sx * Hx_elu * h;
+    const Mx = vigas.y ? 0 : eq.Mx_c + sy * Hy_elu * h;
+    return { eq, Mx, My, sx, sy };
+  }));
+  const leyesElu: LeyElu[] = combinaciones.map(({ eq, Mx, My }) => {
+    const V = eq.R + W_tot;
+    return {
+      R: eq.R,
+      ex: Math.max(-B / 2, Math.min(B / 2, My / eq.R)), ey: Math.max(-L / 2, Math.min(L / 2, Mx / eq.R)),
+      plano: inp.soloTerreno ? null : planoPresiones(V, My / V, Mx / V, B, L), q: W_tot / (B * L),
+    };
+  });
+  const esfX = leyesElu.map((ley) => (mensulaX ? esfuerzosVuelo(ley, 'x', B, L, cx, bc, d_x / 1000) : { M: 0, V: 0, Td: 0 }));
+  const esfY = leyesElu.map((ley) => (mensulaY ? esfuerzosVuelo(ley, 'y', B, L, cy, hc, d_y / 1000) : { M: 0, V: 0, Td: 0 }));
+  const peorDe = (esf: EsfuerzosVuelo[], k: keyof EsfuerzosVuelo) => Math.max(...esf.map((e) => e[k]));
+
   // ── Bending at column face (always computed; check active only if flexible)
-  const MEd_x = mensulaX ? Math.max(momentoVuelo(vXneg, sigma_Ed_uniform), momentoVuelo(vXpos, sigma_Ed_uniform)) : 0;   // kNm/m
-  const MEd_y = mensulaY ? Math.max(momentoVuelo(vYneg, sigma_Ed_uniform), momentoVuelo(vYpos, sigma_Ed_uniform)) : 0;
+  const MEd_x = peorDe(esfX, 'M');   // kNm/m
+  const MEd_y = peorDe(esfY, 'M');
+
+  // La ley que se dibuja en la vista Modelo: la que más pide en x, como presión
+  // neta media en el ancho L a lo largo de x.
+  const iModelo = Math.max(0, esfX.findIndex((e) => (isRigid ? e.Td : e.M) === peorDe(esfX, isRigid ? 'Td' : 'M')));
+  const leyModelo = leyesElu[iModelo];
+  const leyEd_x = leyModelo.plano
+    ? Array.from({ length: 25 }, (_, i) => {
+      const x = -B / 2 + (B * i) / 24, dx = B / 2400;
+      const x0 = Math.max(-B / 2, x - dx), x1 = Math.min(B / 2, x + dx);
+      return { x, sigma: Math.max(0, netoEntre(leyModelo, 'x', 0, x0, x1, -L / 2, L / 2).F / ((x1 - x0) * L)) };
+    })
+    : [];
+  const sigma_Ed_max = leyModelo.plano ? Math.max(...leyEd_x.map((p) => p.sigma)) : Infinity;
 
   function reqAs(MEd: number, d: number): number {
     if (MEd <= 0) return 0;
@@ -903,18 +1058,13 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   const As_req_bend_y = reqAs(MEd_y, d_y);
 
   // ── Strut-tie tie force (EHE-08 art. 58.4.1.1), el peor lado ──────────────
-  // El ancho transversal es el del BLOQUE de presiones (L′, B′): con momento en
-  // las dos direcciones, usar L y B contaba una reacción mayor que R.
-  const Td_x = mensulaX ? Math.max(
-    tiranteLado(cx, -B / 2, blqX[0], blqX[1], sigma_Ed_uniform, L_Ed, bc, d_x / 1000),
-    tiranteLado(cx,  B / 2, blqX[0], blqX[1], sigma_Ed_uniform, L_Ed, bc, d_x / 1000),
-  ) : 0;   // kN
-  const Td_y = mensulaY ? Math.max(
-    tiranteLado(cy, -L / 2, blqY[0], blqY[1], sigma_Ed_uniform, B_Ed, hc, d_y / 1000),
-    tiranteLado(cy,  L / 2, blqY[0], blqY[1], sigma_Ed_uniform, B_Ed, hc, d_y / 1000),
-  ) : 0;
-  const As_req_tie_x = (Td_x * 1000 / fyd) / L;   // mm²/m (spread across L)
-  const As_req_tie_y = (Td_y * 1000 / fyd) / B;   // mm²/m (spread across B)
+  const Td_x = peorDe(esfX, 'Td');   // kN
+  const Td_y = peorDe(esfY, 'Td');
+  // El tirante, con fyd ≤ 400 N/mm² (EHE-08 58.4.1.1 y 40.2): limita la
+  // fisuración sin tener que comprobarla. Igual que en los encepados.
+  const fyd_tie = Math.min(fyd, FYD_TIRANTE_MAX);
+  const As_req_tie_x = (Td_x * 1000 / fyd_tie) / L;   // mm²/m (spread across L)
+  const As_req_tie_y = (Td_y * 1000 / fyd_tie) / B;   // mm²/m (spread across B)
 
   const As_req_x = isRigid ? As_req_tie_x : As_req_bend_x;
   const As_req_y = isRigid ? As_req_tie_y : As_req_bend_y;
@@ -926,14 +1076,16 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   const As_prov_y = (getBarArea(inp.phi_y) / inp.s_y) * 1000;
 
   // ── Armadura superior por despegue ────────────────────────────────────────
-  // Ley LINEAL en ELU con el peso mayorado (no el bloque de Meyerhof, que daría
-  // «despegue» con cualquier excentricidad). Sólo en las direcciones sin viga:
-  // con viga el terreno apoya entero en esa dirección.
+  // La misma ley lineal, con el peso mayorado: aquí es lo que cuelga. Sólo en
+  // las direcciones sin viga: con viga el terreno apoya entero en esa dirección.
   const qPeso = GAMMA_G_DESF * (GAMMA_C_RC * h + inp.gamma_soil_kN_m3 * Math.max(Df - h, 0));   // kPa
-  const V_sup = R_elu + GAMMA_G_DESF * W_tot;
-  const plano = inp.soloTerreno ? null : planoPresiones(V_sup, mE.My / V_sup, mE.Mx / V_sup, B, L);
-  const MEd_sup_x = plano && !vigas.x ? flectorSuperior(plano, qPeso, 'x', B, L, caraXneg, caraXpos) : 0;
-  const MEd_sup_y = plano && !vigas.y ? flectorSuperior(plano, qPeso, 'y', B, L, caraYneg, caraYpos) : 0;
+  let MEd_sup_x = 0, MEd_sup_y = 0;
+  for (const { eq, Mx, My } of combinaciones) {
+    const V_sup = eq.R + GAMMA_G_DESF * W_tot;
+    const plano = inp.soloTerreno ? null : planoPresiones(V_sup, My / V_sup, Mx / V_sup, B, L);
+    if (plano && !vigas.x) MEd_sup_x = Math.max(MEd_sup_x, flectorSuperior(plano, qPeso, 'x', B, L, caraXneg, caraXpos));
+    if (plano && !vigas.y) MEd_sup_y = Math.max(MEd_sup_y, flectorSuperior(plano, qPeso, 'y', B, L, caraYneg, caraYpos));
+  }
   // La parrilla superior la pide el flector que el hormigón en masa NO
   // aguanta. Es el criterio de la zapata sin armar del CE Anejo 19 §12.9.3
   // —0,85·hF/a ≥ √(3σgd/fct,d) es M ≤ fct,d·(0,85·h)²/6 con σgd·a²/2—, con
@@ -956,8 +1108,8 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   // ── Shear (CE Anejo 19 §6.2, at d from column face) ─────────────────────────────
   const ell_x = Math.max(ax - d_x, 0);
   const ell_y = Math.max(ay - d_y, 0);
-  const VEd_x = mensulaX ? Math.max(cortanteVuelo(vXneg, sigma_Ed_uniform, d_x / 1000), cortanteVuelo(vXpos, sigma_Ed_uniform, d_x / 1000)) : 0;   // kN/m
-  const VEd_y = mensulaY ? Math.max(cortanteVuelo(vYneg, sigma_Ed_uniform, d_y / 1000), cortanteVuelo(vYpos, sigma_Ed_uniform, d_y / 1000)) : 0;
+  const VEd_x = peorDe(esfX, 'V');   // kN/m
+  const VEd_y = peorDe(esfY, 'V');
 
   const k_sh_x = Math.min(1 + Math.sqrt(200 / d_x), 2.0);
   const rhoL_x = Math.min(As_prov_x / (1000 * d_x), 0.02);
@@ -993,47 +1145,48 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
     punchingPosition === 'borde'   ? hc + 2 * bc + Math.PI * a
     : punchingPosition === 'esquina' ? bc + hc + (Math.PI * a) / 2
     : 2 * (bc + hc) + 2 * Math.PI * a;
-  // Área común del contorno a distancia a del pilar (el pilar dilatado con
-  // esquinas redondeadas), la zapata y el bloque de presiones. En borde y
-  // esquina el pilar está enrasado con el lindero, así que recortar con la
-  // zapata deja el contorno abierto de la figura A19.6.21. Antes se tomaba el
-  // mínimo de las dos áreas, que con el bloque desplazado deducía terreno que
-  // queda fuera de la intersección (revisión de Copilot, 2026-11-05).
-  const areaComun = (a: number, rx: [number, number], ry: [number, number]) => {   // m²
-    const x0 = Math.max(rx[0], caraXneg - a), x1 = Math.min(rx[1], caraXpos + a);
-    if (!(x1 > x0) || !(ry[1] > ry[0])) return 0;
+  // Presión neta dentro del contorno a distancia a del pilar (el pilar dilatado
+  // con esquinas redondeadas) y de la zapata. En borde y esquina el pilar está
+  // enrasado con el lindero, así que recortar con la zapata deja el contorno
+  // abierto de la figura A19.6.21.
+  const reaccionDentro = (a: number, ley: LeyElu) => {   // kN
+    const plano = ley.plano;
+    if (!plano) return 0;
+    const x0 = Math.max(-B / 2, caraXneg - a), x1 = Math.min(B / 2, caraXpos + a);
+    // ∫ (max(0, σ) − q) dy en la vertical x: σ es lineal en y, así que lo que
+    // queda bajo cero es un tramo de recta.
     const alto = (x: number) => {
       const fuera = Math.max(caraXneg - x, x - caraXpos, 0);
       const g = fuera >= a ? 0 : Math.sqrt(a * a - fuera * fuera);
-      return Math.max(0, Math.min(ry[1], caraYpos + g) - Math.max(ry[0], caraYneg - g));
+      return altoCon(x, g);
     };
-    // Tramo recto exacto; las esquinas redondeadas, por puntos medios en
+    const altoCon = (x: number, g: number) => {
+      const y0 = Math.max(-L / 2, caraYneg - g), y1 = Math.min(L / 2, caraYpos + g);
+      const len = y1 - y0;
+      if (len <= 0) return 0;
+      const s0 = plano.a + plano.bx * x + plano.by * y0, s1 = s0 + plano.by * len;
+      const positiva = s0 >= 0 && s1 >= 0 ? (s0 + s1) / 2
+        : s0 <= 0 && s1 <= 0 ? 0
+        : (Math.max(s0, s1) ** 2) / (2 * Math.abs(s1 - s0));
+      return (positiva - ley.q) * len;
+    };
+    // Las esquinas redondeadas, por puntos medios en
     // x = cara ± a·sen θ, que quita la singularidad de la raíz en el borde.
     const tramo = (cara: number, s: 1 | -1, t0: number, t1: number) => {
       const th0 = Math.asin(Math.min(1, t0 / a)), th1 = Math.asin(Math.min(1, t1 / a));
       if (!(th1 > th0)) return 0;
       const n = 256;
-      // g y cos θ de cada punto no dependen del bloque de presiones (ry): se guardan (`puntosTramo`)
-      const p = puntosTramo(caraXneg, caraXpos, cara, s, a, th0, th1, n);
-      const t = p.t;
-      // Si el bloque abarca entero el contorno en y, cada término es (caraYpos + g) − (caraYneg − g) y la suma
-      // (en el mismo orden) no depende de él: la guardada, si es de estas caras
-      const libre = ry[0] <= caraYneg - p.gmax && ry[1] >= caraYpos + p.gmax;
+      const t = puntosTramo(caraXneg, caraXpos, cara, s, a, th0, th1, n).t;
       let suma = 0;
-      if (libre && p.libre && p.libre.yn === caraYneg && p.libre.yp === caraYpos) suma = p.libre.suma;
-      else {
-        for (let i = 0; i < n; i++) {
-          const g = t[2 * i]!;
-          suma += Math.max(0, Math.min(ry[1], caraYpos + g) - Math.max(ry[0], caraYneg - g)) * a * t[2 * i + 1]!;
-        }
-        if (libre) p.libre = { yn: caraYneg, yp: caraYpos, suma };
-      }
+      for (let i = 0; i < n; i++) suma += altoCon(t[3 * i], t[3 * i + 1]) * a * t[3 * i + 2];
       return (suma * (th1 - th0)) / n;
     };
     const m0 = Math.max(x0, caraXneg), m1 = Math.min(x1, caraXpos);
-    return (a > 0 ? tramo(caraXneg, -1, Math.max(0, caraXneg - Math.min(x1, caraXneg)), caraXneg - x0) : 0)
-      + (m1 > m0 ? (m1 - m0) * alto((m0 + m1) / 2) : 0)
-      + (a > 0 ? tramo(caraXpos, 1, Math.max(0, Math.max(x0, caraXpos) - caraXpos), x1 - caraXpos) : 0);
+    let recto = 0;
+    for (let i = 0; i < 16; i++) recto += (alto(m0 + ((i + 0.5) * (m1 - m0)) / 16) * (m1 - m0)) / 16;
+    return (a > 0 ? tramo(caraXneg, -1, 0, caraXneg - x0) : 0)
+      + recto
+      + (a > 0 ? tramo(caraXpos, 1, 0, x1 - caraXpos) : 0);
   };
   const u1_rect = perimetro(2 * dm) * 1000;   // mm — el de 2d, de referencia
   // β por transferencia de momento, (6.43): β = 1 + 1,8·√[(ey/bz)² + (ez/by)²],
@@ -1050,90 +1203,87 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   };
   const beta_punch = betaEn(2 * dm);
   const k_p = Math.min(1 + Math.sqrt(200 / d_avg), 2.0);
-  // A3-8 (parche de Concreta FEM): ρl = √(ρx·ρy) (CE A19 §6.4.4(1)); la media aritmética de antes daba más
-  // vRd,c con parrillas distintas en x y en y. Con las dos iguales, los mismos bits
-  const rhoL_avg = Math.min(Math.sqrt(As_prov_x * As_prov_y) / (1000 * d_avg), 0.02);
+  // ρl = √(ρlx·ρly) ≤ 0,02 (6.47): media GEOMÉTRICA, cada cuantía con su canto.
+  // La aritmética que había es mayor en cuanto las dos parrillas difieren.
+  const rhoL_punch = Math.min(
+    Math.sqrt((As_prov_x / (1000 * d_x)) * (As_prov_y / (1000 * d_y))),
+    0.02,
+  );
   const vRdc_punch = Math.max(
-    (0.18 / 1.5) * k_p * Math.pow(100 * rhoL_avg * inp.fck, 1 / 3),
+    (0.18 / 1.5) * k_p * Math.pow(100 * rhoL_punch * inp.fck, 1 / 3),
     0.035 * Math.pow(k_p, 1.5) * Math.sqrt(inp.fck),
   );
   // ΔVEd (6.48): la reacción neta del terreno dentro del perímetro, sólo la
-  // que cae DENTRO de la zapata y del bloque de presiones.
+  // que cae DENTRO de la zapata, con la ley lineal de cada sentido del cortante.
   // La carga que baja al perímetro es R, no N: con viga centradora la viga
   // entrega su descarga ΔN = R − N en el nudo del pilar (sin vigas, R = N).
-  const apoyoX: [number, number] = [Math.max(-B / 2, blqX[0]), Math.min(B / 2, blqX[1])];
-  const apoyoY: [number, number] = [Math.max(-L / 2, blqY[0]), Math.min(L / 2, blqY[1])];
-  const punzCon = (a: number, A_ded: number) => {
-    const VEd_red = Math.max(0, R_elu - sigma_Ed_uniform * A_ded);
+  const punzEn = (a: number, ley: LeyElu) => punzCon(a, ley, reaccionDentro(a, ley));
+  // Parche de Concreta FEM, por velocidad: una cota inferior de `reaccionDentro`. La presión recortada en
+  // cero no es menor que la ley lineal sin recortar, y la suma de ésta en los puntos sale de una fórmula:
+  // el perímetro sólo se corta en los linderos (`a` no pasa del vuelo libre menor), así que cada esquina
+  // está entera. El margen, para el redondeo (asin cerca de 1 pierde la mitad de las cifras).
+  const [S1, S2, S3, S4, S5] = SUMAS_ESQUINA;
+  const abajo = punchingPosition === 'esquina' ? 0 : 1;   // el lado −y, libre o en el lindero
+  const alturaP = caraYpos - (abajo ? caraYneg : -L / 2), anchoP = caraXpos - caraXneg;
+  const cotaDentro = (a: number, ley: LeyElu): number => {
+    const plano = ley.plano;
+    if (!plano) return 0;
+    const f = 1 + abajo;
+    // Una esquina: ancho a·cos θ·dθ, alto alturaP + f·a·cos θ, y su x a ±a·sen θ de la cara
+    const Ac = a * (alturaP * S1 + f * a * S2);
+    const Xc = a * a * (alturaP * S3 + f * a * S4);
+    const Ar = anchoP * (alturaP + f * a);
+    const caras = punchingPosition === 'interior' ? 2 : 1;
+    const A = Ar + caras * Ac;
+    const Sx = (Ar * (caraXneg + caraXpos)) / 2 + caraXpos * Ac + Xc + (caras === 2 ? caraXneg * Ac - Xc : 0);
+    // El centro en y: el del pilar o, en el lindero, el de lo que queda por encima de él (alto²/2)
+    const alto2 = anchoP * (alturaP + a) ** 2 + caras * a * (alturaP * alturaP * S1 + 2 * alturaP * a * S2 + a * a * S5);
+    const Sy = abajo ? (A * (caraYneg + caraYpos)) / 2 : (-L / 2) * A + alto2 / 2;
+    const margen = 1e-6 * A * (Math.abs(plano.a) + (Math.abs(plano.bx) * B) / 2 + (Math.abs(plano.by) * L) / 2 + ley.q);
+    return plano.a * A + plano.bx * Sx + plano.by * Sy - ley.q * A - margen;
+  };
+  const punzCon = (a: number, ley: LeyElu, dentro: number) => {
+    const VEd_red = Math.max(0, ley.R - dentro);
     const beta = betaEn(a);
     // (6.51): vEd = VEd,red/(u·d) + k·MEd/(W·d). El término del momento NO se
     // reduce con el terreno: (β − 1)·VEd. En borde y esquina β es un mínimo
     // forfatario de reparto, que sí acompaña al cortante neto.
-    const V_ef = punchingPosition === 'interior' ? VEd_red + (beta - 1) * R_elu : beta * VEd_red;
+    const V_ef = punchingPosition === 'interior' ? VEd_red + (beta - 1) * ley.R : beta * VEd_red;
     const vEd = V_ef / (perimetro(a) * dm) / 1000;      // MPa
     const vRd = vRdc_punch * (2 * dm) / a;              // MPa, (6.50)
     return { a, vEd, vRd, util: vEd / vRd };
-  };
-  const punzEn = (a: number) => punzCon(a, areaComun(a, apoyoX, apoyoY));
-  // Parche de Concreta FEM, por velocidad: una cota inferior de `areaComun` sin sus 256 puntos (la integral
-  // exacta de cada esquina menos el error de los puntos medios de una función decreciente, Δθ/2·F(θ0)), y
-  // con ella una superior del aprovechamiento de cada perímetro
-  const cotaArea = (a: number): number => {
-    const x0 = Math.max(apoyoX[0], caraXneg - a), x1 = Math.min(apoyoX[1], caraXpos + a);
-    if (!(x1 > x0) || !(apoyoY[1] > apoyoY[0])) return 0;
-    const c1 = apoyoY[1] - caraYpos, c0 = caraYneg - apoyoY[0];
-    const G = (u: number) => (u * Math.sqrt(Math.max(0, a * a - u * u)) + a * a * Math.asin(Math.min(1, u / a))) / 2;
-    // ∫ mín(c, √(a² − u²)) du entre u0 y u1
-    const P = (c: number, u0: number, u1: number, G0: number, G1: number) => {
-      if (c >= a) return G1 - G0;
-      if (c <= 0) return c * (u1 - u0);
-      const uc = Math.sqrt(a * a - c * c);
-      if (uc <= u0) return G1 - G0;
-      if (uc >= u1) return c * (u1 - u0);
-      return c * (uc - u0) + G1 - G(uc);
-    };
-    const esquina = (t0: number, t1: number) => {
-      const u0 = Math.min(a, t0), u1 = Math.min(a, t1);
-      if (!(u1 > u0)) return 0;
-      const G0 = G(u0), G1 = G(u1);
-      const I = (u1 - u0) * hc + P(c1, u0, u1, G0, G1) + P(c0, u0, u1, G0, G1);
-      const g0 = Math.sqrt(Math.max(0, a * a - u0 * u0));
-      const error = ((Math.PI / 2 / 256 / 2) * (hc + 2 * g0)) * g0;
-      return Math.max(0, I - error);
-    };
-    const m0 = Math.max(x0, caraXneg), m1 = Math.min(x1, caraXpos);
-    const alto = Math.max(0, Math.min(apoyoY[1], caraYpos + a) - Math.max(apoyoY[0], caraYneg - a));
-    return (esquina(Math.max(0, caraXneg - Math.min(x1, caraXneg)), caraXneg - x0) + (m1 > m0 ? (m1 - m0) * alto : 0)
-      + esquina(Math.max(0, Math.max(x0, caraXpos) - caraXpos), x1 - caraXpos)) * (1 - 1e-9);
   };
   // El perímetro tiene que caber en la zapata: más allá del borde libre más
   // cercano deja de ser un perímetro cerrado y lo que queda es cortante de viga
   // ancha, que tiene su propia comprobación.
   const vuelosLibres = [
-    vXpos.len, vYpos.len,
-    ...(punchingPosition === 'interior' ? [vXneg.len] : []),
-    ...(punchingPosition === 'esquina' ? [] : [vYneg.len]),
-  ];
+    vuelos.xPos, vuelos.yPos,
+    ...(punchingPosition === 'interior' ? [vuelos.xNeg] : []),
+    ...(punchingPosition === 'esquina' ? [] : [vuelos.yNeg]),
+  ].map((v) => v / 1000);
   const a_max_punch = Math.min(2 * dm, ...vuelosLibres);
-  // El de más aprovechamiento de los 80 (el primero, a igualdad). Con la cota, sólo se integran los que
-  // pueden serlo: los demás quedan por debajo de uno ya integrado
-  const N_PERIMETROS = 80;
-  const aDe = (k: number) => (k === 0 ? a_max_punch : (a_max_punch * k) / 80);
-  const cotas = cotasPunz;
-  let mayor = 0;
-  for (let k = 0; k < N_PERIMETROS; k++) {
-    const a = aDe(k);
-    cotas[k] = inp.soloTerreno ? 0 : a > 0 ? punzCon(a, cotaArea(a)).util * (1 + 1e-9) : NaN;
-    if (cotas[k] > cotas[mayor]) mayor = k;
-  }
-  const delMayor = inp.soloTerreno ? { a: a_max_punch, vEd: 0, vRd: 1, util: 0 } : punzEn(aDe(mayor));
-  let punz: typeof delMayor | null = null;
-  for (let k = 0; k < N_PERIMETROS; k++) {
-    if (k !== mayor && (inp.soloTerreno || cotas[k] < delMayor.util)) continue;
-    const p = k === mayor ? delMayor : punzEn(aDe(k));
-    if (!punz || p.util > punz.util) punz = p;
-  }
-  if (!punz) punz = delMayor;
+  // El de más aprovechamiento (el primero, a igualdad): el de `a_max_punch` con la primera ley y los 80 de
+  // cada una. Con la cota, sólo se integran los que pueden serlo: los demás quedan por debajo de uno ya integrado
+  const perimetroCritico = () => {
+    const n = 1 + 80 * leyesElu.length;
+    const aDe = (j: number) => (j === 0 ? a_max_punch : (a_max_punch * (((j - 1) % 80) + 1)) / 80);
+    const leyDe = (j: number) => leyesElu[j === 0 ? 0 : Math.floor((j - 1) / 80)];
+    let mayor = 0;
+    for (let j = 0; j < n; j++) {
+      const a = aDe(j), ley = leyDe(j);
+      cotasPunz[j] = punzCon(a, ley, cotaDentro(a, ley)).util * (1 + 1e-9);
+      if (cotasPunz[j] > cotasPunz[mayor]) mayor = j;
+    }
+    const delMayor = punzEn(aDe(mayor), leyDe(mayor));
+    let peor: typeof delMayor | null = null;
+    for (let j = 0; j < n; j++) {
+      if (j !== mayor && cotasPunz[j] < delMayor.util) continue;
+      const p = j === mayor ? delMayor : punzEn(aDe(j), leyDe(j));
+      if (!peor || p.util > peor.util) peor = p;
+    }
+    return peor ?? delMayor;
+  };
+  const punz = inp.soloTerreno ? { a: a_max_punch, vEd: 0, vRd: 1, util: 0 } : perimetroCritico();
   const vEd_punch = punz.vEd;
   const vRd_punch = punz.vRd;
   const a_punch = punz.a * 1000;                        // mm
@@ -1149,49 +1299,129 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   const vRd_max_punch = 0.4 * nu_punch * fcd;
   const vEd_u0_punch = (beta_punch * R_elu * 1000) / (u0_punch * d_avg);
 
-  // ── Anclaje de la armadura (CE Anejo 19 §8.4 y §9.8.2.1) ──────────────────
+  // ── Anclaje de la armadura (CE Anejo 19 §8.4 y §9.8.2) ──────────────────
   // lbd = (φ/4)·(σsd/fbd) con σsd proporcional a As,req/As,prov, suelo
   // lb,min = max(0.3·lb(fyd), 10φ, 100). Longitud disponible: vuelo − cover
   // lateral. Sin input de patilla: si la recta no cabe pero la patilla sí
-  // (α1 = 0.7) → warn 'detallar con patilla'; si ni con patilla → fail.
+  // (α1 = 0.7 si cd > 3φ) → warn 'detallar con patilla'; si ni con patilla → fail.
   const fctd_anch = (0.7 * fctm) / 1.5;
   const fbd_anch = 2.25 * fctd_anch;   // η1 = 1.0 (posición I, parrilla inferior)
+  //
+  // Además, §9.8.2.2: la tracción Fs(x) = R·ze/zi (9.13) que hay a una distancia
+  // x del borde se ancla en esa misma x, desde x = h/2. ze va hasta 0,15·b por
+  // dentro de la cara del pilar y zi = 0,9d. Cerca del borde hay menos tracción
+  // pero mucha menos barra: hasta el 2026-12-25 sólo se comparaba con el vuelo
+  // entero. Aquí α2 (tabla 8.2, recubrimiento) sí entra: es un anclaje de
+  // cálculo, sin los mínimos de lb, que ya se piden en la cara del pilar.
+  const alfa2 = (r: number) => Math.min(1, Math.max(0.7, 1 - 0.15 * r));
+  const anclajeBorde = (dir: 'x' | 'y', phi: number, As_prov: number, vuelo_mm: number, s_b: number) => {
+    const eje = dir === 'x' ? cx : cy, a = dir === 'x' ? bc : hc;
+    const borde = (dir === 'x' ? B : L) / 2, w = (dir === 'x' ? L : B) / 2;
+    const d_m = (dir === 'x' ? d_x : d_y) / 1000;
+    // cd de la barra recta: el menor entre el recubrimiento y medio hueco.
+    const alpha2 = alfa2((Math.min(cover, (s_b - phi) / 2) - phi) / phi);
+    let peor = { x: 0, lbd: 0, lbSinAlfa: 0, disp: 1, util: 0 };
+    const v = vuelo_mm / 1000, x0 = Math.min(h / 2, v);
+    for (const ley of leyesElu) {
+      if (!ley.plano) continue;
+      const pend = dir === 'x' ? ley.plano.by : ley.plano.bx;
+      const [w0, w1] = Math.abs(pend) * w < 1e-9 ? [-w, w] : pend > 0 ? [0, w] : [-w, 0];
+      for (const s of [1, -1]) {
+        if (Math.abs(borde - s * eje - a / 2 - v) > 1e-6) continue;   // sólo el vuelo mayor
+        const ref = eje + s * (a / 2 - 0.15 * a);
+        for (let k = 0; k <= 20; k++) {
+          const x = x0 + ((v - x0) * k) / 20;
+          const n = s > 0
+            ? netoEntre(ley, dir, ref, borde - x, borde, w0, w1)
+            : netoEntre(ley, dir, ref, -borde, -borde + x, w0, w1);
+          const Fs = Math.max(0, (s * n.M) / (w1 - w0)) / (0.9 * d_m);      // kN/m
+          const lbd = (alpha2 * (phi / 4) * ((Fs * 1000) / Math.max(As_prov, 1e-9))) / fbd_anch;
+          const disp = Math.max(x * 1000 - cover, 1);
+          if (lbd / disp > peor.util) peor = { x: x * 1000, lbd, lbSinAlfa: lbd / alpha2, disp, util: lbd / disp };
+        }
+      }
+    }
+    return peor;
+  };
   const anchorageRow = (
     id: string, descr: string, phi: number,
-    As_need: number, As_prov: number, vuelo_mm: number,
+    As_need: number, As_prov: number, vuelo_mm: number, dir: 'x' | 'y', s_b: number,
   ): CheckRow => {
     const sigma_sd = fyd * Math.min(1, As_need / Math.max(As_prov, 1e-9));
     const lb_full = (phi / 4) * (fyd / fbd_anch);
     const lbd = Math.max((phi / 4) * (sigma_sd / fbd_anch), 0.3 * lb_full, 10 * phi, 100);
     const disponible = Math.max(vuelo_mm - cover, 1);
-    const util = lbd / disponible;
-    const fitsHook = 0.7 * lbd <= disponible;   // patilla: α1 = 0.7
+    const cara = lbd / disponible;
+    const mensula = dir === 'x' ? mensulaX : mensulaY;
+    const punta = mensula ? anclajeBorde(dir, phi, As_prov, vuelo_mm, s_b) : { x: 0, lbd: 0, lbSinAlfa: 0, disp: 1, util: 0 };
+    const util = Math.max(cara, punta.util);
+    // Patilla: α1 = 0,7 sólo si cd > 3φ (tabla 8.2), con cd medio hueco entre las
+    // barras de la parrilla (figura A19.8.3 b; el recubrimiento lateral sólo
+    // cuenta en la primera y la última). En la punta lleva además su α2, con
+    // cd − 3φ, y no el de la barra recta.
+    const cdPatilla = (s_b - phi) / 2;
+    const alpha1 = cdPatilla > 3 * phi ? 0.7 : 1;
+    const lbdPatilla = alpha1 * alfa2((cdPatilla - 3 * phi) / phi) * punta.lbSinAlfa;
+    const fitsHook = alpha1 * lbd <= disponible && (punta.util <= 1 || lbdPatilla <= punta.disp);
+    const rigePunta = punta.util > cara;
     // Regla constructiva: la recta cabe o no (lbd = disponible cabe, y sin
     // advertencia al 95 %); si no cabe pero cabe con patilla, aviso de detalle.
     const status: 'ok' | 'warn' | 'fail' =
       detailingStatus(util) === 'ok' ? 'ok' : fitsHook ? 'warn' : 'fail';
     return {
       id,
-      description: util > 1 && fitsHook
-        ? `${descr} — recta no cabe: detallar con patilla`
-        : descr,
-      value: `lbd = ${lbd.toFixed(0)} mm`,
-      limit: `disp. = ${disponible.toFixed(0)} mm`,
+      description: descr
+        + (rigePunta ? `, a ${punta.x.toFixed(0)} mm del borde` : '')
+        + (util > 1 && fitsHook ? ' — recta no cabe: detallar con patilla' : ''),
+      value: `lbd = ${(rigePunta ? punta.lbd : lbd).toFixed(0)} mm`,
+      limit: `disp. = ${(rigePunta ? punta.disp : disponible).toFixed(0)} mm`,
       utilization: util,
       status,
-      article: 'CE Anejo 19 §8.4 y §9.8.2.1',
+      article: rigePunta ? 'CE Anejo 19 §9.8.2.2 (9.13)' : 'CE Anejo 19 §8.4 y §9.8.2.1',
     };
   };
 
   // ── Vigas centradoras ─────────────────────────────────────────────────────
-  const vigaRes = (dN_s: number, dN_e: number, e: number, luz: number, dCara: number): VigaCentradoraResult => ({
-    e, luz, dN_sls: dN_s, Vd: Math.abs(dN_e),
-    Md: Math.abs(dN_e) * (luz - dCara),
-    dCara,
-    traccion: dN_e >= 0 ? 'superior' : 'inferior',
-  });
-  const vigaX = vigas.x ? vigaRes(eqS.dNx, eqE.dNx, -cx, luzX, caraX) : null;
-  const vigaY = vigas.y ? vigaRes(eqS.dNy, eqE.dNy, -cy, luzY, caraY) : null;
+  // La viga cruza la zapata: la carga P del pilar baja en su eje (con lo que le
+  // entregue la viga de la otra dirección, P = R − ΔN), el terreno sube con
+  // R/lado repartido, y fuera sólo queda ΔN. El cortante se anula DENTRO de la
+  // zapata, y ahí está el flector máximo. Hasta el 2026-12-25 se daban los de la
+  // cara interior de la zapata: un 6 % menos de flector y la mitad de cortante
+  // en la zapata corriente. Con cortante, el sentido de Hx·h (o Hy·h) que más
+  // cargue cada esfuerzo.
+  const vigaRes = (
+    lado: number, a: number, luz: number, e: number, dCara: number,
+    dN_sls: number[], casos: { R: number; dN: number; M: number }[],
+  ): VigaCentradoraResult => {
+    let sup = 0, inf = 0, Vd = 0, dNe = 0;
+    for (const { R, dN, M } of casos) {
+      const P = R - dN, r = R / lado;
+      // u: distancia al lindero. M(u) > 0 tracciona la cara superior.
+      const flector = (u: number) => P * (u - a / 2) - (r * u * u) / 2 - M;
+      const u0 = Math.min(lado, Math.max(a, P / r));
+      for (const u of [a, u0, lado]) {
+        sup = Math.max(sup, flector(u));
+        inf = Math.max(inf, -flector(u));
+      }
+      Vd = Math.max(Vd, Math.abs(P - r * a), Math.abs(dN));
+      if (Math.abs(dN) > Math.abs(dNe)) dNe = dN;
+    }
+    return {
+      e, luz, dCara,
+      dN_sls: dN_sls.reduce((p, v) => (Math.abs(v) > Math.abs(p) ? v : p), 0),
+      Vd, VdVano: Math.abs(dNe),
+      Md: Math.max(sup, inf), MdCara: Math.abs(dNe) * (luz - dCara), MdContrario: Math.min(sup, inf),
+      traccion: sup >= inf ? 'superior' : 'inferior',
+    };
+  };
+  const vigaX = vigas.x
+    ? vigaRes(B, bc, luzX, -cx, caraX, [eqS.dNx, eqS_inv.dNx],
+      combinaciones.map(({ eq, sx }) => ({ R: eq.R, dN: eq.dNx, M: My_elu + sx * Hx_elu * h })))
+    : null;
+  const vigaY = vigas.y
+    ? vigaRes(L, hc, luzY, -cy, caraY, [eqS.dNy, eqS_inv.dNy],
+      combinaciones.map(({ eq, sy }) => ({ R: eq.R, dN: eq.dNy, M: Mx_elu + sy * Hy_elu * h })))
+    : null;
 
   // ── Build checks[] ────────────────────────────────────────────────────────
   const checks: CheckRow[] = [];
@@ -1260,7 +1490,7 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   }
 
   // Sliding (only if H > 0)
-  if (Math.abs(H_sls) > 0) {
+  if (H_sls > 0) {
     const u_s = FS_SLIDE_MIN / FS_sliding;
     checks.push({
       id: 'sliding',
@@ -1329,8 +1559,8 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   // extremo muere bajo el pilar, sin vuelo: ahí la barra va con patilla.
   const enLindero = (dir: 'x' | 'y') => (dir === 'x' ? tipo !== 'centrada' : tipo === 'esquina');
   const descrAnclaje = (dir: 'x' | 'y') => `Anclaje armadura dir. ${dir}${enLindero(dir) ? ' (en el lindero, patilla)' : ''}`;
-  checks.push(anchorageRow('anclaje-x', descrAnclaje('x'), inp.phi_x, As_adopted_x, As_prov_x, ax));
-  checks.push(anchorageRow('anclaje-y', descrAnclaje('y'), inp.phi_y, As_adopted_y, As_prov_y, ay));
+  checks.push(anchorageRow('anclaje-x', descrAnclaje('x'), inp.phi_x, As_adopted_x, As_prov_x, ax, 'x', inp.s_x));
+  checks.push(anchorageRow('anclaje-y', descrAnclaje('y'), inp.phi_y, As_adopted_y, As_prov_y, ay, 'y', inp.s_y));
 
   // Cuantía mínima x/y (always active). Reglas constructivas: cumplen o no.
   checks.push(makeDetailingCheck(
@@ -1452,8 +1682,8 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
   return {
     valid: !overall_fail,
     tipo, cx_pilar: cx, cy_pilar: cy, punchingPosition,
-    N_sls, Mx_sls, My_sls, H_sls,
-    N_elu, Mx_elu, My_elu, H_elu,
+    N_sls, Mx_sls, My_sls, Hx_sls, Hy_sls, H_sls,
+    N_elu, Mx_elu, My_elu, Hx_elu, Hy_elu, H_elu,
     R_sls, R_elu,
     vigaX, vigaY,
     ex_sls, ey_sls, exR_sls, eyR_sls, ex_over_B6, ey_over_L6,
@@ -1462,13 +1692,13 @@ export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFooting
     sigma_min: stress.sigma_min,
     loaded_area_fraction: stress.loaded_area_fraction,
     planoSls,
-    qb, B_eq, L_eq, H_dir,
+    qb, B_eq, L_eq,
     bearing_check: { utilization: bearing_util, status: bearing_status },
     W_footing, W_soil,
     M_stab_x, M_dest_x, FS_overturn_x,
     M_stab_y, M_dest_y, FS_overturn_y,
     Rd_slide, FS_sliding,
-    sigma_Ed_uniform, exE_elu: exE, eyE_elu: eyE, mensulaX, mensulaY,
+    leyEd_x, sigma_Ed_max, exE_elu: leyModelo.ex, eyE_elu: leyModelo.ey, mensulaX, mensulaY,
     d_x, d_y, isRigid, v_max,
     ax, ay, vuelos, ell_x, ell_y,
     MEd_x, MEd_y, Td_x, Td_y,

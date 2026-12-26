@@ -155,6 +155,12 @@ export interface ComprobacionLosa {
 export const MOMENTO_MINIMO = 1e-6;
 const EPS = 1e-6;
 
+/**
+ * Las del módulo que no se toman: lo que dice que no mira, los cercos del vano (aquí son los de cada
+ * estación) y la armadura en los apoyos, que supone un vano aislado con sus refuerzos cortados: aquí cada
+ * refuerzo tiene su sitio y se comprueba en todas las estaciones que cubre.
+ */
+const AJENAS = /^(scope-|apoyo-|.*-vano$)/;
 const FILAS_TRACCION = new Set(["bending", "bending-over", "as-min", "cracking"]);
 
 /** Lo que una clase de sección de la losa le pide al armado; o por qué no se puede comprobar. */
@@ -232,6 +238,9 @@ export function reduccionCortante(d: Pick<DemandasLosa, "espesor" | "reticular">
   const { Ac, b } = seccionAxil(d, seccion);
   return (0.15 * (e.axil.traccion * e.ancho * 1000) * b * canto) / Ac / 1000;
 }
+
+/** Una maciza o un ábaco de menos de 200 mm con cercos: no se cuentan (CE A19 §9.3.2(1)). */
+export const cercosNoCuentan = (d: Pick<DemandasLosa, "espesor">, g: Pick<Grupo, "seccion" | "cercos">): boolean => g.cercos >= 0 && g.seccion !== "nervio" && 1000 * d.espesor < 200 - 1e-9;
 
 /** El cortante sin cercos de un grupo, por la cara que tracciona en cada estación (CO3-l). */
 export function cortantesPorCara(res: ForjadosResult, g: Pick<Grupo, "seccion" | "estaciones">, d: Pick<DemandasLosa, "material" | "reticular" | "espesor" | "inclinada">): CortanteCara[] {
@@ -613,6 +622,8 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
           : null;
         for (const f00 of sec.checks) {
           let f0 = f00;
+          // Sin momento en servicio en esta cara no hay fisura que mirar
+          if (AJENAS.test(f00.id) || (f00.id === "cracking" && !(x[cara === "inferior" ? "cpInferior" : "cpSuperior"] > 0))) continue;
           if (flexionAx && f00.id === "bending") f0 = flexionAx;
           else if (d.inclinada && f00.id === "bending" && tracciona && g.seccion === "nervio") f0 = { ...f00, description: `${f00.description} (con la tracción de membrana: MEd + N·h/2)` };
 
@@ -643,10 +654,12 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
       }
       if (x.conCortante) {
         // D2: con cercos, la estación con tracción de membrana de mayor cortante, si manda
-        const traccionada = g.cercos < 0 ? undefined : g.estaciones.reduce<EstacionLosa | undefined>((m, e) => (e.cortante !== null && (e.axil?.traccion ?? 0) > TRACCION_NULA && (!m || e.cortante * e.ancho > m.cortante! * m.ancho) ? e : m), undefined);
+        // Con menos de 200 mm los cercos de una losa no cuentan (§9.3.2(1)): como si no los hubiera
+        const sinCercos = g.cercos < 0 || cercosNoCuentan(d, g);
+        const traccionada = sinCercos ? undefined : g.estaciones.reduce<EstacionLosa | undefined>((m, e) => (e.cortante !== null && (e.axil?.traccion ?? 0) > TRACCION_NULA && (!m || e.cortante * e.ancho > m.cortante! * m.ancho) ? e : m), undefined);
         for (const f0 of res.shearChecks) {
           // Sin cercos, el cortante va por la cara traccionada (CO3-l), abajo
-          if (f0.id === "shear" && g.cercos < 0) continue;
+          if ((/^shear(-max)?$/.test(f0.id) && sinCercos) || AJENAS.test(f0.id) || (f0.id === "stirrup-legs-spacing" && g.seccion !== "nervio")) continue;
           let [f, de] = [f0, x.de.cortante];
           if (f0.id === "shear" && traccionada) {
             const v = traccionada.cortante! * traccionada.ancho;
@@ -668,7 +681,7 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
             fila: f,
           });
         }
-        if (g.cercos < 0)
+        if (sinCercos)
           for (const v of cortantesPorCara(res, g, d)) {
             const losa = g.seccion !== "nervio";
             const tr = v.de.axil?.traccion ?? 0;
@@ -690,7 +703,7 @@ export function comprobarLosa(d: DemandasLosa, a: ArmadoLosa, op: OpcionesCompro
               fila: f,
             });
           }
-        else if (g.seccion !== "nervio") {
+        if (g.cercos >= 0 && g.seccion !== "nervio") {
           // Las reglas de una losa con armadura de cortante (§9.3.2)
           const c = a.cercos![g.cercos]!.cercos;
           const h = 1000 * d.espesor;

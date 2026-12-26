@@ -35,9 +35,11 @@ describe('FTUX defaults', () => {
   it('length = 16 m (cabeza -1 → apoyo -17, replica Excel)', () => {
     const r = calcMicropiles(baseInp, baseSoil);
     expect(r.length).toBeCloseTo(16, 3);
-    expect(r.nSegments).toBe(50);
     expect(r.segmentLength).toBeCloseTo(0.32, 3);
-    expect(r.segments).toHaveLength(50);
+    // 50 tramos más los cortes de tres cambios de estrato, el NF y los 5 m de pi
+    // (12,5 y 15 m caen además entre nudos).
+    expect(r.nSegments).toBe(55);
+    expect(r.segments).toHaveLength(55);
   });
 
   it('no failing checks at FTUX', () => {
@@ -56,7 +58,7 @@ describe('FTUX defaults', () => {
     }
   });
 
-  it('Rfc_theoretical FTUX ≈ 477.56 kN (pi sólo a z ≥ 5 m, Guía §3.6.2)', () => {
+  it('Rfc_theoretical FTUX ≈ 469.71 kN (pi sólo a z ≥ 5 m, Guía §3.6.2)', () => {
     // Historia del número:
     //   Excel original: 738.66 kN (contador discreto de u sobre-estimaba).
     //   Fix C2 (u por σ' efectiva continua): 739.30 kN.
@@ -74,29 +76,47 @@ describe('FTUX defaults', () => {
     //     E2 φ 22 → tan(14,67°) = 0,26172: 100·0,26172/1,5 = 17,448 kPa × 1,76 m
     //     × π·0,185 = 0,58119 m → 20,570 + 17,847 = 38,42 kN
     //     515,98 − 38,42 = 477,56 kN.
+    //   Auditoría de la 261223.1: tramos cortados en los cambios de estrato y con
+    //     las tensiones de su punto medio, no las de su fondo: 469,71 kN.
     const r = calcMicropiles(baseInp, baseSoil);
-    expect(r.RfcTheoretical).toBeCloseTo(515.98 - 38.42, 1);
+    // Integral exacta: rfc lineal en cada estrato (σ′v a trozos lineal en z).
+    const t = (g: number) => Math.tan((g * Math.PI) / 180);
+    const k0 = (f: number) => 1 - Math.sin((f * Math.PI) / 180);
+    const tramo = (h: number, sa: number, sb: number, f: number, pi: number) =>
+      h * ((sa + sb) / 2 * k0(f) + pi) * t((2 / 3) * f) / 1.5;
+    const sE1 = 3.3 * 19, s5 = sE1 + 1.7 * 20, sNF = s5 + 2.5 * 20, sE2 = sNF + 5 * 10, sE3 = sE2 + 2.5 * 10;
+    const integral = tramo(2.3, 19, sE1, 20, 0)
+      + tramo(1.7, sE1, s5, 22, 0) + tramo(2.5, s5, sNF, 22, 100) + tramo(5, sNF, sE2, 22, 100)
+      + tramo(2.5, sE2, sE3, 28, 100) + 2.5 * 184 / 1.5
+      + tramo(2, sE3, sE3 + 20, 28, 100);
+    expect(r.RfcTheoretical).toBeCloseTo(integral * Math.PI * 0.185, 6);
+    expect(r.RfcTheoretical).toBeCloseTo(469.71, 1);
   });
 
-  it('ih FTUX ≈ 0.73 (Nc,d=350 / RfcAdopted=477,6)', () => {
+  it('ih FTUX ≈ 0.75 (Nc,d=350 / RfcAdopted=469,7)', () => {
     const r = calcMicropiles(baseInp, baseSoil);
-    expect(r.ih).toBeCloseTo(350 / 477.56, 3);
+    expect(r.ih).toBeCloseTo(350 / 469.71, 3);
     expect(r.ih).toBeLessThan(1);   // sigue siendo CUMPLE
   });
 
-  it('Rfc_empirical matches Excel reference 675.17 kN exactly (±0.5%)', () => {
+  it('Rfc_empirical: Σ rf,lím·h/Fr·π·Dn con los espesores exactos', () => {
+    // El Excel de referencia da 675,17 kN porque asigna cada tramo de 0,32 m al
+    // estrato de su fondo; con los espesores reales son 655,52.
     const r = calcMicropiles(baseInp, baseSoil);
-    expect(r.RfcEmpirical).toBeCloseTo(675.17, 0);
+    expect(r.RfcEmpirical).toBeCloseTo((80 * 9.2 + 250 * 2.5 + 250 * 2) / 1.65 * Math.PI * 0.185, 6);
   });
 
-  it('Nc_rd matches Excel reference 686.67 kN (±1%)', () => {
+  it('Nc_rd: los 686,67 kN del Excel con el Fe que toca al NF (±1%)', () => {
+    // El Excel divide por Fe = 1,30 con el NF a 7,5 m, sobre la punta: la Tabla 3.5
+    // pide 1,50.
     const r = calcMicropiles(baseInp, baseSoil);
-    expect(r.Nc_rd).toBeGreaterThan(0.99 * 686.67);
-    expect(r.Nc_rd).toBeLessThan(1.01 * 686.67);
+    const ref = 686.67 * 1.3 / 1.5;
+    expect(r.Nc_rd).toBeGreaterThan(0.99 * ref);
+    expect(r.Nc_rd).toBeLessThan(1.01 * ref);
   });
 
   it('Tc_rd matches Excel reference 952.95 kN exactly', () => {
-    const r = calcMicropiles(baseInp, baseSoil);
+    const r = calcMicropiles({ ...baseInp, connection: 'sleeve' }, baseSoil);
     expect(r.Tc_rd).toBeCloseTo(952.95, 1);
   });
 
@@ -166,11 +186,16 @@ describe('FTUX defaults', () => {
 
 // ── Discretización y tensiones efectivas ─────────────────────────────────────
 describe('Discretización del fuste', () => {
-  it('segments are evenly spaced along the pile shaft', () => {
+  it('los tramos son contiguos, de 0,32 m como mucho, y ninguno cruza un cambio de estrato', () => {
     const r = calcMicropiles(baseInp, baseSoil);
-    for (let i = 1; i < r.segments.length; i++) {
-      const dzActual = r.segments[i].zAbs - r.segments[i - 1].zAbs;
-      expect(dzActual).toBeCloseTo(0.32, 2);
+    let techo = 1;
+    for (const s of r.segments) {
+      expect(s.zAbs - s.dz).toBeCloseTo(techo, 9);
+      expect(s.dz).toBeLessThanOrEqual(0.32 + 1e-9);
+      for (const z of [3.3, 12.5, 15, 7.5, 5]) {
+        expect(techo < z - 1e-6 && s.zAbs > z + 1e-6).toBe(false);
+      }
+      techo = s.zAbs;
     }
   });
 
@@ -184,8 +209,8 @@ describe('Discretización del fuste', () => {
   it('last segment ends at the toe', () => {
     const r = calcMicropiles(baseInp, baseSoil);
     // apoyo abs = 17, fondo del último segmento = 17.0
-    expect(r.segments[49].zAbs).toBeCloseTo(17.0, 2);
-    expect(r.segments[49].zFromTop).toBeCloseTo(16.0, 2);
+    expect(r.segments.at(-1)!.zAbs).toBeCloseTo(17.0, 2);
+    expect(r.segments.at(-1)!.zFromTop).toBeCloseTo(16.0, 2);
   });
 
   it('Rfc accumulator is monotonically increasing', () => {
@@ -251,8 +276,8 @@ describe('Tope estructural', () => {
   });
 
   it('Fe factor follows execution lookup (Guía Fomento Tabla 3.5)', () => {
-    const a = calcMicropiles({ ...baseInp, execution: 'wt-below-no-casing-no-mud' }, baseSoil);
-    const b = calcMicropiles({ ...baseInp, execution: 'casing-lost' }, baseSoil);
+    const a = calcMicropiles({ ...baseInp, execution: 'wt-below-no-casing-no-mud', waterTableDepth: 30 }, baseSoil);
+    const b = calcMicropiles({ ...baseInp, execution: 'casing-lost', waterTableDepth: 30 }, baseSoil);
     expect(b.Fe).toBe(1.0);
     expect(a.Fe).toBe(1.30);
     // Lower Fe → higher Nc_rd
@@ -262,7 +287,7 @@ describe('Tope estructural', () => {
   it('Fe values match Guía Fomento Tabla 3.5 verbatim', () => {
     // Verificación 1:1 con la tabla oficial del PDF.
     expect(calcMicropiles({ ...baseInp, execution: 'wt-above-no-casing-no-mud' }, baseSoil).Fe).toBe(1.50);
-    expect(calcMicropiles({ ...baseInp, execution: 'wt-below-no-casing-no-mud' }, baseSoil).Fe).toBe(1.30);
+    expect(calcMicropiles({ ...baseInp, execution: 'wt-below-no-casing-no-mud', waterTableDepth: 30 }, baseSoil).Fe).toBe(1.30);
     expect(calcMicropiles({ ...baseInp, execution: 'with-mud' },                  baseSoil).Fe).toBe(1.15);
     expect(calcMicropiles({ ...baseInp, execution: 'casing-recoverable' },        baseSoil).Fe).toBe(1.05);
     expect(calcMicropiles({ ...baseInp, execution: 'casing-lost' },               baseSoil).Fe).toBe(1.00);
@@ -801,7 +826,7 @@ describe('Edge cases', () => {
   });
 
   it('connection=other halves the steel contribution', () => {
-    const a = calcMicropiles({ ...baseInp, connection: 'no-loss' }, baseSoil);
+    const a = calcMicropiles({ ...baseInp, connection: 'sleeve' }, baseSoil);
     const b = calcMicropiles({ ...baseInp, connection: 'other' }, baseSoil);
     expect(b.Fa_h).toBeLessThan(a.Fa_h);
   });
@@ -858,15 +883,15 @@ describe('NF — semántica única u = γw·max(0, zBot−zWater) (fix C2)', () 
 // ── Fix C3 — Fu en Tc_rd ─────────────────────────────────────────────────────
 describe('Fu en tracción (fix C3)', () => {
   it('connection=other reduce Tc_rd igual que Fa_h', () => {
-    const a = calcMicropiles({ ...baseInp, effort: 'tension', connection: 'no-loss' }, baseSoil);
+    const a = calcMicropiles({ ...baseInp, effort: 'tension', connection: 'sleeve' }, baseSoil);
     const b = calcMicropiles({ ...baseInp, effort: 'tension', connection: 'other'   }, baseSoil);
-    // Fu(no-loss)=1.0, Fu(other)=0.5 → Tc_rd debe caer a ~la mitad.
+    // Fu(sleeve)=1.0, Fu(other)=0.5 → Tc_rd debe caer a ~la mitad.
     expect(b.Tc_rd).toBeCloseTo(a.Tc_rd * 0.5, 1);
   });
 
-  it('connection=no-loss preserva Tc_rd = 952.95 kN (FTUX Excel)', () => {
+  it('connection=sleeve preserva Tc_rd = 952.95 kN (FTUX Excel)', () => {
     // Fu=1.0 en el default → el valor Excel se mantiene.
-    const r = calcMicropiles({ ...baseInp, connection: 'no-loss' }, baseSoil);
+    const r = calcMicropiles({ ...baseInp, connection: 'sleeve' }, baseSoil);
     expect(r.Tc_rd).toBeCloseTo(952.95, 1);
   });
 });
@@ -1545,7 +1570,7 @@ describe('Flexión (Guía §3.7 y A-4.1): brazo Lℓ + Lef, me con Lℓ/Le y Fu,
   });
 
   it('Mc,Rd lleva Fu,f = 0,5 sea cual sea el tipo de unión', () => {
-    const a = calcMicropiles({ ...baseInp, connection: 'no-loss' }, baseSoil);
+    const a = calcMicropiles({ ...baseInp, connection: 'sleeve' }, baseSoil);
     const b = calcMicropiles({ ...baseInp, connection: 'other' }, baseSoil);
     expect(a.detalle!.FuF).toBe(0.5);
     expect(a.Mpl_rd).toBe(b.Mpl_rd);

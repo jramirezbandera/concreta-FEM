@@ -34,6 +34,7 @@ const OSCURO: Partial<Record<Estilo, Pintura>> = {
   "forjado-direccion": { stroke: "#9cc3a0", sw: 1.6 },
   "forjado-pendiente": { stroke: "#f0a35e", sw: 2.4 },
   nervio: { stroke: "#4c6a45", sw: 0.7 },
+  "chapa-nervio": { stroke: "#5b6b7d", sw: 0.7 },
   viga: { fill: "#3a4350", stroke: "#a3adba", sw: 0.8 },
   "hueco-aspa": { stroke: "#6b7686", sw: 0.8 },
   eje: { stroke: "#6b7686", sw: 0.8, dash: "14 3 2 3" },

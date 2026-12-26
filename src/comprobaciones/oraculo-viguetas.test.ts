@@ -68,7 +68,7 @@ describe("las barras de arriba, en la capa", () => {
     expect(r.vano.MRd).toBe(m.vano.MRd);
     expect(r.VRdmax).toBeCloseTo(m.VRdmax, 9);
     expect(m.apoyo.wk).toBeGreaterThan(0.05);
-    expect(fisuraSuperior(g, 30, m.apoyo.As, m.apoyo.d, 16, 14)).toBeCloseTo(m.apoyo.wk, 9);
+    expect(fisuraSuperior(g, 36, m.apoyo.As, m.apoyo.d, 16, 14, 0)).toBeCloseTo(m.apoyo.wk, 9);
   });
   it("si no caben en la capa con su recubrimiento, van entre los cercos", () => {
     const a = armadoViguetas({ inferior: { n: 2, diametro: 12 }, negativos: { n: 2, diametro: 25 } });

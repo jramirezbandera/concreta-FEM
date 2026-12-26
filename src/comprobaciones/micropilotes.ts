@@ -11,9 +11,10 @@
 import type { ObraProyecto } from "../agente/obra.ts";
 import type { MicropilesInputs, SoilLayer } from "./concreta/data/defaults.ts";
 import { micropilesDefaults } from "./concreta/data/defaults.ts";
-import type { CorrosionEnv, EffortType, ExecutionType } from "./concreta/data/micropileLookups.ts";
+import type { ConnectionType, CorrosionEnv, EffortType, ExecutionType } from "./concreta/data/micropileLookups.ts";
 import { CUSTOM_TUBE_SENTINEL, MICROPILE_TUBES } from "./concreta/data/micropileTubes.ts";
 import { calcMicropiles, type MicropilesResult } from "./concreta/lib/calculations/micropiles.ts";
+import { FH_BROMS } from "./concreta/lib/calculations/micropilesBroms.ts";
 import { apuntar } from "./origenFila.ts";
 import { DATOS_MICROPILOTES, type CapaTerreno, type MicropilotesObra, type TuboMicropilote } from "./armadoEncepados.ts";
 
@@ -59,8 +60,10 @@ export interface Capacidad {
 const EJECUCION: Record<string, ExecutionType> = { lodos: "with-mud", "revestimiento-recuperable": "casing-recoverable", "camisa-perdida": "casing-lost" };
 const CORROSION: Record<string, CorrosionEnv> = { natural: "natural-undisturbed", contaminado: "natural-contaminated-industrial", agresivo: "natural-aggressive-peat", relleno: "fill-non-aggressive-loose", "relleno-agresivo": "fill-aggressive-loose" };
 
+const UNION: Record<string, ConnectionType> = { "a-tope": "flush", "sin-perdida": "designed", otra: "other" };
+
 const estratos = (capas: readonly CapaTerreno[]): SoilLayer[] =>
-  capas.map((c, i) => ({ id: i + 1, type: c.tipo === "granular" ? ("granular" as const) : ("cohesive" as const), thickness: c.espesor, gamma: 18, c: 0, phi: 0, Nspt: c.nspt ?? 0, su: c.su ?? 0, rflim: c.rflim, ...(c.cu !== undefined ? { Cu: c.cu } : {}) }));
+  capas.map((c, i) => ({ id: i + 1, type: c.tipo === "granular" ? ("granular" as const) : ("cohesive" as const), thickness: c.espesor, gamma: 18, c: 0, phi: c.fi ?? 0, Nspt: c.nspt ?? 0, su: c.su ?? 0, rflim: c.rflim, ...(c.cu !== undefined ? { Cu: c.cu } : {}) }));
 
 /** La profundidad que alcanzan las capas, m. */
 export const profundidadCapas = (capas: readonly CapaTerreno[]): number => capas.reduce((s, c) => s + c.espesor, 0);
@@ -88,7 +91,8 @@ function entradas(O: ObraMicropilotes, tubo: TuboMicropilote, longitud: number, 
     execution: EJECUCION[O.datos.ejecucion] ?? (nf < pie ? "wt-above-no-casing-no-mud" : "wt-below-no-casing-no-mud"),
     corrosionEnv: CORROSION[O.datos.corrosion]!,
     designLifeYears: O.datos.vida,
-    connection: O.datos.union === "sin-perdida" ? "no-loss" : "other",
+    casingLength: O.datos.camisa ?? 0,
+    connection: UNION[O.datos.union]!,
     application: "new",
     duration: "long",
     crManualOverride: false,
@@ -102,14 +106,11 @@ function entradas(O: ObraMicropilotes, tubo: TuboMicropilote, longitud: number, 
 export const FR = 1.65;
 export const MU_TRACCION = 0.6;
 
-/**
- * El hundimiento por el fuste, exacto capa a capa. El módulo integra en 50 trozos y da cada uno a la capa
- * de su centro: en un cambio de capa cuenta hasta medio trozo de más (hasta un 1,6 % en las pruebas).
- */
-export function hundimientoFuste(capas: readonly CapaTerreno[], perforacion: number, cabeza: number, longitud: number): number {
+/** El hundimiento por el fuste, exacto capa a capa; `camisa`, los primeros metros desde la cabeza sin fuste (camisa perdida). */
+export function hundimientoFuste(capas: readonly CapaTerreno[], perforacion: number, cabeza: number, longitud: number, camisa = 0): number {
   let [z, R] = [0, 0];
   for (const c of capas) {
-    const dz = Math.min(z + c.espesor, cabeza + longitud) - Math.max(z, cabeza, 0);
+    const dz = Math.min(z + c.espesor, cabeza + longitud) - Math.max(z, cabeza + camisa, 0);
     if (dz > 0) R += (Math.PI * perforacion * dz * c.rflim) / FR;
     z += c.espesor;
   }
@@ -123,11 +124,16 @@ export interface OrigenCapacidad {
   /** Profundidad de su cabeza desde la primera capa, m. */
   cabeza: number;
   longitud: number;
+  /** m desde la cabeza sin fuste, con camisa perdida. */
+  camisa: number;
   tubo: TuboMicropilote;
   compresion: MicropilesResult;
   traccion?: MicropilesResult;
   arranque?: number;
 }
+
+/** Los metros con camisa perdida desde la cabeza; null si los lleva y no se han dado. */
+export const camisaDe = (O: ObraMicropilotes): number | null => (O.datos.ejecucion === "camisa-perdida" ? (O.datos.camisa ?? null) : 0);
 
 /** Lo que resiste un micropilote con su cabeza (la cara inferior del encepado) en la cota `zCabeza`, m. */
 export function capacidadMicropilote(O: ObraMicropilotes, tubo: TuboMicropilote | undefined, longitud: number | undefined, zCabeza: number): Capacidad | { motivo: string } {
@@ -135,17 +141,19 @@ export function capacidadMicropilote(O: ObraMicropilotes, tubo: TuboMicropilote 
   if (tope) return { compresion: tope.compresion, traccion: tope.traccion ?? null, manda: { compresion: "el tope dado", traccion: "el tope dado" }, notas: [] };
   if (!O.capas?.length) return { motivo: faltaTerreno(O)! };
   if (!tubo || longitud === undefined) return { motivo: "el micropilote de la obra no tiene su tubo y su longitud (armado.micropilote)" };
+  const camisa = camisaDe(O);
+  if (camisa === null) return { motivo: "con camisa perdida hay que decir hasta dónde llega (obra.micropilotes.camisa, m desde la cabeza): en ese tramo el fuste no cuenta" };
   const capas = estratos(O.capas);
   const c = calcMicropiles(entradas(O, tubo, longitud, zCabeza, "compression"), capas);
   if (!c.valid) return { motivo: c.error ?? "el micropilote no vale" };
-  const fuste = hundimientoFuste(O.capas, O.datos.perforacion, O.cota - zCabeza, longitud);
+  const fuste = hundimientoFuste(O.capas, O.datos.perforacion, O.cota - zCabeza, longitud, camisa);
   const base = { compresion: Math.min(fuste, c.Nc_rd), notas: c.crHypotheses.filter((x) => x.level === "warn").map((x) => x.text.replace(/^E(\d+)/, "capa $1")) };
   const mandaC = fuste <= c.Nc_rd ? "el hundimiento por el fuste" : c.R < 1 ? "el tope estructural, con pandeo" : "el tope estructural";
   // A tracción (con compresión en otras combinaciones): el arranque lleva μ = 0,6 y el recubrimiento, 25 mm
   const t = calcMicropiles(entradas(O, tubo, longitud, zCabeza, "compression+tension"), capas);
   const arranqueDe = (x: MicropilesResult) => Math.max(0, (x.pulloutCapacity ?? 0) + MU_TRACCION * (fuste - x.RfcAdopted));
   const detalle = (x: MicropilesResult | null) => ({ hundimiento: fuste, estructural: c.Nc_rd, pandeo: c.R, tuboTraccion: x?.Tc_rd ?? 0, arranque: x ? arranqueDe(x) : 0 });
-  const origen: OrigenCapacidad = { capas: O.capas, perforacion: O.datos.perforacion, cabeza: O.cota - zCabeza, longitud, tubo, compresion: c };
+  const origen: OrigenCapacidad = { capas: O.capas, perforacion: O.datos.perforacion, cabeza: O.cota - zCabeza, longitud, camisa, tubo, compresion: c };
   if (!t.valid) {
     const cap: Capacidad = { ...base, traccion: 0, manda: { compresion: mandaC, traccion: t.error ?? "no vale a tracción" }, detalle: detalle(null) };
     apuntar(cap, origen);
@@ -174,6 +182,8 @@ export interface Horizontal {
   VRd: number;
   /** m, la longitud hasta el empotramiento ficticio. */
   Lef: number;
+  /** La rotura horizontal del terreno (Guía 3.5, Broms), con FH = 2, o la capa a la que le falta el dato. */
+  terreno: { Rhd: number; capa: number } | { falta: string };
 }
 
 /**
@@ -191,6 +201,18 @@ export function horizontalMicropilote(O: ObraMicropilotes, tubo: TuboMicropilote
 }
 /** Lo ya hecho de esta obra: al proponer se repite con cada armado. */
 const HORIZONTAL = new WeakMap<ObraMicropilotes, Map<string, Horizontal | null>>();
+
+/** Lo que da el terreno a la fuerza horizontal. Sin la su de una cohesiva o el φ de una granular de la zona de arriba no se puede decir. */
+function roturaTerreno(capas: readonly CapaTerreno[], d: NonNullable<MicropilesResult["detalle"]>, z: number, Lef: number): Horizontal["terreno"] {
+  let base = 0;
+  for (const [i, c] of capas.entries()) {
+    const techo = base;
+    base += c.espesor;
+    if (base <= z || techo >= z + Lef) continue;
+    if (!((c.tipo === "cohesivo" && (c.su ?? 0) > 0) || (c.fi ?? 0) > 0)) return { falta: `${c.tipo === "cohesivo" ? "la resistencia al corte sin drenaje (su)" : "el ángulo de rozamiento (fi)"} de la capa ${c.nombre ?? i + 1}` };
+  }
+  return d.broms ? { Rhd: d.broms.HB / FH_BROMS, capa: d.broms.layerIndex } : { falta: "la fuerza horizontal" };
+}
 
 function calcularHorizontal(O: ObraMicropilotes, tubo: TuboMicropilote, longitud: number, zCabeza: number, N: number, V: number): Horizontal | null {
   if (O.datos.tope || !O.capas?.length) return null;
@@ -212,7 +234,7 @@ function calcularHorizontal(O: ObraMicropilotes, tubo: TuboMicropilote, longitud
     EL = x;
   }
   const d = r!.detalle!;
-  const h: Horizontal = { aprovechamiento: Math.max(r!.im, r!.iv), M: d.MEd, MRd: d.MNRd, V: Math.abs(V), VRd: r!.Vpl_rd, Lef: r!.Lef };
+  const h: Horizontal = { aprovechamiento: Math.max(r!.im, r!.iv), M: d.MEd, MRd: d.MNRd, V: Math.abs(V), VRd: r!.Vpl_rd, Lef: r!.Lef, terreno: roturaTerreno(O.capas, d, z, r!.Lef) };
   apuntar(h, r!);
   return h;
 }

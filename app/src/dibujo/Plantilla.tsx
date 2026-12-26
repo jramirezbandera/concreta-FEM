@@ -77,8 +77,8 @@ const TITULO: Record<Herramienta, string> = {
   losaCimentacion: "Losa de cimentación",
   hueco: "Hueco",
   // Los dos pasos de una sola herramienta (`PlantillaCubierta`)
-  faldon: "Cubierta ligera",
-  fachada: "Cubierta ligera",
+  faldon: "Paños",
+  fachada: "Paños",
   escalera: "Escalera",
   abaco: "Ábaco",
   inclinar: "Inclinar",
@@ -617,7 +617,7 @@ function PlantillaBarraPanel({ modelo: m, t, opcionesPlantas, editar, poner }: {
   return (
     <Seccion titulo="Plantilla" valor="para las siguientes">
       <p className="nota">Va entre dos alturas o descansa en otra barra: pares, nudillos, correas, diagonales. Una pieza horizontal entre pilares, lleve o no forjado, es una viga.</p>
-      <p className="nota">Con dos pares de una cubierta dibujados aparece «Cubierta ligera» en la barra, para sus cargas por m² y su viento.</p>
+      <p className="nota">Con dos pares de una cubierta dibujados aparece «Paños» en la barra, para sus cargas por m² y su viento.</p>
       <div className="py-1">
         <CampoSeccion modelo={m} valor={t.seccion} tipo="B" editar={editar} onCambio={(s) => poner({ seccion: s })} />
         <NumeroCampo etiqueta="giro" unidad="°" valor={t.giro} onCambio={(g) => poner({ giro: g })} ayuda="De la sección alrededor de su eje; con 0, el canto h en el plano vertical de la barra (en una vertical, según +X)." />

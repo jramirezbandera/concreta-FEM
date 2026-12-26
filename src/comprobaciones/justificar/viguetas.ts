@@ -5,6 +5,7 @@
 import { getL0Factor } from "../concreta/data/forjadoTipologias.ts";
 import { COT_THETA_CORTANTE, GAMMA_S, wkMax } from "../concreta/data/factors.ts";
 import { Es, getConcrete, getFyd } from "../concreta/data/materials.ts";
+import { arrangeNervioBars } from "../concreta/lib/calculations/rcSlabs.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
 import { CUANTIA_MAXIMA, seccionT } from "../concreta/lib/calculations/cuantiaMinima.ts";
 import { computeBEff } from "../concreta/lib/calculations/rcTSection.ts";
@@ -12,7 +13,7 @@ import { rcElasticModulusMPa } from "../concreta/lib/frame-core/sections.ts";
 import { textoBarras, type BarrasCada } from "../armado.ts";
 import { areaCada, cantoUtilChapa, CARGA_EJECUCION, FLECHA_OBRA, GAMMAS_CHAPA, momentoPositivoChapa, negativoChapa, nerviosChapa, rasanteChapa, rigidezChapa, type ArmadoChapaObra, type FilaChapa } from "../comprobar/chapas.ts";
 import { FLECHA_TOTAL, flechaConFactor, type FlechaComprobada } from "../comprobar/vigas.ts";
-import { enLaCapa, factorFisuradaT, fisuraSuperior, PARTE_NEGATIVOS, type ArmadoViguetasObra, type FilaViguetaHormigon, type OrigenVigueta } from "../comprobar/viguetas.ts";
+import { barrasSeparadas, enLaCapa, factorFisuradaT, fisuraSuperior, PARTE_NEGATIVOS, type ArmadoViguetasObra, type FilaViguetaHormigon, type OrigenVigueta } from "../comprobar/viguetas.ts";
 import type { DemandasChapa, PuntoRasante } from "../demandas/chapas.ts";
 import type { FlechaVano } from "../demandas/vigas.ts";
 import { inerciaT, type DemandasViguetas, type PuntoVigueta } from "../demandas/viguetas.ts";
@@ -185,7 +186,10 @@ export function desarrolloViguetas(D: DemandasViguetas, a: ArmadoViguetasObra, f
       d.dato("Ms", "M_{cp}", cp.valor, "kN·m", { que: "Momento en la combinación casi permanente, por vigueta" });
       const repartidas = cara === "superior" && barras.reduce((t, b) => t + b.n, 0) > 1 && enLaCapa(g, a, barras);
       const phi = repartidas ? barras.reduce((t, b) => t + b.n * b.diametro ** 2, 0) / barras.reduce((t, b) => t + b.n * b.diametro, 0) : Math.max(...barras.map((b) => b.diametro));
-      anchoFisura(d, cara === "inferior" ? "bf" : "bw", "bw", phi, repartidas && barras.length > 1 ? "El equivalente de la mezcla" : "Diámetro de las barras", sec.wk);
+      const c = a.recubrimiento + (a.cercos?.diametro ?? 0);
+      const capas = arrangeNervioBars(barras.map((b) => ({ count: b.n, phi: b.diametro })), g.bw - 2 * c, c, g.h);
+      const separadas = !repartidas && barrasSeparadas(capas.governing !== null ? capas.governing + phi : g.bw, c, phi);
+      anchoFisura(d, cara === "inferior" ? "bf" : "bw", "bw", phi, repartidas && barras.length > 1 ? "El equivalente de la mezcla" : "Diámetro de las barras", sec.wk, separadas, !!a.cercos);
       d.dato("wmax", "w_{máx}", sec.wkLim, "mm", { que: `Clase de exposición ${a.exposicion}`, articulo: `${A}tabla 7.1` });
       return { d, u: d.paso("u", "η", "wk/wmax", "", AP), ...deMomento(cp, cara === "inferior" ? 1 : -1) };
     }
@@ -511,7 +515,7 @@ export function desarrolloChapa(D: DemandasChapa, a: ArmadoChapaObra, f: FilaCha
       d.dato("Es", "E_{s}", Es, "N/mm²");
       d.paso("n0", "n", "Es/Ecm", "", { que: "Coeficiente de equivalencia" });
       d.dato("Ms", "M_{cp}", p.valor, "kN·m", { que: "Momento en la combinación casi permanente" });
-      anchoFisura(d, "bw", "bw", x.diametro, "El mayor de la cara", fisuraSuperior({ bf: g.b, hf: g.hc, bw: nerviosChapa(g), h: g.h, fck: g.fck }, a.recubrimiento, x.As, x.d, x.diametro, p.valor));
+      anchoFisura(d, "bw", "bw", x.diametro, "El mayor de la cara", fisuraSuperior({ bf: g.b, hf: g.hc, bw: nerviosChapa(g), h: g.h, fck: g.fck }, a.recubrimiento, x.As, x.d, x.diametro, p.valor, x.ejes), barrasSeparadas(x.ejes, a.recubrimiento, x.diametro));
       d.dato("wmax", "w_{máx}", wkMax[a.exposicion] ?? 0.3, "mm", { que: `Clase de exposición ${a.exposicion}`, articulo: `${A}tabla 7.1` });
       return { d, u: d.paso("u", "η", "wk/wmax", "", AP), ...deMomento(p, -1) };
     }

@@ -113,7 +113,7 @@ export interface VigaCimentacionComprobada {
   manda?: FilaResumenZapata;
   fallan: number;
   pendientes: { motivo: string }[];
-  /** El axil de atado (NCSE-02 §4.3.2); en una centradora, su cortante y su mayor momento en la cara de la zapata, de cálculo. */
+  /** El axil de atado (NCSE-02 §4.3.2); en una centradora, su mayor cortante (en la cara del pilar) y su mayor momento (dentro de la zapata), de cálculo. */
   axil?: AxilAtado;
   cortante?: number;
   momento?: number;
@@ -450,6 +450,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       const p = proponerZapata(D, previa, d, otros);
       c = p.comprobacion;
       zapata = p.zapata ?? previa;
+      // Con centradoras, lo que llevan dentro de la zapata: al buscarla no se pide
+      if (p.zapata?.centradoras?.length) c = { ...comprobarZapata(D, p.zapata, d, otros), llamadas: c.llamadas };
       origen = p.zapata ? "propuesto" : completa(previa) ? "proyecto" : "sin-zapata";
       extra = { probados: p.probados };
       if (p.aviso) flexibles.push(id);
@@ -770,7 +772,8 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       ...(f.informativa ? { informativa: true as const } : {}),
     });
     const todosPendientes = [...(cv?.pendientes ?? pendientes.map((motivo) => ({ motivo }))), ...motivos.filter((x) => !(cv?.pendientes ?? []).some((y) => x.motivo.includes(y.motivo)))];
-    const momento = Math.max(centradora?.superior?.Md ?? 0, centradora?.inferior?.Md ?? 0);
+    const dentro = centradora?.dentro;
+    const momento = Math.max(...[centradora?.superior, centradora?.inferior, dentro?.superior, dentro?.inferior].map((e) => e?.Md ?? 0));
     vigas.push({
       id: par.id ?? (origen === "propuesto" ? idNuevo() : `${par.de}–${par.a}`),
       de: par.de,
@@ -788,7 +791,7 @@ export function* pasosZapatas(q: Consultas, zapatas: Record<string, Zapata> | un
       fallan: filasV.filter((f) => f.estado === "fail").length,
       pendientes: todosPendientes,
       ...(axil ? { axil } : {}),
-      ...(centradora?.Vd !== undefined ? { cortante: centradora.Vd } : {}),
+      ...(centradora?.Vd !== undefined ? { cortante: Math.max(centradora.Vd, dentro?.cortante?.Vd ?? 0) } : {}),
       ...(momento > 0 ? { momento } : {}),
       ...(op.filas ? { filas: filasV.map(filaV) } : {}),
       ...(probados !== undefined ? { probados } : {}),

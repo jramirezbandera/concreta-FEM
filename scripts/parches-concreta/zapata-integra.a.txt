@@ -1,0 +1,30 @@
+  // Parche de Concreta FEM, por velocidad: el polígono, en dos vectores que se reutilizan, y no en arrays de
+  // pares nuevos en cada llamada. Las mismas cuentas en el mismo orden.
+  let n = 0;
+  for (let i = 0; i < 4; i++) {
+    const Px = i === 0 || i === 3 ? x0 : x1, Py = i < 2 ? y0 : y1;
+    const Qx = i === 0 || i === 1 ? x1 : x0, Qy = i === 1 || i === 2 ? y1 : y0;
+    const fp = a + bx * Px + by * Py, fq = a + bx * Qx + by * Qy;
+    if (fp >= 0) { poliX[n] = Px; poliY[n++] = Py; }
+    if ((fp >= 0) !== (fq >= 0)) {
+      const t = fp / (fp - fq);
+      poliX[n] = Px + t * (Qx - Px); poliY[n++] = Py + t * (Qy - Py);
+    }
+  }
+  let F = 0, Mx = 0, My = 0, A_loaded = 0;
+  const xa = poliX[0], ya = poliY[0];
+  for (let i = 1; i < n - 1; i++) {
+    const xb = poliX[i], yb = poliY[i], xc = poliX[i + 1], yc = poliY[i + 1];
+    const area = Math.abs((xb - xa) * (yc - ya) - (xc - xa) * (yb - ya)) / 2;
+    const w = area / 3;
+    let mx = (xa + xb) / 2, my = (ya + yb) / 2;
+    let sg = a + bx * mx + by * my;
+    F += sg * w; Mx += sg * my * w; My += sg * mx * w;
+    mx = (xb + xc) / 2; my = (yb + yc) / 2;
+    sg = a + bx * mx + by * my;
+    F += sg * w; Mx += sg * my * w; My += sg * mx * w;
+    mx = (xc + xa) / 2; my = (yc + ya) / 2;
+    sg = a + bx * mx + by * my;
+    F += sg * w; Mx += sg * my * w; My += sg * mx * w;
+    A_loaded += area;
+  }

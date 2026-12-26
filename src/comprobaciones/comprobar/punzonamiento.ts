@@ -459,6 +459,14 @@ function huecosBorde(a: AreaCargada, g: Geometria): Partial<PunchingInputs> {
 const FILAS_AGOTAMIENTO = new Set(["punz-ved-max", "punz-ved-vrdc", "punz-ved-vrdcs", "placa-espesor", "placa-presion"]);
 const GRUPOS: Record<string, GrupoPunzonamiento> = { "punz-rho-min": "losa", "punz-sr-max": "cercos", "punz-ved-max": "seccion", "punz-ved-vrdc": "cercos", "punz-ved-vrdcs": "cercos", "cru-class": "placa", "cru-edge-fit": "placa", "cru-edge-fit-2": "placa" };
 
+/**
+ * Las del módulo que aquí van aparte: la disposición de los cercos (`disposicionCercos`, con las ramas de
+ * cada perímetro) y el reparto de la cruceta, que queda pendiente.
+ */
+const FILAS_PROPIAS = new Set(["punz-st-max", "punz-asw-min", "cru-reparto"]);
+/** El módulo cuenta de la placa lo que reparte su espesor; aquí, entera, porque su fila «placa-espesor» lo exige. */
+const PLACA_ENTERA = { plateT: 1000, colType: "HEB" as const, colSize: 100 };
+
 /** Lo que ha contado en la comprobación de una cara, para justificarla (`../justificar/punzonamiento.ts`). */
 export interface DetallePunzonamiento {
   cara: CaraPunzonamiento;
@@ -597,9 +605,9 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
       betaMode: "custom",
       betaManual: betaModulo,
       hasShearReinf: a.cercos !== undefined,
-      ...(a.cercos ? { swDiam: a.cercos.diametro, swLegs: a.cercos.ramas, sr: a.cercos.separacion } : {}),
+      ...(a.cercos ? { swDiam: a.cercos.diametro, swLegs: a.cercos.ramas, swLayout: "radial" as const, sr: a.cercos.separacion } : {}),
       fywk: a.fyk,
-      ...(cruceta !== undefined && perfil?.grado ? { mode: "pilar-cruceta" as const, plateA: g.cx, plateB: g.cy, plateT: placa!.t, upnSize: cruceta, steelGrade: perfil.grado, ...huecosBorde(area, g) } : {}),
+      ...(cruceta !== undefined && perfil?.grado ? { mode: "pilar-cruceta" as const, plateA: g.cx, plateB: g.cy, ...PLACA_ENTERA, upnSize: cruceta, steelGrade: perfil.grado, ...huecosBorde(area, g) } : {}),
     };
     const r = calcPunching(entrada);
     llamadas++;
@@ -616,8 +624,8 @@ export function comprobarPunzonamiento(D: DemandaPunzonamiento, a: ArmadoPunzona
     }
     const caso: CasoPunzonamiento = { cara, tramo: area.tramo, posicion: g.posicion, circular: g.circular, cx: g.cx, cy: g.cy, d: f.d, u1: g.u1, u1Eficaz: g.u1Eficaz, beta, betaModulo, VEd: mejor.V, vigasPlanas: mejor.planas, comb: mejor.comb, as: f.as, resultado: r, entrada, ...(presion ? { presionPlaca: presion.p } : {}) };
     for (const x of r.checks) {
-      if (x.neutral || x.status === "neutral") continue;
-      filas.push({ id: `${cara}/${x.id}`, cara, descripcion: x.description, articulo: x.article ?? "", aprovechamiento: Number.isFinite(x.utilization) ? x.utilization : Infinity, estado: x.status, ...(FILAS_AGOTAMIENTO.has(x.id) ? { comb: mejor.comb } : {}), grupo: GRUPOS[x.id] ?? "seccion", ...(x.id === "punz-ved-vrdc" && a.cercos ? { informativa: true as const } : {}), fila: x });
+      if (x.neutral || x.status === "neutral" || FILAS_PROPIAS.has(x.id)) continue;
+      filas.push({ id: `${cara}/${x.id}`, cara, descripcion: x.description, articulo: x.article ?? "", aprovechamiento: Number.isFinite(x.utilization) ? x.utilization : Infinity, estado: x.status, ...(FILAS_AGOTAMIENTO.has(x.id) ? { comb: mejor.comb } : {}), grupo: GRUPOS[x.id] ?? "seccion", ...(x.id === "punz-ved-vrdc" && r.vRdcs !== undefined ? { informativa: true as const } : {}), fila: x });
     }
     if (cruceta !== undefined && r.vEd > r.vRdc)
       pendiente(`la placa sola no basta (vEd/vRd,c = ${(r.vEd / r.vRdc).toFixed(2).replace(".", ",")}): la cruceta UPN ${cruceta} tiene que llevar el perímetro crítico de ${g.u1Eficaz.toFixed(0)} a unos ${(g.u1Eficaz * (r.vEd / r.vRdc)).toFixed(0)} mm, y ese reparto no lo comprueba el programa: hay que justificarlo aparte`);

@@ -59,7 +59,8 @@ import { cuantiaGeometrica, DATOS_ARMADO, type ArmadoVanoViga, type BarrasZapata
 import { areaBarrasMuro, cubre, type ArmadoMuro, type CaraMuro } from "./armadoMuros.ts";
 import { corridaCompleta, textoZapataCorrida, tierrasCorrida, vuelosDeTramo, type CentradoraCorrida, type CorridaCompleta, type ParrillaCorrida, type ZapataCorrida } from "./armadoCorridas.ts";
 import { CANTOS, tablaBarrasZapata, tablaDe } from "./armar/zapatas.ts";
-import { areaPorMetro, cortanteResistente, momentoResistente } from "./combinadas.ts";
+import { dentroDeZapata, type CargasCentradora } from "./dentroZapata.ts";
+import { areaPorMetro, cortanteResistente, fydTirante, momentoResistente } from "./combinadas.ts";
 import { capacidadFranja } from "./comprobar/muros.ts";
 import { comprobarComun, geometriaComun, proponerComun, type OrigenComun } from "./corridaComun.ts";
 import { AreasEquivalentes, bloquesEsquina } from "./esquinasCorrida.ts";
@@ -78,6 +79,7 @@ import { salidaCentradora, tramosDeMuro } from "./corridasEnCalculo.ts";
 import { torsionRC, type TorsionRC } from "./comprobar/torsion.ts";
 import { cimentacionDe } from "./enCalculo.ts";
 import { presionCorridaModelo, vigaDelModelo, type PresionTerreno } from "./terrenoEnCalculo.ts";
+import { alfaPatilla } from "./patilla.ts";
 
 /** kN/m³. */
 /**
@@ -988,6 +990,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
   const S1 = D.fabrica ? 0.25 : 0.15;
   const conc = getConcrete(d.fck);
   const fyd = getFyd(d.fyk);
+  const fydT = fydTirante(d.fyk);
   const tr = z.inferior.transversal;
   const lg = z.inferior.longitudinal;
   const dt = h * 1000 - d.recubrimiento - tr.diametro / 2;
@@ -1170,9 +1173,9 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
             const { F, S } = entre(0, borde);
             const x1 = F > 0 ? Math.abs(S / F) : 0;
             const Td = Math.max(0, (F * (x1 - 0.25 * sec.t)) / (0.85 * (dt / 1000)));
-            const u = (Td * 1000) / (AsT * fyd);
+            const u = (Td * 1000) / (AsT * fydT);
             utilT = Math.max(utilT, u);
-            if (gana(IDS[lado].tirante, u, false)) fila({ id: `${T}:tirante-${lado}`, descripcion: `Armadura transversal del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (biela y tirante; ${donde})`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: u, comb: c.comb, grupo: "transversal", tramo: i, valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsT * fyd) / 1000)} kN/m` }, () => ({ que: "tirante", ...ventana(c), lado, conPeso, valor: Td }));
+            if (gana(IDS[lado].tirante, u, false)) fila({ id: `${T}:tirante-${lado}`, descripcion: `Armadura transversal del vuelo ${lado === "izquierda" ? "izquierdo" : "derecho"} (biela y tirante; ${donde})`, articulo: "CE Anejo 19 §6.5 (EHE-08 58.4.1.1)", aprovechamiento: u, comb: c.comb, grupo: "transversal", tramo: i, valor: `Td = ${m1(Td)} kN/m`, limite: `As·fyd = ${m1((AsT * fydT) / 1000)} kN/m` }, () => ({ que: "tirante", ...ventana(c), lado, conPeso, valor: Td }));
           } else {
             const ref = sg * (0.5 - S1) * sec.t;
             const { F, S } = entre(ref, borde);
@@ -1295,6 +1298,16 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
         ...(cp.inf ? { cpInferior: cp.inf } : {}),
         descarga: { geo: geo.rango, elu: elu.rango },
       };
+      // Dentro de la zapata, donde está el flector máximo: el muro del trozo, con su resultante N en el eje y su M en la cara inferior
+      const suyo = t.entre(c.a, c.b);
+      const sg = Math.sign(c.luz);
+      const P = casos.map((_, k) => suyo[3 * k]!);
+      const cargas: CargasCentradora = { P, R: P.map((N, k) => N + casos[k]!), M0: P.map((_, k) => sg * (suyo[3 * k + 1]! + h * suyo[3 * k + 2]!)) };
+      const dentro = dentroDeZapata({ yL: cara - sec.B, pilar: sec.t / 2, cara }, (por) => {
+        const x = por(cargas);
+        return { elu: D.escalar(x, D.elu), cp: D.escalar(x, D.cp) };
+      });
+      if (dentro) cz.dentro = dentro;
       const dem: DemandasVigaCimentacion = { id: `${D.muro} → ${c.pilar}`, de: D.muro, a: c.pilar, tipo: "centradora", luz, caraDe: cara, caraA: E.caraPilar?.(c.pilar) ?? 0, centradora: cz, conCp: D.cp.length > 0, axil: null, pendientes: [] };
       const previa = suyas[c.pilar];
       let viga: CentradoraCorrida | undefined = previa;
@@ -1471,7 +1484,7 @@ export function comprobarCorrida(D: DemandasCorrida, z: CorridaCompleta, d: Dato
       const lbd = Math.max(lb * Math.min(1, Math.max(utilT, asMin / Math.max(AsT, 1e-9))), 0.3 * lb, 10 * tr.diametro, 100);
       const disponible = Math.max(vuelo * 1000 + 0.35 * D.espesor * 1000 - d.recubrimiento, 1);
       const u = lbd / disponible;
-      const patilla = 0.7 * lbd <= disponible;
+      const patilla = alfaPatilla((tr.separacion - tr.diametro) / 2, tr.diametro) * lbd <= disponible;
       fila({ id: "anclaje-transversal", descripcion: `Anclaje de la armadura transversal${u > 1 ? (patilla ? ": recta no cabe, detallar con patilla" : ": no cabe ni con patilla") : ""}`, articulo: "CE Anejo 19 §8.4 y §9.8.2.1", aprovechamiento: u, estado: u <= 1 ? "ok" : "warn", informativa: true, grupo: "vuelos", valor: `lbd = ${lbd.toFixed(0)} mm`, limite: `disp. = ${disponible.toFixed(0)} mm` }, () => ({ que: "anclaje", vuelo, uso: utilT }));
     }
     if (tirante) fila({ id: "tirante-forjado", descripcion: `El forjado que sujeta el muro, como tirante del par de la zapata excéntrica (tramo ${tirante.tramo + 1}): no se comprueba aquí`, articulo: "—", aprovechamiento: 0, estado: "neutral", informativa: true, grupo: "muro", comb: tirante.comb, valor: `T = ${m1(tirante.valor)} kN/m` }, () => ({ que: "dato" }));

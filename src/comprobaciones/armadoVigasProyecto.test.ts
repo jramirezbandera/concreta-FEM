@@ -83,7 +83,7 @@ describe("CO2: el armado de las vigas en el proyecto", () => {
     const l = leerProyecto(serializar(p1));
     expect(l.valido && l.proyecto.obra?.armado).toEqual({ exposicion: "XC1", flechaActiva: 500 });
     expect(errores(p, { op: "obra", obra: { armado: { flechaActiva: 250 } } })).toEqual(["obra/armado"]);
-    expect(errores(p, { op: "obra", obra: { armado: { exposicion: "XS1" as "XC1" } } }).length).toBeGreaterThan(0);
+    expect(errores(p, { op: "obra", obra: { armado: { exposicion: "XA1" as "XC1" } } }).length).toBeGreaterThan(0);
   });
 
   it("el texto y el acero de un vano", () => {

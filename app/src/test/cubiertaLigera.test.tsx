@@ -1,4 +1,4 @@
-/** «Cubierta ligera» (`viento-cubiertas.md` §11): cuándo hay una, y sus dos pasos hasta que no falta nada. */
+/** «Paños», la herramienta de las cubiertas sin forjado (`viento-cubiertas.md` §11): cuándo hay una, y sus dos pasos hasta que no falta nada. */
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
@@ -48,7 +48,7 @@ describe("la plantilla", () => {
         />,
       );
     pintar();
-    expect(screen.getByText(/sin forjado: qué barras/)).toBeTruthy();
+    expect(screen.getByText(/sin forjado: las de la cubierta/)).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: /^Crear/ }));
     pintar();
     expect(p.modelo.faldones.length).toBeGreaterThan(0);

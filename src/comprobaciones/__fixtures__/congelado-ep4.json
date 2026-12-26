@@ -23,6 +23,11 @@
       "aprovechamiento": 0.8550143128640996
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "separacion-micropilotes",
       "estado": "ok",
       "aprovechamiento": 0.8718572905786451
@@ -152,7 +157,7 @@
   "corridos": [
    {
     "muro": "U",
-    "texto": "12 micropilotes · al tresbolillo a 1,10 m como mucho, filas a 0,75 · canto 0,55 · inf. 12Ø16 · sup. 7Ø20 · transv. 8Ø12 (arriba 8) en cada uno · cØ12/300 de 6 ramas · caras Ø12/200",
+    "texto": "12 micropilotes · al tresbolillo a 1,10 m como mucho, filas a 0,75 · canto 0,55 · inf. 12Ø16 · sup. 11Ø16 · transv. 8Ø12 (arriba 8) en cada uno · cØ12/300 de 6 ramas · caras Ø12/200",
     "cumple": true,
     "nota": null,
     "pendientes": [],
@@ -173,6 +178,11 @@
       "id": "horizontal",
       "estado": "warn",
       "aprovechamiento": 0.9704965877945714
+     },
+     {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
      },
      {
       "id": "separacion-micropilotes",
@@ -227,17 +237,17 @@
      {
       "id": "largo-superior",
       "estado": "warn",
-      "aprovechamiento": 0.9787224722594183
+      "aprovechamiento": 0.9704326341752528
      },
      {
       "id": "largo-cercos",
       "estado": "warn",
-      "aprovechamiento": 0.974415947852682
+      "aprovechamiento": 0.9715829763847149
      },
      {
       "id": "largo-biela",
       "estado": "ok",
-      "aprovechamiento": 0.3899308944894531
+      "aprovechamiento": 0.3888655287258044
      },
      {
       "id": "minima-inferior",
@@ -247,7 +257,7 @@
      {
       "id": "minima-superior",
       "estado": "ok",
-      "aprovechamiento": 0.46702737110120945
+      "aprovechamiento": 0.46434609646941827
      },
      {
       "id": "stirrups-v",
@@ -272,12 +282,12 @@
      {
       "id": "separacion-superior",
       "estado": "ok",
-      "aprovechamiento": 0.7255555555555555
+      "aprovechamiento": 0.43666666666666665
      },
      {
       "id": "libre-superior",
       "estado": "ok",
-      "aprovechamiento": 0.12647554806070826
+      "aprovechamiento": 0.21739130434782608
      },
      {
       "id": "separacion-cercos",
@@ -287,7 +297,7 @@
      {
       "id": "separacion-ramas",
       "estado": "ok",
-      "aprovechamiento": 0.7397489539748954
+      "aprovechamiento": 0.7366666666666666
      },
      {
       "id": "separacion-caras",
@@ -297,12 +307,12 @@
      {
       "id": "anclaje-transversal",
       "estado": "ok",
-      "aprovechamiento": 0.43685125606288805
+      "aprovechamiento": 0.624073222946983
      },
      {
       "id": "anclaje-largo",
       "estado": "ok",
-      "aprovechamiento": 0.7650313356835097
+      "aprovechamiento": 0.6120250685468077
      }
     ]
    }
@@ -335,6 +345,11 @@
       "id": "horizontal",
       "estado": "ok",
       "aprovechamiento": 0.9074001154850286
+     },
+     {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
      },
      {
       "id": "separacion-micropilotes",
@@ -492,6 +507,11 @@
       "id": "horizontal",
       "estado": "ok",
       "aprovechamiento": 0.871757210657105
+     },
+     {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
      },
      {
       "id": "separacion-micropilotes",
@@ -897,6 +917,11 @@
       "id": "horizontal",
       "estado": "ok",
       "aprovechamiento": 0.7984441032051837
+     },
+     {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
      },
      {
       "id": "separacion-micropilotes",

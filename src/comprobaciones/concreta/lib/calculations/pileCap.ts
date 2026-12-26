@@ -1,4 +1,4 @@
-// Pile cap (encepado de micropilotes) — Código Estructural (CE) / CTE DB-SE-C §5.1.4
+// Pile cap (encepado de micropilotes) — Código Estructural (CE), EHE-08 58 y CTE DB-SE-C 5.3.4.1.4
 // n = 2, 3, 4 or 6 micropiles. Strut-and-tie method (bielas y tirantes).
 // n=6 es la retícula 2 × 3 del plano tipo del usuario: dos columnas a ±s_x/2 y
 // tres filas a −s, 0, +s, con el pilar en el centro; bandas sobre cada fila y
@@ -51,7 +51,7 @@
 // EHE-08 42.3.2 (= CE Anejo 19 §9.2.1.1 (9.1)) — minimum reinforcement de la
 //   sección: el CE excluye los encepados (§9.8.1) y el módulo sigue la EHE-08
 // CE Anejo 19 §8.2 — maximum bar spacing
-// CTE DB-SE-C §5.1.4 — geometric requirements (spacing, edge, depth)
+// CTE DB-SE-C 5.3.4.1.4 (separación ≥ 3 diámetros) y EHE-08 58.8.1 (canto, borde)
 //
 // IMPORTANT — área del nodo comprimido (A_node):
 //   - Sin placa de reparto: π·d_p²/4 (sección circular del micro). Usar d_p²
@@ -67,6 +67,7 @@ import { getBarArea } from '../../data/rebar.ts';
 import { GAMMA_S } from '../../data/factors.ts';
 import { asMinRectangular } from './cuantiaMinima.ts';
 import { type CheckRow, makeCheck, makeCheckQty, makeDetailingCheck } from './types.ts';
+import { notaAlcance } from './detalladoRC.ts';
 import { dec } from '../units/format.ts';
 
 export type { CheckRow } from './types.ts';
@@ -90,6 +91,7 @@ export interface PileCapResult {
   // Navier reactions [kN]
   reactions: number[];
   R_max: number;
+  /** Con el peso propio favorable (γG = 0,80); `reactions` y R_max, con 1,35. */
   R_min: number;
 
   // Cap dimensions [mm] — para n=3 son la ENVOLVENTE del hexágono
@@ -128,6 +130,10 @@ export interface PileCapResult {
   // — requerida vs dispuesta. Lo que la norma no exige para ese n vale 0 en «req».
   As_top_req: number;    // n=2: ≥ 1/10 de la inferior dispuesta [mm² por banda]; n≥3: 0
   As_top_prov: number;   // n_top·A(φ_top) [mm²]
+  /** Tirante superior con algún micropilote a tracción: fuerza [kN] y acero
+   *  [mm²] por banda. 0 si todos trabajan a compresión. */
+  Ft_sup: number;
+  As_top_tie: number;
   b_ref: number;         // ancho de referencia del 4‰ (n=2): min(ancho, h/2) [mm]
   As_cv_req: number;     // cercos [mm²/m]: n=2 4‰·b_ref; n≥3 N_Ed/(1,5·n) repartido en las bandas
   As_cv_prov: number;    // ramas·A(φ_cv)·1000/s_cv [mm²/m]
@@ -199,7 +205,7 @@ const EMPTY: PileCapResult = {
   d_eff: 0, z_eff: 0, a_crit: 0, a_eff: 0, theta_deg: 0,
   Fs_max: 0, A_node: 0, sigma_strut: 0, sigma_Rd_max: 0,
   sigma_col: 0, sigma_Rd_col: 0,
-  As_top_req: 0, As_top_prov: 0, b_ref: 0,
+  As_top_req: 0, As_top_prov: 0, Ft_sup: 0, As_top_tie: 0, b_ref: 0,
   As_cv_req: 0, As_cv_prov: 0, As_cv_tot_req: 0, As_cv_tot_prov: 0, L_bands: 0,
   As_ch_req: 0, As_ch_prov: 0, As_g_req: 0, As_g_prov: 0, hueco_max: 0,
   rho_min: 0, rho_x: 0, rho_y: 0, As_dir_x: 0, As_dir_y: 0,
@@ -637,7 +643,9 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
   });
 
   const R_max = Math.max(...reactions);
-  const R_min = Math.min(...reactions);
+  // La mínima, con el peso propio FAVORABLE: γG = 0,80 (CTE DB-SE tabla 4.1).
+  // Con el 1,35 de arriba el peso tapaba tracciones reales.
+  const R_min = Math.min(...reactions) - ((1.35 - 0.8) * W_cap) / n;
 
   // ── Geometric checks limits ───────────────────────────────────────────────
   const s_min = Math.max(3 * d_p, 750);
@@ -730,6 +738,17 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
     Ft_y = R_max * Math.max(y_max - 0.25 * h_col, 50) / z_eff;  // per band ∥ y
   }
 
+  // Micropilote a tracción: la celosía se invierte y el tirante pasa a la cara
+  // SUPERIOR, con los mismos brazos horizontales. El canto útil es el menor de
+  // las dos caras. Hasta el 2026-12-25 no se calculaba, y con n ≥ 3 se decía
+  // que la armadura superior no era exigible.
+  const d_sup = h_enc - Math.max(40, phi_tie) - phi_top / 2;
+  const brazo_max = n === 2 ? Math.max(s / 2 - 0.25 * b_col, 50)
+    : n === 3 ? a_eff / SQRT3
+    : Math.max(x_max - 0.25 * b_col, y_max - 0.25 * h_col, 50);
+  const Ft_sup = R_min < 0 ? (-R_min * brazo_max) / (0.85 * Math.min(d_eff, d_sup)) : 0;   // [kN] por banda
+  const As_top_tie = (Ft_sup * 1000) / fyd;                                                 // [mm²] por banda
+
   // ── Tie reinforcement — dónde se reparte la armadura principal ────────────
   // La EHE-08 lo dice distinto según el número de pilotes, y la diferencia se
   // ve en el dibujo:
@@ -821,8 +840,9 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
 
   // ── Anchorage (CE Anejo 19 §8.4.4) — fix auditoría #75 ───────────
   // fctd con el 0.7 de fctk,0.05 (antes fctm/1.5: fbd inflado ×1.43) y
-  // demanda = lbd de la barra DOBLADA (patilla vertical, α1=0.7, supone
-  // c_d ≥ 3φ — cumplido con cover ≥ 3φ habitual), reducida por
+  // demanda = lbd de la barra DOBLADA (patilla vertical), con α1 = 0,7 sólo si
+  // cd > 3φ (tabla 8.2), cd el menor entre medio hueco de barras y la distancia
+  // lateral a la cara (figura A19.8.3 b): si no, α1 = 1. Reducida por
   // As_adoptada/As_prov, no el mínimo absoluto 0.3·lb que hacía el check
   // estructuralmente incapaz de fallar. Longitud disponible = rama
   // horizontal (e_borde − cover, desde el eje del pilote al inicio del
@@ -830,9 +850,17 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
   const fctd = (0.7 * fctm) / 1.5;
   const fbd  = 2.25 * fctd;                              // good bond
   const lb   = (phi_tie / 4) * (fyd / fbd);             // basic anchorage length [mm]
-  const alpha1 = 0.7;                                    // barra doblada (patilla)
-  const As_ratio = Math.min(As_adopted_x / As_prov_x, 1);
-  const lb_net = Math.max(alpha1 * lb * As_ratio, 0.3 * lb, 10 * phi_tie, 100); // lbd requerida [mm]
+  const c_lat = n === 2 ? cover : Math.max(cover, e_borde - w_band / 2);
+  const lbdDir = (As_ad: number, As_pr: number, s_b: number, barras: number) => {
+    const cd = barras > 1 ? Math.min((s_b - phi_tie) / 2, c_lat) : c_lat;
+    const a1 = cd > 3 * phi_tie ? 0.7 : 1;
+    return { a1, lbd: Math.max(a1 * lb * Math.min(As_ad / As_pr, 1), 0.3 * lb, 10 * phi_tie, 100) };
+  };
+  const ancX = lbdDir(As_adopted_x, As_prov_x, s_layer_x, n_bars_x);
+  const ancY = As_adopted_y !== null && As_prov_y !== null && s_bar_y !== null && n_bars_y !== null
+    ? lbdDir(As_adopted_y, As_prov_y, s_bar_y, n_bars_y) : null;
+  const anc = ancY && ancY.lbd > ancX.lbd ? ancY : ancX;   // la peor de las dos direcciones
+  const lb_net = anc.lbd;                                  // lbd requerida [mm]
   const c_top = Math.max(40, phi_tie);
   const lb_avail = (e_borde - cover) + (h_enc - cover - c_top); // horizontal + vertical [mm]
 
@@ -963,7 +991,7 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
     s_min, s_gov,
     `${s_min.toFixed(0)} mm`,
     `${s_gov.toFixed(0)} mm`,
-    'CTE DB-SE-C §5.1.4',
+    'CTE DB-SE-C 5.3.4.1.4 (3 diámetros)',
   ));
 
   // 2. Edge distance — mínimo de buena práctica (ex-EHE 58.8.2). Binario
@@ -976,7 +1004,7 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
     limit: `${e_borde.toFixed(0)} mm`,
     utilization: e_borde > 0 ? e_min / e_borde : Infinity,
     status: e_borde + 1e-9 >= e_min ? 'ok' : 'fail',
-    article: 'Práctica ex-EHE 58.8.2',
+    article: 'EHE-08 58.8.1',
   });
 
   // 3. Cap depth
@@ -986,7 +1014,7 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
     h_min, h_enc,
     `${h_min.toFixed(0)} mm`,
     `${h_enc.toFixed(0)} mm`,
-    'CTE DB-SE-C §5.1',
+    'EHE-08 58.8.1',
   ));
 
   // 3b. Rigidez del encepado — condición de aplicabilidad del modelo de
@@ -1027,13 +1055,21 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
   if (R_min < 0) {
     checks.push({
       id: 'pile-react-tension',
-      description: 'Pilote a tracción — verificar R_t,Rd con proveedor',
+      description: 'Micropilote a tracción (peso propio con 0,80): verificar R_t,Rd y su anclaje en la cabeza',
       valueNum: R_min, valueQty: 'force',
       limitStr: 'R_t,Rd (no introducida)',
       utilization: 0,
       status: 'warn',
       article: '—',
     });
+    checks.push(makeCheck(
+      'top-tie',
+      `Tirante superior ${n_top}Ø${phi_top} por micropilote a tracción${n === 2 ? '' : ' (por banda)'}`,
+      As_top_tie, As_top_prov,
+      `${As_top_tie.toFixed(0)} mm²`,
+      `${As_top_prov.toFixed(0)} mm²`,
+      'CE Anejo 19 §6.5.3 (EHE-08 58.4.1.2)',
+    ));
   }
 
   // 6. Strut angle
@@ -1148,48 +1184,56 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
     }
   }
 
-  // 10. Bar spacing — máxima y MÍNIMA (congestión, fix auditoría #82), peor
-  //    dirección cuando n=4.
+  // 10. Bar spacing — máxima y MÍNIMA (congestión, fix auditoría #82). En las
+  //    retículas, la máxima con la dirección más abierta y la mínima con la más
+  //    cerrada: hasta el 2026-12-25 las dos usaban el menor hueco, y una banda
+  //    con las barras a 340 mm pasaba como si estuvieran a 68.
   {
     // s_layer_x, no s_bar_x: con n = 2 la malla se intercala en la misma capa
     // y el hueco real entre barras consecutivas no pasa de s_g.
-    const s_bar_worst = s_bar_y !== null ? Math.min(s_layer_x, s_bar_y) : s_layer_x;
-    if (n_bars_x === 1) {
+    const huecos: { s: number; dir: string }[] = [];
+    if (n_bars_x > 1) huecos.push({ s: s_layer_x, dir: 'x' });
+    if (s_bar_y !== null && n_bars_y !== 1) huecos.push({ s: s_bar_y, dir: 'y' });
+    if (n_bars_x === 1 || n_bars_y === 1) {
       checks.push({
-        id: 'bar-spacing',
-        description: 'Separación barras tirante — 1 barra insuficiente, usar mín. 2',
+        id: huecos.length ? 'bar-single' : 'bar-spacing',
+        description: `Separación barras tirante${n_bars_y !== null ? ` dir. ${n_bars_x === 1 ? (n_bars_y === 1 ? 'x e y' : 'x') : 'y'}` : ''} — 1 barra insuficiente, usar mín. 2`,
         value: '1 barra',
         limit: '≥ 2 barras',
         utilization: 0.99,
         status: 'warn',
         article: 'CE Anejo 19 §8.2',
       });
-    } else {
+    }
+    if (huecos.length) {
+      const abierta = huecos.reduce((p, q) => (q.s > p.s ? q : p));
+      const cerrada = huecos.reduce((p, q) => (q.s < p.s ? q : p));
+      const en = (q: { dir: string }) => (s_bar_y !== null ? `, dir. ${q.dir}` : '');
       checks.push(makeDetailingCheck(
         'bar-spacing',
         n === 2
           ? 'Separación barras cara inferior (todo el ancho, malla incluida)'
-          : 'Separación barras tirante s_bar (banda)',
-        s_bar_worst, s_max,
-        `${s_bar_worst.toFixed(0)} mm`,
+          : `Separación barras tirante s_bar (banda${en(abierta)})`,
+        abierta.s, s_max,
+        `${abierta.s.toFixed(0)} mm`,
         `${s_max.toFixed(0)} mm`,
         'CE Anejo 19 §8.2',
       ));
       checks.push(makeDetailingCheck(
         'bar-spacing-min',
-        'Separación mínima entre barras (congestión)',
-        s_bar_min, s_bar_worst,
+        `Separación mínima entre barras (congestión${en(cerrada)})`,
+        s_bar_min, cerrada.s,
         `${s_bar_min.toFixed(0)} mm`,
-        `${s_bar_worst.toFixed(0)} mm`,
+        `${cerrada.s.toFixed(0)} mm`,
         'CE Anejo 19 §8.2',
       ));
     }
   }
 
-  // 11. Anchorage — demanda lbd (patilla α1=0.7) vs horizontal + rama vertical
+  // 11. Anchorage — demanda lbd (patilla) vs horizontal + rama vertical
   checks.push(makeDetailingCheck(
     'anchorage',
-    'Longitud de anclaje tirante (lbd patilla)',
+    `Longitud de anclaje tirante (lbd patilla, α1 = ${dec(anc.a1, 1)})`,
     lb_net, lb_avail,
     `${lb_net.toFixed(0)} mm`,
     `${lb_avail.toFixed(0)} mm`,
@@ -1250,7 +1294,9 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
     ));
     checks.push({
       id: 'secondary-info',
-      description: `Superior ${n_top}Ø${phi_top} y horizontal de caras Ø${phi_ch} c/${s_ch} mm: no exigidas con ${n} micropilotes (buena práctica; se dibujan)`,
+      description: R_min < 0
+        ? `Horizontal de caras Ø${phi_ch} c/${s_ch} mm: no exigida con ${n} micropilotes (buena práctica; se dibuja)`
+        : `Superior ${n_top}Ø${phi_top} y horizontal de caras Ø${phi_ch} c/${s_ch} mm: no exigidas con ${n} micropilotes (buena práctica; se dibujan)`,
       value: '',
       limit: '',
       utilization: 0,
@@ -1293,6 +1339,14 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
     ));
   }
 
+  // 15b. Lo que el cálculo NO incluye, y quien lo firma tiene que saberlo.
+  checks.push(notaAlcance(
+    'scope-cargas',
+    'Sin incluir: peso de tierras y sobrecarga sobre el encepado, y esfuerzo horizontal en la base del pilar. Sumarlos a N, Mx y My'
+      + (n === 2 ? '. Tampoco la excentricidad transversal de ejecución: con 2 micropilotes la toman vigas de atado' : ''),
+    '—',
+  ));
+
   // 16. Diámetro mínimo recomendado 12 mm en cimentaciones (EHE-08 58.8.2)
   {
     const finos: string[] = [];
@@ -1325,7 +1379,7 @@ export function calcPileCap(inp: PileCapInputs): PileCapResult {
     d_eff, z_eff, a_crit, a_eff, theta_deg,
     Fs_max, A_node, sigma_strut, sigma_Rd_max,
     sigma_col, sigma_Rd_col,
-    As_top_req, As_top_prov, b_ref,
+    As_top_req, As_top_prov, Ft_sup, As_top_tie, b_ref,
     As_cv_req, As_cv_prov, As_cv_tot_req, As_cv_tot_prov, L_bands,
     As_ch_req, As_ch_prov, As_g_req, As_g_prov, hueco_max,
     rho_min, rho_x, rho_y, As_dir_x, As_dir_y,

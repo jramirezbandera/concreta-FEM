@@ -31,6 +31,10 @@
 import { getConcrete, Es } from '../../data/materials.ts';
 import { rcElasticModulusMPa } from '../frame-core/sections.ts';
 
+/** Coeficiente de fluencia efectivo de la flecha diferida, el típico de
+ *  edificación. El mismo en el FEM 1D y en el 2D. */
+export const PHI_EF_DIFERIDA = 2.0;
+
 export interface CrackedDeflectionParams {
   b: number;      // mm
   h: number;      // mm

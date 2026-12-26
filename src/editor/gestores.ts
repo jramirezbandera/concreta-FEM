@@ -264,7 +264,7 @@ const PLURAL: Partial<Record<Coleccion, [string, string]>> = {
   pilares: ["pilar", "pilares"],
   vigas: ["viga", "vigas"],
   losas: ["losa", "losas"],
-  panos: ["paño", "paños"],
+  panos: ["forjado unidireccional", "forjados unidireccionales"],
   muros: ["muro", "muros"],
   secciones: ["sección", "secciones"],
   materiales: ["material", "materiales"],

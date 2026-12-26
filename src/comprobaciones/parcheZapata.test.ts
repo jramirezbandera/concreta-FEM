@@ -1,8 +1,8 @@
 /**
- * Los parches de velocidad del módulo de zapatas (`scripts/copiar-concreta.ts`, `PARCHES`; 2026-12-06) no
+ * Los parches de velocidad del módulo de zapatas (`scripts/copiar-concreta.ts`, `PARCHES`; 2026-12-06 y 2026-12-26) no
  * cambian nada: el módulo parcheado da los mismos bits que el de Concreta, rehecho aquí deshaciendo los
  * parches, en entradas al azar (centradas, de medianera y de esquina, con y sin vigas centradoras, con
- * momentos que dejan el bloque de presiones dentro y fuera del contorno de punzonamiento), y también con lo
+ * momentos que despegan la zapata y cortante en una y en las dos direcciones), y también con lo
  * que ya tiene guardado (cada entrada dos veces, y las mismas geometrías con otras cargas).
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -21,7 +21,7 @@ afterAll(() => rmSync(dir, { recursive: true, force: true }));
 /** El módulo sin los parches, con sus importaciones relativas a la carpeta de la copia. */
 async function sinParches(): Promise<typeof calcIsolatedFooting> {
   let texto = readFileSync(FICHERO, "utf8");
-  // Sólo los de velocidad: el que corrige (A3-8, `corrige`) se queda en los dos
+  // Sólo los de velocidad: uno que corrija (`corrige`) se queda en los dos
   const parches = PARCHES.filter((p) => p.fichero === "src/lib/calculations/isolatedFooting.ts" && !p.corrige);
   expect(parches.length).toBeGreaterThan(0);
   for (const p of [...parches].reverse()) {
@@ -66,7 +66,7 @@ function entradas(n: number): IsolatedFootingInputs[] {
     for (let j = 0; j < 3; j++) {
       const N = 150 + 1500 * r();
       const e = elegir([0, 0.02, 0.1, 0.3, 0.6]);
-      lista.push({ ...geometria, ...vigas, loadsAreFactored: r() < 0.5, loadFactor: 1, N, Mx: (r() - 0.5) * 2 * e * N, My: (r() - 0.5) * 2 * e * N, H: r() < 0.3 ? 0.1 * N * r() : 0 });
+      lista.push({ ...geometria, ...vigas, loadsAreFactored: r() < 0.5, loadFactor: 1, N, Mx: (r() - 0.5) * 2 * e * N, My: (r() - 0.5) * 2 * e * N, Hx: r() < 0.3 ? 0.1 * N * r() : 0, Hy: r() < 0.2 ? 0.1 * N * r() : 0 });
     }
   }
   return lista;

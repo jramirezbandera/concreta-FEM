@@ -8,7 +8,8 @@ import { forjadosDefaults, type ForjadosInputs } from '../../data/defaults.ts';
 import { getConcrete, getFyd } from '../../data/materials.ts';
 import { getBarArea } from '../../data/rebar.ts';
 
-const base: ForjadosInputs = { ...forjadosDefaults };
+// La losa maciza de los oráculos va con Ø10/200 abajo; la del ejemplo lleva Ø12.
+const base: ForjadosInputs = { ...forjadosDefaults, base_inf_phi_mac: 10 };
 
 // ── Pure math: solveRectangular ──────────────────────────────────────────────
 describe('solveRectangular (Whitney block)', () => {
@@ -302,13 +303,13 @@ describe('esbeltez L/d (CE Anejo 19 §7.4.2)', () => {
     expect(ld.limit).toContain('37,4');
   });
 
-  it('vano largo y canto escaso → warn "comprobar flecha aparte"', () => {
+  it('vano largo y canto escaso → warn: hay que calcular la flecha', () => {
     // L=9 m con h=300: L/d sube y el límite baja (×7/L para L>7m).
     const r = calcForjados({ ...base, spanLength: 9000, h: 300, stirrupsEnabled: false });
     const ld = r.infoChecks.find((c) => c.id === 'esbeltez-flecha')!;
     expect(ld.utilization).toBeGreaterThan(1);
     expect(ld.status).toBe('warn');
-    expect(ld.description).toContain('comprobar flecha aparte');
+    expect(ld.description).toContain('hay que calcular la flecha');
   });
 });
 
@@ -764,6 +765,128 @@ describe('cuantías mínima y máxima de flexión — cumple o no', () => {
           expect(c.status).toBe(c.utilization <= 1 ? 'ok' : 'fail');
         }
       }
+    }
+  });
+});
+
+// ── Auditoría 2026-12-25 ────────────────────────────────────────────────────
+const maciza = (p: Partial<ForjadosInputs>): ForjadosInputs => ({
+  ...forjadosDefaults, variant: 'maciza', cover: 25,
+  refuerzo_vano_inf_phi_mac: 0, refuerzo_apoyo_sup_phi_mac: 0, ...p,
+});
+const esbeltez = (p: Partial<ForjadosInputs>) =>
+  calcForjados(maciza(p)).infoChecks.find((c) => c.id === 'esbeltez-flecha')!;
+
+describe('esbeltez L/d: sección que manda y acero (auditoría 2026-12-25)', () => {
+  const voladizo = {
+    h: 200, spanLength: 3200, tipoVano: 'voladizo' as const, base_sup_phi_mac: 16, base_sup_s_mac: 100,
+    base_inf_phi_mac: 10, base_inf_s_mac: 200, vano_Md: 0, apoyo_Md: 100, VEd: 62.5,
+  };
+  it('en voladizo cuenta la armadura del arranque, no la inferior del vano', () => {
+    const c = esbeltez(voladizo);
+    expect(c.status).toBe('warn');
+    // Con más armadura en el arranque el límite baja; la inferior no interviene.
+    expect(esbeltez({ ...voladizo, base_inf_s_mac: 100 }).limit).toBe(c.limit);
+    expect(esbeltez({ ...voladizo, base_sup_s_mac: 200 }).utilization).toBeLessThan(c.utilization);
+  });
+  it('con fyk = 600 el límite baja por 500/fyk (7.17)', () => {
+    const p = { h: 180, spanLength: 3500, vano_Md: 30 };
+    expect(esbeltez({ ...p, fyk: 600 }).utilization / esbeltez({ ...p, fyk: 500 }).utilization).toBeCloseTo(600 / 500, 6);
+  });
+  it('losa sobre pilares, sin vigas: K no pasa de 1,2', () => {
+    const p = { h: 220, spanLength: 6000, tipoVano: 'continuo-interior' as const };
+    expect(esbeltez(p).limit).toContain('K=1,50');
+    expect(esbeltez({ ...p, sinVigas: true }).limit).toContain('K=1,20');
+    // En un biapoyado la opción no se ofrece y no interviene.
+    expect(esbeltez({ ...p, tipoVano: 'biapoyado', sinVigas: true }).limit).toBe(esbeltez({ ...p, tipoVano: 'biapoyado' }).limit);
+  });
+});
+
+describe('fisuración: separación, recubrimiento, uso y datos (auditoría 2026-12-25)', () => {
+  const losa = (p: Partial<ForjadosInputs>) => calcForjados(maciza({
+    h: 350, cover: 20, fck: 30, exposureClass: 'XC3', tipoVano: 'biapoyado',
+    base_inf_phi_mac: 16, base_inf_s_mac: 200, vano_Md: 110, vano_M_G: 75, vano_M_Q: 0, ...p,
+  }));
+  it('barras a más de 5(c + Ø/2): sr,max = 1,3(h − x) (7.14)', () => {
+    // 200 > 5·(20 + 8) = 140. Antes daba 0,204 y 0,246 y cumplía.
+    expect(losa({}).vano.wk).toBeCloseTo(0.302, 3);
+    expect(losa({ vano_M_G: 85 }).vano.wk).toBeCloseTo(0.364, 3);
+  });
+  it('el recubrimiento de (7.11) es el de la barra longitudinal: suma el cerco', () => {
+    const p = { h: 220, cover: 30, fck: 25, base_inf_phi_mac: 20, vano_M_G: 60, stirrupsEnabled: true };
+    const fino = losa({ ...p, vano_stirrupDiam: 6 }).vano;
+    const grueso = losa({ ...p, vano_stirrupDiam: 10 }).vano;
+    // d baja 4 mm: por sí solo no llega al 3 %; el resto es 3,4·4 mm de sr,max.
+    expect(grueso.wk / fino.wk).toBeGreaterThan(1.06);
+  });
+  it('el uso cambia ψ2: el garaje fisura más que la vivienda', () => {
+    const p = { vano_M_G: 40, vano_M_Q: 40 };
+    expect(losa({ ...p, loadType: 'parking' }).vano.wk).toBeGreaterThan(losa({ ...p, loadType: 'residential' }).vano.wk);
+  });
+  it('sin momentos de servicio lo advierte en vez de callar', () => {
+    const c = losa({ vano_M_G: 0 }).vano.checks.find((x) => x.id === 'cracking')!;
+    expect(c.status).toBe('warn');
+    expect(c.description).toContain('sin comprobar');
+  });
+});
+
+describe('cercos en losas y nervios (auditoría 2026-12-25)', () => {
+  const con = (p: Partial<ForjadosInputs>) => calcForjados(maciza({
+    stirrupsEnabled: true, apoyo_stirrupDiam: 10, apoyo_stirrupSpacing: 75, apoyo_stirrupLegs: 4,
+    base_sup_phi_mac: 16, base_sup_s_mac: 150, ...p,
+  }));
+  it('con menos de 200 mm de canto los cercos no cuentan (§9.3.2(1))', () => {
+    const r = con({ h: 160, VEd: 125 });
+    expect(r.VRd).toBe(r.VRdc);
+    expect(r.VRds).toBe(0);
+    expect(r.shearChecks.find((c) => c.id === 'shear')!.status).toBe('fail');
+    expect(r.shearChecks.some((c) => c.id === 'scope-losa-fina' && c.neutral)).toBe(true);
+    expect(con({ h: 200, VEd: 125 }).VRds).toBeGreaterThan(0);
+  });
+  it('losa: las ramas no pueden separarse más de 1,5·d (§9.3.2(5))', () => {
+    const fila = (n: number) => con({ h: 250, apoyo_stirrupLegs: n }).shearChecks.find((c) => c.id === 'stirrup-legs-spacing')!;
+    expect(fila(2).status).toBe('fail'); // 500 mm
+    expect(fila(4).status).toBe('ok');   // 250 mm
+  });
+  it('nervio: los cercos del vano también cumplen su separación y su cuantía', () => {
+    const r = calcForjados({ ...forjadosDefaults, stirrupsEnabled: true, vano_stirrupSpacing: 1000 });
+    expect(r.shearChecks.find((c) => c.id === 'stirrup-spacing-max-vano')!.status).toBe('fail');
+    expect(r.shearChecks.find((c) => c.id === 'stirrup-spacing-max')!.status).toBe('ok');
+  });
+  it('un nervio más ancho que el intereje no es una sección', () => {
+    const r = calcForjados({ ...forjadosDefaults, tipologia: 'custom', bWeb: 900 });
+    expect(r.valid).toBe(false);
+    expect(r.errorField).toBe('bWeb');
+  });
+});
+
+describe('armadura en los apoyos, dentro del veredicto (auditoría 2026-12-25)', () => {
+  const extremo: ForjadosInputs = {
+    ...forjadosDefaults, tipoVano: 'continuo-extremo', base_sup_nBars: 1, base_sup_barDiam: 8,
+    base_inf_nBars: 1, base_inf_barDiam: 16, refuerzo_vano_inf_nBars: 2, refuerzo_vano_inf_barDiam: 20, vano_Md: 87.7,
+  };
+  it('incumple si la armadura superior del extremo no llega al 15 % del vano', () => {
+    const c = calcForjados(extremo).apoyo.checks.find((x) => x.id === 'apoyo-sup-extremo')!;
+    expect(c.status).toBe('fail');
+    expect(c.limitNum).toBeCloseTo(0.15 * 87.7, 1);
+  });
+  it('en el biapoyado cuenta también el refuerzo superior, que está en los extremos', () => {
+    const p: ForjadosInputs = { ...extremo, tipoVano: 'biapoyado' };
+    const fila = (x: ForjadosInputs) => calcForjados(x).apoyo.checks.find((c) => c.id === 'apoyo-sup-extremo')!;
+    expect(fila({ ...p, refuerzo_apoyo_sup_nBars: 0 }).status).toBe('fail');
+    expect(fila({ ...p, refuerzo_apoyo_sup_nBars: 2, refuerzo_apoyo_sup_barDiam: 12 }).status).toBe('ok');
+  });
+  it('incumple si al apoyo no llega la cuarta parte de la armadura inferior', () => {
+    const r = calcForjados({ ...forjadosDefaults, base_inf_nBars: 1, base_inf_barDiam: 10, refuerzo_vano_inf_nBars: 2, refuerzo_vano_inf_barDiam: 20, vano_Md: 5 });
+    expect(r.vano.checks.find((c) => c.id === 'apoyo-inf-intermedio')!.status).toBe('fail');
+  });
+});
+
+describe('Alcance (auditoría 261223.1)', () => {
+  it('dice que no comprueba la flecha de la tabiquería ni el fuego, sin tocar el veredicto', () => {
+    for (const variant of ['reticular', 'maciza'] as const) {
+      const c = calcForjados({ ...forjadosDefaults, variant }).infoChecks.find((q) => q.id === 'scope-tabiqueria-fuego')!;
+      expect(c.neutral).toBe(true);
     }
   });
 });

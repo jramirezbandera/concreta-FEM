@@ -12,6 +12,8 @@ import { solveTSection, solveRectangular, computeBEff } from './rcTSection.ts';
 import { asMinRectangular, asMinTraccion, seccionT, CUANTIA_MAXIMA } from './cuantiaMinima.ts';
 import { type CheckRow, detailingStatus, makeCheck as check, makeCheckQty as checkQ, makeDetailingCheck as regla } from './types.ts';
 import { dec } from '../units/format.ts';
+import { filasApoyos } from './forjadoApoyos.ts';
+import { notaAlcance } from './detalladoRC.ts';
 
 export type { CheckStatus, CheckRow } from './types.ts';
 
@@ -233,7 +235,12 @@ interface SectionCalcInputs {
   arrangement?: NervioArrangement;          // reticular bar layout (real Ø, layers)
   // SLS for wk
   Ms: number;
+  Md: number;
   exposureClass: string;
+  /** Ø del cerco, mm (0 sin cercos): la barra longitudinal queda por dentro. */
+  stirrupDiam: number;
+  /** Separación entre ejes de las barras traccionadas, mm. */
+  ejes: number;
   // maciza-only: main bar spacing (for spacing check)
   macSpacing: number;  // mm, 0 if reticular
 }
@@ -395,7 +402,19 @@ function calcSection(inp: SectionCalcInputs): ForjadosSectionResult {
   // FISURACIÓN (CE Anejo 19 §7.3) — only when exposureClass ≠ XC1 ──────────
   let wk = 0;
   const wkLim = wkMax[inp.exposureClass] ?? 0.3;
-  if (inp.exposureClass !== 'XC1' && inp.Ms > 0) {
+  if (inp.exposureClass !== 'XC1' && !(inp.Ms > 0) && inp.Md > 0) {
+    // Con momento de cálculo y sin los de servicio, la fila desaparecía y el
+    // forjado salía «cumple» sin haber comprobado la fisuración.
+    checks.push({
+      id: 'cracking',
+      description: `Fisuración sin comprobar (${inp.exposureClass}): faltan los momentos de servicio`,
+      value: 'M_G + ψ2·M_Q = 0',
+      limit: `wmax = ${dec(wkLim, 2)} mm`,
+      utilization: Infinity,
+      status: 'warn',
+      article: 'CE Anejo 19 §7.3',
+    });
+  } else if (inp.exposureClass !== 'XC1' && inp.Ms > 0) {
     const Ecm_MPa = mat.Ecm * 1000;
     const n = Es / Ecm_MPa;
     // For wk we use bEff (reticular vano) or b (others) as the compression width
@@ -415,7 +434,13 @@ function calcSection(inp: SectionCalcInputs): ForjadosSectionResult {
       (inp.h / 2) * bEffTension,
     );
     const rhoEff = inp.As / AcEff;
-    const srMax = 3.4 * inp.cover + 0.425 * 0.8 * 0.5 * (inp.barDiamTens / rhoEff);
+    // c es el recubrimiento de la armadura LONGITUDINAL (cover + cerco), y la
+    // expresión (7.11) sólo vale con barras a ≤ 5(c + Ø/2); más separadas,
+    // sr,max = 1,3(h − x) (7.14), CE Anejo 19 §7.3.4(3). Como en vigas.
+    const cLong = inp.cover + inp.stirrupDiam;
+    const srMax = inp.ejes > 5 * (cLong + inp.barDiamTens / 2)
+      ? 1.3 * (inp.h - xCr)
+      : 3.4 * cLong + 0.425 * 0.8 * 0.5 * (inp.barDiamTens / rhoEff);
     const kt = 0.4;
     const esmEcm1 = (sigmaS - kt * (mat.fctm / rhoEff) * (1 + n * rhoEff)) / Es;
     const esmEcm2 = (0.6 * sigmaS) / Es;
@@ -449,6 +474,72 @@ function globalInvalid(error: string, variant: 'reticular' | 'maciza', errorFiel
   };
 }
 
+/** Cuantía mínima y separaciones de los cercos de una zona: cumplen o no. */
+function detalleCercos(p: {
+  zona: 'vano' | 'apoyo'; variant: 'reticular' | 'maciza'; fck: number; fyk: number;
+  bShear: number; d: number; cover: number; diam: number; s: number; ramas: number;
+}): CheckRow[] {
+  const suf = p.zona === 'vano' ? '-vano' : '';
+  const donde = p.zona === 'vano' ? ' (cercos del vano)' : '';
+  // ρw,min = 0,08·√fck/fyk, §9.2.2(5)
+  const rhoWMin = (0.08 * Math.sqrt(p.fck)) / p.fyk;
+  const rhoW = p.s > 0 ? (p.ramas * getBarArea(p.diam)) / (p.s * p.bShear) : 0;
+  const rhoWUtil = rhoW > 0 ? rhoWMin / rhoW : Infinity;
+  const sMax = Math.min(0.75 * p.d, 300);
+  const filas: CheckRow[] = [
+    {
+      id: `rho-w-min${suf}`,
+      description: `Cuantía mínima armadura transversal${donde}`,
+      value: `ρw = ${dec(rhoW, 5)}`,
+      limit: `ρw,min = ${dec(rhoWMin, 5)}`,
+      utilization: rhoWUtil, status: detailingStatus(rhoWUtil),
+      article: 'CE Anejo 19 §9.2.2(5)',
+    },
+    regla(
+      `stirrup-spacing-max${suf}`,
+      `Separación máxima entre cercos${donde}`,
+      p.s, sMax,
+      `s = ${p.s.toFixed(0)} mm`,
+      `s,max = ${sMax.toFixed(0)} mm`,
+      'CE Anejo 19 §9.2.2(6)',
+    ),
+  ];
+  // Separación transversal de las ramas: en la losa se teclean ramas por metro
+  // (≤ 1,5d, §9.3.2(5)); el nervio va como viga (≤ mín(0,75d; 600), §9.2.2(8)).
+  const losa = p.variant === 'maciza';
+  const st = losa ? 1000 / p.ramas
+    : p.ramas >= 2 ? (p.bShear - 2 * p.cover - p.diam) / (p.ramas - 1) : 0;
+  const stMax = losa ? 1.5 * p.d : Math.min(0.75 * p.d, 600);
+  if (st > 0) {
+    filas.push(regla(
+      `stirrup-legs-spacing${suf}`,
+      `Separación transversal de ramas${donde}`,
+      st, stMax,
+      `st = ${st.toFixed(0)} mm`,
+      `st,max = ${stMax.toFixed(0)} mm`,
+      losa ? 'CE Anejo 19 §9.3.2(5)' : 'CE Anejo 19 §9.2.2(8)',
+    ));
+  }
+  return filas;
+}
+
+/** Barras por metro de una parrilla Ø/s; 0 si no hay (Ø o s a cero). */
+const porMetro = (s: number, phi: number): number => (phi > 0 && s > 0 ? 1000 / s : 0);
+
+/**
+ * Separación entre ejes de las barras traccionadas, para sr,max. En la losa, la
+ * de la parrilla base, o la media con el refuerzo intercalado, como se dibuja.
+ * En el nervio, la de la capa más apretada; con una barra por capa, el ancho
+ * del nervio, que es toda la zona que esa barra tiene que controlar.
+ */
+function ejesTraccion(
+  variant: 'reticular' | 'maciza', arr: NervioArrangement | undefined, phi: number, bWeb: number,
+  nBase: number, nTotal: number, sBase: number,
+): number {
+  if (variant === 'reticular') return arr && arr.governing !== null ? arr.governing + phi : bWeb;
+  return 1000 / nTotal < sBase && nTotal > nBase ? 1000 / nTotal : sBase;
+}
+
 export function calcForjados(inp: ForjadosInputs): ForjadosResult {
   // ── Input validation ─────────────────────────────────────────────────
   const variant = inp.variant as 'reticular' | 'maciza';
@@ -462,6 +553,7 @@ export function calcForjados(inp: ForjadosInputs): ForjadosResult {
   if (variant === 'reticular') {
     if ((inp.bWeb as number) <= 0) return globalInvalid('b_w debe ser > 0 mm', variant, 'bWeb');
     if ((inp.intereje as number) <= 0) return globalInvalid('Intereje debe ser > 0 mm', variant, 'intereje');
+    if ((inp.bWeb as number) > (inp.intereje as number)) return globalInvalid('b_w no puede pasar del intereje', variant, 'bWeb');
     if ((inp.hFlange as number) <= 0) return globalInvalid('Capa de compresión h_f debe ser > 0 mm', variant, 'hFlange');
     if ((inp.spanLength as number) <= 0) return globalInvalid('La luz L debe ser mayor que 0', variant, 'spanLength');
     // Base es obligatoria (montaje continuo); refuerzos pueden ser 0.
@@ -683,6 +775,9 @@ export function calcForjados(inp: ForjadosInputs): ForjadosResult {
   if (dVano  <= 0) return globalInvalid('Canto útil vano ≤ 0 — revise h, recubrimiento, Ø', variant, 'h');
   if (dApoyo <= 0) return globalInvalid('Canto útil apoyo ≤ 0', variant, 'h');
 
+  const cercoVano  = inp.stirrupsEnabled ? (inp.vano_stirrupDiam  as number) : 0;
+  const cercoApoyo = inp.stirrupsEnabled ? (inp.apoyo_stirrupDiam as number) : 0;
+
   // ── Section calcs ─────────────────────────────────────────────────────
   const vano = calcSection({
     variant, zone: 'vano',
@@ -693,7 +788,8 @@ export function calcForjados(inp: ForjadosInputs): ForjadosResult {
     fck, fyk,
     As: AsVano, AsBase: AsVanoBase, AsRef: AsVanoRef, AsComp: AsVanoComp,
     barDiamTens: barDiamVano, nBarsTens: nBarsVano, arrangement: arrVano,
-    Ms: vanoMs, exposureClass,
+    Ms: vanoMs, Md: vano_Md, exposureClass,
+    stirrupDiam: cercoVano, ejes: ejesTraccion(variant, arrVano, barDiamVano, bWeb, porMetro(inp.base_inf_s_mac, 1), porMetro(inp.base_inf_s_mac, 1) + porMetro(inp.refuerzo_vano_inf_s_mac, inp.refuerzo_vano_inf_phi_mac), macSpacingVano),
     macSpacing: macSpacingVano,
   });
   const apoyo = calcSection({
@@ -705,7 +801,8 @@ export function calcForjados(inp: ForjadosInputs): ForjadosResult {
     fck, fyk,
     As: AsApoyo, AsBase: AsApoyoBase, AsRef: AsApoyoRef, AsComp: AsApoyoComp,
     barDiamTens: barDiamApoyo, nBarsTens: nBarsApoyo, arrangement: arrApoyo,
-    Ms: apoyoMs, exposureClass,
+    Ms: apoyoMs, Md: apoyo_Md, exposureClass,
+    stirrupDiam: cercoApoyo, ejes: ejesTraccion(variant, arrApoyo, barDiamApoyo, bWeb, porMetro(inp.base_sup_s_mac, 1), porMetro(inp.base_sup_s_mac, 1) + porMetro(inp.refuerzo_apoyo_sup_s_mac, inp.refuerzo_apoyo_sup_phi_mac), macSpacingApoyo),
     macSpacing: macSpacingApoyo,
   });
 
@@ -760,12 +857,25 @@ export function calcForjados(inp: ForjadosInputs): ForjadosResult {
   const VRdc = Math.max(VRdc1, VRdc2);
 
   const shearChecks: CheckRow[] = [];
-  const VEd = inp.VEd as number;
+  // El cortante, como los momentos, se teclea como magnitud: un VEd negativo
+  // (su signo de convenio, llegado de un estado guardado o de un enlace) daba
+  // aprovechamiento negativo y «cumple» (auditoría 2026-12, hallazgo 06).
+  const VEd = Math.abs(inp.VEd as number);
   let VRds = 0;
   let VRdmax = 0;
   let VRd = VRdc;
 
-  if (inp.stirrupsEnabled) {
+  // Una losa con armadura de cortante tiene que tener ≥ 200 mm de canto (CE Anejo
+  // 19 §9.3.2(1)): por debajo los cercos no se cuentan y manda VRd,c.
+  const losaFina = variant === 'maciza' && h < 200;
+  if (inp.stirrupsEnabled && losaFina) {
+    shearChecks.push(checkQ(
+      'shear', 'Cortante VEd ≤ VRd,c (los cercos no cuentan)', VEd, VRdc, 'force', 'CE Anejo 19 §6.2',
+    ));
+    shearChecks.push(notaAlcance('scope-losa-fina',
+      `Losa de ${h.toFixed(0)} mm: con menos de 200 mm la armadura de cortante no se cuenta`,
+      'CE Anejo 19 §9.3.2(1)'));
+  } else if (inp.stirrupsEnabled) {
     // Use apoyo stirrup config (where cortante typically governs)
     const stirrupDiam    = inp.apoyo_stirrupDiam as number;
     const stirrupLegs    = inp.apoyo_stirrupLegs as number;
@@ -794,34 +904,22 @@ export function calcForjados(inp: ForjadosInputs): ForjadosResult {
       'CE Anejo 19 §6.2',
     ));
 
-    // ρw,min
-    // CE Anejo 19 / EC2 §9.2.2 ec. (9.5N): ρw,min = 0.08·√fck/fyk
-    // Regla constructiva: cumple o no, y ρw = ρw,min cumple. Hasta el
-    // 2026-09-27 el caso límite salía INCUMPLE, la fila advertía también
-    // cuando s > 0,75·d (eso ya lo dice la fila de separación, abajo) y citaba
-    // el §6.2.3, que es el cálculo de la armadura, no su mínimo.
-    const rhoWMin = (0.08 * Math.sqrt(fck)) / fyk;
-    const rhoW = Asw_total / (stirrupSpacing * bShear);
-    const rhoWUtil = rhoWMin / rhoW;
-    shearChecks.push({
-      id: 'rho-w-min',
-      description: 'Cuantía mínima armadura transversal',
-      value: `ρw = ${dec(rhoW, 5)}`,
-      limit: `ρw,min = ${dec(rhoWMin, 5)}`,
-      utilization: rhoWUtil, status: detailingStatus(rhoWUtil),
-      article: 'CE Anejo 19 §9.2.2(5)',
-    });
-
-    // Max stirrup spacing
-    const sMax = Math.min(0.75 * dShear, 300);
-    shearChecks.push(regla(
-      'stirrup-spacing-max',
-      'Separación máxima entre cercos',
-      stirrupSpacing, sMax,
-      `s = ${stirrupSpacing.toFixed(0)} mm`,
-      `s,max = ${sMax.toFixed(0)} mm`,
-      'CE Anejo 19 §9.2.2(6)',
-    ));
+    // Reglas constructivas de los cercos: el cortante se comprueba con los del
+    // apoyo. En el nervio, que va como viga, los del vano también las cumplen;
+    // en la losa no son obligatorios y se dice que quedan sin comprobar.
+    for (const zona of variant === 'reticular' ? (['apoyo', 'vano'] as const) : (['apoyo'] as const)) {
+      shearChecks.push(...detalleCercos({
+        zona, variant, fck, fyk, bShear, d: zona === 'apoyo' ? dShear : dVano, cover,
+        diam: inp[`${zona}_stirrupDiam`] as number,
+        s: inp[`${zona}_stirrupSpacing`] as number,
+        ramas: inp[`${zona}_stirrupLegs`] as number,
+      }));
+    }
+    if (variant === 'maciza') {
+      shearChecks.push(notaAlcance('scope-cercos-vano',
+        'Los cercos del vano no se comprueban: el cortante se resuelve con los del apoyo',
+        'CE Anejo 19 §9.3.2'));
+    }
   } else {
     shearChecks.push(checkQ(
       'shear',
@@ -840,19 +938,27 @@ export function calcForjados(inp: ForjadosInputs): ForjadosResult {
   const K_LD: Record<string, number> = {
     biapoyado: 1.0, 'continuo-extremo': 1.3, 'continuo-interior': 1.5, voladizo: 0.4,
   };
-  const K_ld_base = K_LD[inp.tipoVano as string] ?? 1.0;
+  // Losa plana (sobre pilares, sin vigas): la tabla A19.7.4 baja K a 1,2.
+  const K_tipo = K_LD[inp.tipoVano as string] ?? 1.0;
+  const sinVigas = inp.sinVigas === true && (inp.tipoVano === 'continuo-extremo' || inp.tipoVano === 'continuo-interior');
+  const K_ld_base = sinVigas ? Math.min(K_tipo, 1.2) : K_tipo;
   // Sección en T con b_eff/b_w > 3 → ×0.8 (EC2 §7.4.2(2))
   const K_ld = variant === 'reticular' && bWeb > 0 && bEff / bWeb > 3
     ? K_ld_base * 0.8 : K_ld_base;
-  const rho_ld = AsVano / (bFlexVano * dVano);
+  // La sección que manda: centro de vano y, en voladizos, el arranque
+  // (§7.4.2(2)), que es la de apoyo. Con la armadura inferior del vano, un
+  // voladizo salía exento con 18,8 ≤ 19,0 donde le toca 7,3.
+  const voladizo = inp.tipoVano === 'voladizo';
+  const dLd = voladizo ? dApoyo : dVano;
+  const rho_ld = voladizo ? AsApoyo / (bFlexApoyo * dApoyo) : AsVano / (bFlexVano * dVano);
   const rho0 = Math.sqrt(fck) * 1e-3;
   const sqfck = Math.sqrt(fck);
   const span_ld = inp.spanLength as number;
   const ld_lim = (rho_ld <= rho0
     ? K_ld * (11 + 1.5 * sqfck * rho0 / rho_ld + 3.2 * sqfck * Math.pow(rho0 / rho_ld - 1, 1.5))
     : K_ld * (11 + 1.5 * sqfck * rho0 / rho_ld)   // ρ' = 0 (sin compresión computada)
-  ) * (span_ld > 7000 ? 7000 / span_ld : 1);
-  const ld_actual = span_ld / dVano;
+  ) * Math.min(1, (sinVigas ? 8500 : 7000) / span_ld) * (500 / fyk); // (7.17) con As,prov = As,req
+  const ld_actual = span_ld / dLd;
   const ld_util = ld_lim > 0 ? ld_actual / ld_lim : 0;
 
   // ── Info-only checks (non-blocking) ───────────────────────────────────
@@ -861,13 +967,16 @@ export function calcForjados(inp: ForjadosInputs): ForjadosResult {
     id: 'esbeltez-flecha',
     description: ld_util <= 1
       ? 'Esbeltez L/d — exento de comprobar flecha'
-      : 'Esbeltez L/d excede la exención — comprobar flecha aparte',
+      : 'Esbeltez L/d excedida: hay que calcular la flecha (aquí no se calcula)',
     value: `L/d = ${dec(ld_actual, 1)}`,
     limit: `(L/d)lim = ${dec(ld_lim, 1)} (K=${dec(K_ld, 2)})`,
     utilization: ld_util,
     status: ld_util <= 1 ? 'ok' : 'warn',
     article: 'CE Anejo 19 §7.4.2',
   });
+  infoChecks.push(notaAlcance('scope-tabiqueria-fuego',
+    'No se comprueban la flecha activa de la tabiquería (L/500 o L/400) ni la resistencia al fuego',
+    'CTE DB-SE 4.3.3.1 · DB-SI 6'));
   if (variant === 'maciza') {
     // Armadura de reparto (CE Anejo 19 §9.3.1.1) ≥ 20% armadura principal
     const AsMainPerM = AsVano; // mm²/m
@@ -900,10 +1009,14 @@ export function calcForjados(inp: ForjadosInputs): ForjadosResult {
     });
   }
 
-  return {
+  const result: ForjadosResult = {
     valid: true, variant, bEff, L0,
     vano, apoyo,
     VRdc, VRds, VRd, VRdmax,
     shearChecks, infoChecks,
   };
+  const apoyos = filasApoyos(inp, result);
+  vano.checks.push(...apoyos.vano);
+  apoyo.checks.push(...apoyos.apoyo);
+  return result;
 }

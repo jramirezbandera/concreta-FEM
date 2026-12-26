@@ -33,6 +33,8 @@ export interface CapaTerreno {
   su?: number;
   /** Coeficiente de uniformidad D60/D10 de una capa granular (sin él, menor que 2: inestable bajo el nivel freático). */
   cu?: number;
+  /** Ángulo de rozamiento, grados: en una granular, para la rotura horizontal del terreno. */
+  fi?: number;
   /** Módulo de deformación del terreno, kN/m²: con él se comprueba la fuerza horizontal en la cabeza. */
   E?: number;
   nombre?: string;
@@ -49,6 +51,7 @@ export interface TuboMicropilote {
 export const INYECCIONES = ["IU", "IR", "IRS"] as const;
 export const PERFORACIONES = ["sin-revestir", "lodos", "revestimiento-recuperable", "camisa-perdida"] as const;
 export const CORROSIONES = ["natural", "contaminado", "agresivo", "relleno", "relleno-agresivo"] as const;
+export const UNIONES = ["a-tope", "sin-perdida", "otra"] as const;
 export const VIDAS = [5, 25, 50, 75, 100] as const;
 
 /** Lo que resiste un micropilote, dado por el estudio geotécnico o la empresa: valores de cálculo, kN. */
@@ -76,14 +79,20 @@ export interface MicropilotesObra {
   /** La agresividad del terreno al acero, y la vida útil en años (la pérdida por corrosión, tabla 2.4). */
   corrosion?: (typeof CORROSIONES)[number];
   vida?: (typeof VIDAS)[number];
-  /** Uniones del tubo sin pérdida de sección (con manguito exterior) o no. */
-  union?: "sin-perdida" | "otra";
+  /** m desde la cabeza con camisa perdida (sólo con esa ejecución): en ella el fuste no cuenta (Guía 3.3.2.1). */
+  camisa?: number;
+  /**
+   * Las uniones entre tramos del tubo (tablas 3.4 y 3.7 de la Guía): `sin-perdida`, con manguito exterior,
+   * con los extremos ensanchados o diseñada para no perder nada; `a-tope`, machihembrada sin ensanchar
+   * (toda la compresión y media tracción); `otra`, la mitad en las dos.
+   */
+  union?: (typeof UNIONES)[number];
   /** En lugar del terreno por capas: lo que resiste cada uno. Manda sobre las capas. */
   tope?: TopeMicropilote;
 }
 
 /** Lo que tiene valor por defecto (nada del terreno). */
-export const DATOS_MICROPILOTES = { perforacion: 180, acero: 551, lechada: 30, ejecucion: "sin-revestir", corrosion: "natural", vida: 50, union: "sin-perdida" } as const;
+export const DATOS_MICROPILOTES = { perforacion: 180, acero: 551, lechada: 30, ejecucion: "sin-revestir", corrosion: "natural", vida: 50, union: "a-tope" } as const;
 
 const num = (v: unknown, min: number, max: number) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max;
 
@@ -108,7 +117,8 @@ export function erroresMicropilotesObra(m: MicropilotesObra | undefined): string
   de(m.ejecucion, PERFORACIONES, "la ejecución");
   de(m.corrosion, CORROSIONES, "la agresividad del terreno");
   de(m.vida, VIDAS, "la vida útil");
-  de(m.union, ["sin-perdida", "otra"], "la unión de los tubos");
+  de(m.union, UNIONES, "la unión de los tubos");
+  if (m.camisa !== undefined && !num(m.camisa, 0.1, 100)) r.push(`la longitud con camisa perdida, ${String(m.camisa)}, no vale (m desde la cabeza)`);
   if (m.tope !== undefined) {
     if (!m.tope || typeof m.tope !== "object" || !num(m.tope.compresion, 1, 5000)) r.push("el tope de un micropilote lleva al menos su resistencia a compresión (kN, de cálculo)");
     else for (const k of ["traccion", "horizontal"] as const) if (m.tope[k] !== undefined && !num(m.tope[k], 0, 5000)) r.push(`el tope de un micropilote a ${k === "traccion" ? "tracción" : "fuerza horizontal"}, ${String(m.tope[k])}, no vale (kN)`);
@@ -131,6 +141,7 @@ export function erroresCapas(capas: readonly CapaTerreno[] | undefined): string[
     if (c.su !== undefined && !num(c.su, 0, 5000)) r.push(`${q}: la resistencia sin drenaje ${String(c.su)} no vale (kPa)`);
     if (c.nspt === undefined && !(c.tipo === "cohesivo" && c.su !== undefined)) r.push(`${q} no tiene NSPT${c.tipo === "cohesivo" ? " ni resistencia sin drenaje (su)" : ""}: sin él no se sabe si el micropilote pandea en ella`);
     if (c.cu !== undefined && !num(c.cu, 1, 1000)) r.push(`${q}: el coeficiente de uniformidad ${String(c.cu)} no vale`);
+    if (c.fi !== undefined && !num(c.fi, 15, 50)) r.push(`${q}: el ángulo de rozamiento (fi) ${String(c.fi)} no vale (grados, entre 15 y 50)`);
     if (c.E !== undefined && !num(c.E, 100, 1e8)) r.push(`${q}: el módulo de deformación ${String(c.E)} no vale (kN/m²)`);
   });
   return r;

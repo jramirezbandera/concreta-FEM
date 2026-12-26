@@ -25,6 +25,7 @@
  *
  * Unidades de las demandas: kN y kN·m; N > 0 tracciona.
  */
+import { abolladuraPorCortante } from "../concreta/lib/calculations/steelBeams.ts";
 import { calcSteelColumn, type SteelColumnResult } from "../concreta/lib/calculations/steelColumns.ts";
 import { makeCheck, makeCheckQty, type CheckRow } from "../concreta/lib/calculations/types.ts";
 import { dec } from "../concreta/lib/units/format.ts";
@@ -120,6 +121,11 @@ export class FilasAcero {
   }
 }
 
+/** kN, la abolladura por cortante de las almas en los dos planos (CE Anejo 25 §5.2); null donde no son esbeltas. En el del ancho, las otras dos caras de un tubo rectangular. */
+export function abolladuraAlmas(s: PerfilAcero["seccion"], fy: number): [number | null, number | null] {
+  return [abolladuraPorCortante(s, fy), s.kind === "RHS" ? abolladuraPorCortante({ ...s, kind: "RHS", h: s.b, b: s.h, tf: s.tw, tw: s.tf } as PerfilAcero["seccion"], fy) : null];
+}
+
 /**
  * Las comprobaciones de una sección de una pieza de acero con una demanda: las filas del módulo y las
  * de la tracción, el cortante y la torsión.
@@ -142,7 +148,7 @@ export function comprobarDemandaAcero(r: FilasAcero, p: PerfilAcero, Ly: number,
   }
   for (const f of m.checks) {
     // Un tirante no pandea: su esbeltez no es una comprobación (CTE DB SE-A 6.3.1: la de las piezas traccionadas es otra)
-    if (op.soloTraccion && (f.id === "sy" || f.id === "sz" || f.id === "Nby" || f.id === "Nbz")) continue;
+    if (f.id === "scope-note" || (op.soloTraccion && (f.id === "sy" || f.id === "sz" || f.id === "Nby" || f.id === "Nbz"))) continue;
     poner(f);
   }
   if (traccion) {
@@ -154,14 +160,16 @@ export function comprobarDemandaAcero(r: FilasAcero, p: PerfilAcero, Ly: number,
   }
   // Cortante en los dos planos
   const tau = fy / Math.sqrt(3) / GAMMA_M0;
-  const cortantes: [string, string, number, number, number][] = [
-    ["cortante-z", "Cortante según el canto  Vz,Ed / Vc,Rd", Math.abs(Vz), (s.shearAreaZ() * tau) / 1000, m.My_Rd > 0 ? Math.abs(My) / m.My_Rd : 0],
-    ["cortante-y", "Cortante según el ancho  Vy,Ed / Vc,Rd", Math.abs(Vy), (areaCortanteY(s) * tau) / 1000, m.Mz_Rd > 0 ? Math.abs(Mz) / m.Mz_Rd : 0],
+  const [abollaZ, abollaY] = abolladuraAlmas(s, fy);
+  const cortantes: [string, string, number, number, number | null, number][] = [
+    ["cortante-z", "Cortante según el canto  Vz,Ed / Vc,Rd", Math.abs(Vz), (s.shearAreaZ() * tau) / 1000, abollaZ, m.My_Rd > 0 ? Math.abs(My) / m.My_Rd : 0],
+    ["cortante-y", "Cortante según el ancho  Vy,Ed / Vc,Rd", Math.abs(Vy), (areaCortanteY(s) * tau) / 1000, abollaY, m.Mz_Rd > 0 ? Math.abs(Mz) / m.Mz_Rd : 0],
   ];
-  for (const [id, descripcion, V, VcRd, flexion] of cortantes) {
+  for (const [id, descripcion, V, VcRd, VbRd, flexion] of cortantes) {
     if (!(V > MINIMO) || (op.solo && !op.solo(id))) continue;
     poner(makeCheckQty(id, descripcion, V, VcRd, "force", "CE Anejo 22 §6.2.6"));
-    if (V > CORTANTE_ALTO * VcRd && flexion > FLEXION_RELEVANTE)
+    if (VbRd !== null) poner(makeCheckQty(id.replace("cortante", "abolladura"), "Abolladura del alma por cortante  VEd / Vb,Rd (alma esbelta, sin rigidizadores)", V, VbRd, "force", "CE Anejo 25 §5.2"));
+    if (V > CORTANTE_ALTO * Math.min(VcRd, VbRd ?? Infinity) && flexion > FLEXION_RELEVANTE)
       r.pendiente("el cortante pasa de la mitad del plástico con flexión: la reducción de la resistencia a flexión (CE Anejo 22 §6.2.8 y §6.2.10) no se comprueba en esta pieza", d, extremo);
   }
   if (Math.abs(T) > MINIMO) {

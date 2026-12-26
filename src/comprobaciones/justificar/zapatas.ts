@@ -16,7 +16,7 @@ import { Desarrollo, NoCuadra } from "./desarrollo.ts";
 
 const A = "CE Anejo 19 ";
 const SE = "CTE DB-SE-C ";
-/** El área de los perímetros redondeados, que el módulo integra por puntos. */
+/** Lo que el módulo integra por puntos, o aquí por tiras. */
 const POR_PUNTOS = 1e-3;
 const GAMMA_HORMIGON = 25;
 const GAMMA_PESO = 1.35;
@@ -50,6 +50,9 @@ class Zapatas {
   /** La reacción del terreno: la carga o, con centradoras, `R`. */
   private R = "N";
   private V = "";
+  /** La ley lineal de presiones de la carga (kN/m² y kN/m³, desde el centro) y hacia dónde sube; null, si vuelca. */
+  private plano: { a: number; bx: number; by: number } | null = null;
+  private hacia: Record<Eje, 1 | -1> = { x: 1, y: 1 };
 
   private readonly textos: TextosTerreno | undefined;
 
@@ -156,19 +159,81 @@ class Zapatas {
     return true;
   }
 
-  /** La presión uniforme con la que se arma. Deja `Bx`, `By` y `q`. */
+  /**
+   * La presión del terreno con la que se arma, lineal, y el peso que se le descuenta. Deja `s0` (en el centro),
+   * `i<m>` (lo que sube hasta el borde hacia el que se aparta la carga, si se aparta) y `g`.
+   */
   reparto(): this {
-    const { d, r } = this;
-    d.bloque("Presión con la que se arma", { nota: "Sin el peso de la zapata ni el de las tierras, que no la doblan. La carga se reparte por igual en la parte de la zapata que la tiene en su centro." });
-    for (const z of ["x", "y"] as const) {
-      const m = this.eje(z);
-      this.excentricidad(m, this.R, "", Math.abs(m === "x" ? r.exE_elu : r.eyE_elu));
-      const resto = `l${m} - 2*e${m}`;
-      const cabe = d.valor(`l${m}`) - 2 * d.valor(`e${m}`) >= 0.01;
-      d.paso(`B${m}`, `${this.lado(m)}'`, cabe ? resto : `max(${resto}, 0.01)`, "m", cabe ? {} : { que: "La carga cae fuera de la zapata: se deja un centímetro" });
+    const { d, r, e } = this;
+    d.bloque("Presión con la que se arma", { nota: "El terreno aprieta más hacia donde se aparta la carga. Se cuenta con el peso de la zapata y el de las tierras, y luego se les descuenta: bajan a la vez que el terreno sube, y no la doblan." });
+    if (this.V === "") this.pesos();
+    this.hacia = { x: r.exE_elu >= 0 ? 1 : -1, y: r.eyE_elu >= 0 ? 1 : -1 };
+    for (const z of ["x", "y"] as const) this.excentricidad(this.eje(z), "V");
+    const V = d.valor("V");
+    const [ex, ey] = [d.valor("ex"), d.valor("ey")];
+    const [rx, ry] = [ex / e.B, ey / e.L];
+    d.paso("g", "g", `(${this.V})/(lx*ly)`, "kN/m²", { que: "Lo que pesan por metro cuadrado" });
+    if (rx >= 0.5 || ry >= 0.5) {
+      // Vuelca: el módulo pone toda la carga en su punto, como mucho en el borde
+      this.plano = null;
+      d.bloque("La carga cae fuera de la zapata", { nota: "No hay presión que la equilibre: para el armado se toma toda en el borde." });
+      return this;
     }
-    d.paso("q", "σ_{Ed}", `${this.R}/(Bx*By)`, "kN/m²", { modulo: r.sigma_Ed_uniform });
+    if (rx + ry <= 1 / 6) {
+      d.paso("s0", "σ_{0}", "V/(lx*ly)", "kN/m²", { que: "Presión en el centro" });
+      for (const z of ["x", "y"] as const) {
+        const m = this.eje(z);
+        if (d.valor(`e${m}`) > 0) d.paso(`i${m}`, `Δσ_{${z}}`, `6*V*e${m}/(lx*ly*l${m})`, "kN/m²", { que: `Lo que sube hasta el borde, según ${z}, y lo que baja hasta el otro` });
+      }
+    } else if (Math.min(rx, ry) < 1e-3) {
+      const m: Eje = rx >= ry ? "x" : "y";
+      const z = this.eje(m);
+      d.paso("lc", "l_{c}", `3*(l${m}/2 - e${m})`, "m", { que: `Lo que apoya según ${z}: el otro extremo se despega` });
+      d.paso("sm", "σ_{máx}", `2*V/(l${otro(m)}*lc)`, "kN/m²", { que: "Presión en el borde" });
+      d.paso(`i${m}`, `Δσ_{${z}}`, `sm/lc*l${m}/2`, "kN/m²", { que: "Lo que cambia del centro al borde" });
+      d.paso("s0", "σ_{0}", `sm - i${m}`, "kN/m²", { que: "En el centro; si es negativa, ahí no apoya" });
+    } else {
+      const p = r.planoSls;
+      if (!p) throw new NoCuadra("la presión de esta carga no tiene solución");
+      d.dato("s0", "σ_{0}", p.a, "kN/m²", { que: "En el centro. Se busca por tanteo la presión que equilibra la carga con una esquina despegada" });
+      for (const z of ["x", "y"] as const) {
+        const m = this.eje(z);
+        d.dato(`i${m}`, `Δσ_{${z}}`, (Math.abs(m === "x" ? p.bx : p.by) * (m === "x" ? e.B : e.L)) / 2, "kN/m²", { que: `Lo que sube hasta el borde, según ${z}` });
+      }
+    }
+    const i = (m: Eje) => (d.tiene(`i${m}`) ? d.valor(`i${m}`) : 0);
+    this.plano = { a: d.valor("s0"), bx: (this.hacia.x * 2 * i("x")) / e.B, by: (this.hacia.y * 2 * i("y")) / e.L };
+    // Que equilibra la carga: su suma y sus momentos, por tiras
+    const t = this.suma(-e.B / 2, e.B / 2, -e.L / 2, e.L / 2, 0, false);
+    const casi = (u: number, v: number, escala: number) => Math.abs(u - v) <= 2e-3 * escala;
+    if (!casi(t.F, V, V) || (rx >= 1e-3 && !casi(t.Mx, this.hacia.x * V * ex, V * e.B)) || (ry >= 1e-3 && !casi(t.My, this.hacia.y * V * ey, V * e.L))) throw new NoCuadra("la presión no equilibra la carga");
     return this;
+  }
+
+  /**
+   * Lo que empuja el terreno en un rectángulo, sin el peso `g`: su suma (kN) y sus momentos respecto al centro
+   * (`Mx`, Σp·x; `My`, Σp·y), donde la presión no baja de cero. Por tiras según x, exacto en cada una.
+   */
+  private suma(x0: number, x1: number, y0: number, y1: number, g: number, fina = true): { F: number; Mx: number; My: number } {
+    const p = this.plano!;
+    const n = fina ? 4000 : 1500;
+    const r = { F: 0, Mx: 0, My: 0 };
+    for (let k = 0; k < n; k++) {
+      const x = x0 + ((k + 0.5) * (x1 - x0)) / n;
+      const dx = (x1 - x0) / n;
+      const s = (y: number) => p.a + p.bx * x + p.by * y;
+      // El trozo de la tira con presión
+      let [u, v] = [y0, y1];
+      if (s(u) < 0 && s(v) < 0) v = u;
+      else if (s(u) < 0) u = -(p.a + p.bx * x) / p.by;
+      else if (s(v) < 0) v = -(p.a + p.bx * x) / p.by;
+      const [su, sv, l] = [s(u), s(v), v - u];
+      const f = ((su + sv) / 2) * l * dx - g * (y1 - y0) * dx;
+      r.F += f;
+      r.Mx += f * x;
+      r.My += ((l * (su * (2 * u + v) + sv * (u + 2 * v))) / 6) * dx - (g * (y1 * y1 - y0 * y0) * dx) / 2;
+    }
+    return r;
   }
 
   materiales(acero = true, traccion = false): this {
@@ -200,32 +265,77 @@ class Zapatas {
     d.paso("Ap", "A_{s}", `${getBarArea(phi)}*1000/${s}`, "mm²/m", { que: `La que lleva, Ø${phi}/${s}`, modulo: superior ? (m === "x" ? r.As_prov_sup_x : r.As_prov_sup_y) : m === "x" ? r.As_prov_x : r.As_prov_y });
   }
 
-  /** El vuelo que manda según `peso`, desde la cara o desde el eje del pilar, y qué parte tiene presión. Deja `a` y da los límites de la presión. */
-  private vuelo(m: Eje, desde: "cara" | "eje", peso: (t1: number, t2: number) => number): { t1: string; t2: string } {
-    const { d, e, r, exc } = this;
-    const l = m === "x" ? e.B : e.L;
-    const c = desde === "cara" ? (m === "x" ? e.bc : e.hc) : 0;
-    const p = exc[m] ? d.valor(`p${m}`) : 0;
-    const Bp = d.valor(`B${m}`);
-    const hacia = (m === "x" ? r.exE_elu : r.eyE_elu) >= 0 ? 1 : -1;
+  /**
+   * Lo que empuja el terreno, por metro de ancho, de `t0` (m, desde el centro de la zapata según `m`) al borde
+   * del lado `s`, y su momento respecto a `ref`: en la mitad más cargada del ancho, como el módulo.
+   */
+  private empuje(m: Eje, s: 1 | -1, t0: number, ref: number): { F: number; M: number; entero: boolean } {
+    const { e } = this;
+    const [l, w] = m === "x" ? [e.B, e.L] : [e.L, e.B];
+    const borde = (s * l) / 2;
+    if (s * (borde - t0) <= 0) return { F: 0, M: 0, entero: true };
+    const p = this.plano;
+    if (!p) {
+      const R = this.d.valor(this.R);
+      const ex = m === "x" ? this.r.exE_elu : this.r.eyE_elu;
+      const dentro = s * (ex - t0) >= 0;
+      return { F: dentro ? R / w : 0, M: dentro ? (R * s * (ex - ref)) / w : 0, entero: false };
+    }
+    const g = this.d.valor("g");
+    const [bm, bo] = m === "x" ? [p.bx, p.by] : [p.by, p.bx];
+    const media = Math.abs(bo) * (w / 2) >= 1e-9;
+    const [w0, w1] = !media ? [-w / 2, w / 2] : bo > 0 ? [0, w / 2] : [-w / 2, 0];
+    const minimo = Math.min(...[t0, borde].flatMap((t) => [w0, w1].map((y) => p.a + bm * t + bo * y)));
+    const [a, b] = s > 0 ? [t0, borde] : [borde, t0];
+    if (minimo >= 0) {
+      const q = (t: number) => p.a + bm * t + (bo * (w0 + w1)) / 2 - g;
+      const [v, qa, qb] = [Math.abs(borde - t0), q(t0), q(borde)];
+      const F = ((qa + qb) / 2) * v;
+      return { F, M: F * Math.abs(t0 - ref) * (s * (t0 - ref) >= 0 ? 1 : -1) + (v * v * (qa + 2 * qb)) / 6, entero: true };
+    }
+    const r = m === "x" ? this.suma(a, b, w0, w1, g) : this.suma(w0, w1, a, b, g);
+    return { F: r.F / (w1 - w0), M: (s * ((m === "x" ? r.Mx : r.My) - r.F * ref)) / (w1 - w0), entero: false };
+  }
+
+  /** Lo que lleva una presión entera del centro del ancho al borde: la fórmula de `p2` (en el borde) y de cuánto baja por metro. */
+  private enElBorde(m: Eje, s: 1 | -1): { p2: string; baja: string } {
+    const { d } = this;
+    const o = otro(m);
+    const signo = s === this.hacia[m] ? 1 : -1;
+    const hay = d.tiene(`i${m}`);
+    return { p2: `s0${hay ? ` ${signo > 0 ? "+" : "-"} i${m}` : ""}${d.tiene(`i${o}`) ? ` + i${o}/2` : ""} - g`, baja: hay ? `${signo > 0 ? "-" : "+"} 2*i${m}/l${m}` : "" };
+  }
+
+  /**
+   * El vuelo que manda según `peso`, desde la cara o el eje del pilar: deja `a` y, de un metro de ancho, lo que
+   * empuja el terreno en él (`F1`) y su momento en su arranque (`M1`). Con `util`, sólo lo de más allá de un canto útil.
+   */
+  private vuelo(m: Eje, desde: "cara" | "eje", peso: (x: { F: number; M: number }) => number, util = 0): void {
+    const { d, e, exc } = this;
+    const c = m === "x" ? e.bc : e.hc;
+    const { cx, cy } = posicionPilar(e);
+    const pilar = m === "x" ? cx : cy;
     const lados = ([1, -1] as const).map((s) => {
-      const a = l / 2 + s * p - c / 2;
-      const [t1, t2] = s === hacia ? [Math.max(0, a - Bp), a] : [0, Math.max(0, a - (l - Bp))];
-      return { s, a, t1, t2 };
+      const ref = pilar + (desde === "cara" ? (s * c) / 2 : 0);
+      return { s, ref, ...this.empuje(m, s, ref + s * util, ref) };
     });
-    const x = lados.reduce((x, y) => (peso(y.t1, y.t2) > peso(x.t1, x.t2) ? y : x));
+    const x = lados.reduce((p, q) => (peso(q) > peso(p) ? q : p));
     const mitad = desde === "eje";
-    const formula = exc[m] ? (mitad ? `l${m}/2 ${x.s > 0 ? "+" : "-"} p${m}` : x.s > 0 ? `l${m} - c${m}` : `l${m}/2 - p${m} - c${m}/2`) : mitad ? `l${m}/2` : `(l${m} - c${m})/2`;
-    d.paso("a", "a", formula, "m", { que: `${mitad ? "Del eje" : "De la cara"} del pilar al borde${exc[m] ? "" : ", el lado más cargado"}` });
-    if (x.t1 > 0) {
-      d.paso("t1", "t_{1}", `a - B${m}`, "m", { que: "Dónde empieza la presión, desde ahí" });
-      return { t1: "t1", t2: "a" };
+    const formula = exc[m] ? (mitad ? `l${m}/2 ${x.s > 0 ? "+" : "-"} p${m}` : x.s > 0 ? `l${m} - c${m}` : "0") : mitad ? `l${m}/2` : `(l${m} - c${m})/2`;
+    d.paso("a", "a", formula, "m", { que: `${mitad ? "Del eje" : "De la cara"} del pilar al borde${exc[m] ? "" : ", el lado más cargado"}`, });
+    const largo = util > 0 ? `(a - d${m}/1000)` : "a";
+    const mas = d.tiene(`i${otro(m)}`) || !this.plano ? "de la mitad más cargada del ancho" : "del ancho";
+    if (this.plano && x.entero && d.valor("a") > util) {
+      const { p2, baja } = this.enElBorde(m, x.s);
+      d.paso("q2", "σ_{2}", p2, "kN/m²", { que: `Presión en el borde, media ${mas}, sin el peso` });
+      d.paso("q1", "σ_{1}", `q2${baja ? ` ${baja}*${largo}` : ""}`, "kN/m²", { que: util > 0 ? "A un canto útil de la cara" : mitad ? "En el eje del pilar" : "En la cara del pilar" });
+      d.paso("F1", util > 0 ? "V_{Ed}" : "R_{1d}", `${util > 0 ? "max(" : ""}(q1 + q2)/2*${largo}${util > 0 ? ", 0)" : ""}`, "kN/m", { que: "Lo que empuja el terreno en ese vuelo, por metro de ancho", ...(util > 0 ? {} : { modulo: x.F }) });
+      if (!(util > 0)) d.paso("M1", "M_{1d}", "a^2*(q1 + 2*q2)/6", "kN·m/m", { que: `Su momento ${mitad ? "en el eje" : "en la cara"} del pilar`, modulo: x.M });
+      return;
     }
-    if (x.t2 < x.a) {
-      d.paso("t2", "t_{2}", `max(a - (l${m} - B${m}), 0)`, "m", { que: "Hasta dónde llega la presión" });
-      return { t1: "0", t2: "t2" };
-    }
-    return { t1: "0", t2: "a" };
+    const que = this.plano ? `Lo que empuja el terreno en ese vuelo, por metro ${mas}, sin el peso. Sumado por tiras: parte de la zapata se despega` : "Lo que empuja en ese vuelo, por metro de ancho: toda la carga, en el borde";
+    d.dato("F1", util > 0 ? "V_{Ed}" : "R_{1d}", Math.max(0, x.F), "kN/m", { que });
+    if (!(util > 0)) d.dato("M1", "M_{1d}", x.M, "kN·m/m", { que: `Su momento ${mitad ? "en el eje" : "en la cara"} del pilar` });
   }
 
   mensula(m: Eje): boolean {
@@ -241,22 +351,21 @@ class Zapatas {
       this.reparto();
       if (r.isRigid) {
         d.bloque(`Armadura según ${z}: biela y tirante`, { nota: "La zapata es rígida (vuela como mucho dos veces su canto): la carga baja del pilar al terreno por bielas inclinadas y las barras las atan." });
-        const { t1, t2 } = this.vuelo(m, "eje", (a, b) => (b - a) * Math.max((a + b) / 2 - 0.25 * (m === "x" ? e.bc : e.hc), 0));
+        this.vuelo(m, "eje", (x) => x.M - 0.25 * (m === "x" ? e.bc : e.hc) * x.F);
         this.util(m);
-        d.paso("R1", "R_{1d}", `q*B${otro(m)}*${t1 === "0" ? t2 : `(${t2} - ${t1})`}`, "kN", { que: "Reacción del terreno a ese lado del pilar" });
-        d.paso("x1", "x_{1}", t1 === "0" ? `${t2}/2` : `(${t1} + ${t2})/2`, "m", { que: "Dónde, desde el eje del pilar" });
-        d.paso("Td", "T_{d}", `R1*max(x1 - 0.25*c${m}, 0)/(0.85*d${m}/1000)`, "kN", { que: "Tracción de las barras", articulo: "EHE-08 58.4.1.1", modulo: m === "x" ? r.Td_x : r.Td_y });
-        d.paso("Aq", "A_{s,carga}", `Td*1000/fyd/l${otro(m)}`, "mm²/m", { que: "Repartida en todo el ancho", articulo: `${A}§6.5`, modulo: m === "x" ? r.As_req_x : r.As_req_y });
+        const ancho = m === "x" ? e.L : e.B;
+        d.paso("Td", "T_{d}", `max(M1 - 0.25*c${m}*F1, 0)/(0.85*d${m}/1000)`, "kN/m", { que: "Tracción de las barras: R_{1d}·(x_{1} − 0,25·c)/(0,85·d), con x_{1} = M_{1d}/R_{1d}", articulo: "EHE-08 58.4.1.1", modulo: (m === "x" ? r.Td_x : r.Td_y) / ancho, tolerancia: POR_PUNTOS });
+        d.paso("Aq", "A_{s,carga}", "Td*1000/min(fyd, 400)", "mm²/m", { que: "En un tirante el acero no pasa de 400 N/mm², para que no fisure", articulo: `${A}§6.5 · EHE-08 40.2`, modulo: m === "x" ? r.As_req_x : r.As_req_y, tolerancia: POR_PUNTOS });
       } else {
         d.bloque(`Armadura según ${z}: flexión`, { nota: "La zapata es flexible (vuela más de dos veces su canto): cada lado trabaja como una ménsula que sale de la cara del pilar." });
-        const { t1, t2 } = this.vuelo(m, "cara", (a, b) => b * b - a * a);
+        this.vuelo(m, "cara", (x) => x.M);
         this.util(m);
-        d.paso("M", "M_{Ed}", t1 === "0" ? `q*${t2}^2/2` : `q*(${t2}^2 - ${t1}^2)/2`, "kN·m/m", { modulo: m === "x" ? r.MEd_x : r.MEd_y });
+        d.paso("M", "M_{Ed}", "max(M1, 0)", "kN·m/m", { modulo: m === "x" ? r.MEd_x : r.MEd_y, tolerancia: POR_PUNTOS });
         d.paso("mu", "μ", `M*1000000/(1000*d${m}^2*fcd)`, "", { que: "Momento reducido" });
         const req = m === "x" ? r.As_req_x : r.As_req_y;
         if (req === Infinity) return "el hormigón comprimido: con ese canto no hay armadura que baste";
         d.paso("w", "ω", "1 - sqrt(1 - 2*mu)", "", { que: "Cuantía mecánica" });
-        d.paso("Aq", "A_{s,carga}", `w*1000*d${m}*fcd/fyd`, "mm²/m", { articulo: `${A}§6.1`, modulo: req });
+        d.paso("Aq", "A_{s,carga}", `w*1000*d${m}*fcd/fyd`, "mm²/m", { articulo: `${A}§6.1`, modulo: req, tolerancia: 2 * POR_PUNTOS });
       }
       pide = "Aq";
     }
@@ -266,7 +375,7 @@ class Zapatas {
       d.paso("As", "A_{s,nec}", "Amin", "mm²/m", { modulo: m === "x" ? r.As_adopted_x : r.As_adopted_y });
       return "la armadura mínima";
     }
-    d.paso("As", "A_{s,nec}", "max(Aq, Amin)", "mm²/m", { que: "La mayor de las dos", modulo: m === "x" ? r.As_adopted_x : r.As_adopted_y });
+    d.paso("As", "A_{s,nec}", "max(Aq, Amin)", "mm²/m", { que: "La mayor de las dos", modulo: m === "x" ? r.As_adopted_x : r.As_adopted_y, tolerancia: 2 * POR_PUNTOS });
     return d.valor("Aq") > d.valor("Amin") ? "lo que pide la carga" : "la armadura mínima, no la carga";
   }
 
@@ -284,10 +393,9 @@ class Zapatas {
     const z = this.eje(m);
     this.reparto();
     d.bloque(`Cortante según ${z}`, { nota: "A un canto útil de la cara del pilar, sin armadura de cortante." });
-    const util = (m === "x" ? r.d_x : r.d_y) / 1000;
-    const { t1, t2 } = this.vuelo(m, "cara", (a, b) => (b > util ? b - Math.max(a, util) : 0));
     this.util(m);
-    d.paso("VEd", "V_{Ed}", `q*max(${t2} - ${t1 === "0" ? `d${m}/1000` : `max(${t1}, d${m}/1000)`}, 0)`, "kN/m", { que: "Lo que empuja el terreno más allá", modulo: m === "x" ? r.VEd_x : r.VEd_y });
+    this.vuelo(m, "cara", (x) => x.F, (m === "x" ? r.d_x : r.d_y) / 1000);
+    d.paso("VEd", "V_{Ed}", "F1", "kN/m", { que: "Lo que empuja el terreno más allá", modulo: m === "x" ? r.VEd_x : r.VEd_y, tolerancia: POR_PUNTOS }) ;
     d.bloque("Lo que aguanta el hormigón");
     this.puesta(m);
     d.dato("fck", "f_{ck}", this.e.fck, "N/mm²");
@@ -300,24 +408,36 @@ class Zapatas {
     return d.paso("u", "η", "VEd/VRd", "", AP);
   }
 
-  /** El área del contorno a distancia a del pilar dentro de la zapata y de la presión, por tiras (m²). */
-  private area(a: number): number {
-    const { e, r } = this;
+  /** Lo que empuja el terreno, sin el peso, dentro del contorno a distancia `a` del pilar, y si aprieta en todo él (kN). */
+  private dentro(a: number): { F: number; entero: boolean } {
+    const { e, plano: p } = this;
+    if (!p) return { F: 0, entero: false };
+    const g = this.d.valor("g");
     const { cx, cy } = posicionPilar(e);
-    const [Bp, Lp] = [this.d.valor("Bx"), this.d.valor("By")];
-    const rango = (l: number, b: number, hacia: number) => (hacia >= 0 ? [l / 2 - b, l / 2] : [-l / 2, -l / 2 + b]) as [number, number];
-    const [X, Y] = [rango(e.B, Bp, r.exE_elu), rango(e.L, Lp, r.eyE_elu)];
-    const [x0, x1] = [Math.max(X[0], cx - e.bc / 2 - a), Math.min(X[1], cx + e.bc / 2 + a)];
-    if (!(x1 > x0)) return 0;
-    const n = 20000;
-    let s = 0;
-    for (let i = 0; i < n; i++) {
-      const x = x0 + ((i + 0.5) * (x1 - x0)) / n;
-      const fuera = Math.max(Math.abs(x - cx) - e.bc / 2, 0);
-      const g = Math.sqrt(Math.max(0, a * a - fuera * fuera));
-      s += Math.max(0, Math.min(Y[1], cy + e.hc / 2 + g) - Math.max(Y[0], cy - e.hc / 2 - g));
-    }
-    return (s * (x1 - x0)) / n;
+    const [x0, x1] = [Math.max(-e.B / 2, cx - e.bc / 2 - a), Math.min(e.B / 2, cx + e.bc / 2 + a)];
+    let entero = true;
+    // Lo de delante del pilar, en 16 tiras, como el módulo: con la carga casi en el borde la presión se junta
+    // en unos centímetros y con más tiras saldría otra cosa. Las esquinas redondeadas, en tiras finas
+    const [m0, m1] = [Math.max(x0, cx - e.bc / 2), Math.min(x1, cx + e.bc / 2)];
+    const trozo = (u: number, v: number, n: number): number => {
+      let s = 0;
+      for (let i = 0; i < n; i++) s += this.tira(u + ((i + 0.5) * (v - u)) / n, a, g, cx, cy, () => (entero = false));
+      return v > u ? (s * (v - u)) / n : 0;
+    };
+    return { F: trozo(x0, m0, 10000) + trozo(m0, m1, 16) + trozo(m1, x1, 10000), entero };
+  }
+
+  /** De la tira en x (m), lo que empuja el terreno dentro del contorno, sin el peso, por metro. */
+  private tira(x: number, a: number, g: number, cx: number, cy: number, cortada: () => void): number {
+    const { e } = this;
+    const p = this.plano!;
+    const fuera = Math.max(Math.abs(x - cx) - e.bc / 2, 0);
+    const h = Math.sqrt(Math.max(0, a * a - fuera * fuera));
+    const [y0, y1] = [Math.max(-e.L / 2, cy - e.hc / 2 - h), Math.min(e.L / 2, cy + e.hc / 2 + h)];
+    const [u, v] = [p.a + p.bx * x + p.by * y0, p.a + p.bx * x + p.by * y1];
+    if (u < 0 || v < 0) cortada();
+    const q = u >= 0 && v >= 0 ? (u + v) / 2 : u < 0 && v < 0 ? 0 : Math.max(u, v) ** 2 / (2 * Math.abs(v - u));
+    return (q - g) * Math.max(0, y1 - y0);
   }
 
   /** β en un perímetro a distancia `a` (m, su símbolo). */
@@ -349,19 +469,18 @@ class Zapatas {
     d.dato("a", "a", a, "m", { que: `Su distancia a la cara del pilar${vuelta ? ", 2·d" : ""}`, articulo: `${A}§6.4.4(2)` });
     d.paso("ua", "u", pos === "borde" ? "cy + 2*cx + pi*a" : pos === "esquina" ? "cx + cy + pi*a/2" : "2*(cx + cy) + 2*pi*a", "m", { que: pos === "interior" ? "Su longitud" : "Su longitud, abierto en el lindero", modulo: r.u_punch / 1000 });
     this.beta("be", "β", "a");
-    const [R, q, u, be] = [d.valor(this.R), d.valor("q"), d.valor("ua"), d.valor("be")];
-    // El área con la que descarga el terreno: la del módulo, deducida de su tensión, frente a la de aquí
+    const [R, u, be] = [d.valor(this.R), d.valor("ua"), d.valor("be")];
+    // Lo que descarga el terreno de dentro: lo del módulo, deducido de su tensión, frente a lo de aquí
     const Vef = r.vEd_punch * u * r.d_avg;
     const Vred = pos === "interior" ? Vef - (be - 1) * R : Vef / be;
-    const propia = this.area(a);
-    const sale = Vred > 1e-9 * R ? Math.max(0, (R - Vred) / q) : propia;
-    if (Math.abs(sale - propia) > POR_PUNTOS * Math.max(sale, propia) + 1e-9) throw new NoCuadra(`el área dentro del perímetro es ${propia} m² y la comprobación toma ${sale}`);
-    const entera = pos === "borde" ? "cx*cy + a*(2*cx + cy) + pi*a^2/2" : pos === "esquina" ? "cx*cy + a*(cx + cy) + pi*a^2/4" : "cx*cy + 2*a*(cx + cy) + pi*a^2";
-    const [bc, hc] = [e.bc, e.hc];
-    const suya = pos === "borde" ? bc * hc + a * (2 * bc + hc) + (Math.PI * a * a) / 2 : pos === "esquina" ? bc * hc + a * (bc + hc) + (Math.PI * a * a) / 4 : bc * hc + 2 * a * (bc + hc) + Math.PI * a * a;
-    if (Math.abs(suya - sale) <= POR_PUNTOS * suya) d.paso("At", "A_{t}", entera, "m²", { que: "Terreno que queda dentro", modulo: sale, tolerancia: POR_PUNTOS });
-    else d.dato("At", "A_{t}", sale, "m²", { que: "Terreno que queda dentro y empuja: la parte del contorno en la que hay presión" });
-    d.paso("Vr", "V_{Ed,red}", `max(${this.R} - q*At, 0)`, "kN", { que: "La carga del pilar menos lo que empuja el terreno de dentro", articulo: `${A}(6.48)` });
+    const { F, entero } = this.dentro(a);
+    const suyo = Vred > 1e-9 * R ? R - Vred : F;
+    if (Math.abs(suyo - F) > POR_PUNTOS * R) throw new NoCuadra(`el terreno de dentro del perímetro empuja ${F} kN y la comprobación toma ${suyo}`);
+    if (pos === "interior" && entero) {
+      d.paso("At", "A_{t}", "cx*cy + 2*a*(cx + cy) + pi*a^2", "m²", { que: "Terreno que queda dentro" });
+      d.paso("Rt", "R_{t}", "(s0 - g)*At", "kN", { que: "Lo que empuja, sin el peso: el pilar está en el centro, y ahí la presión es la media", modulo: suyo, tolerancia: (POR_PUNTOS * R) / Math.max(1e-9, Math.abs(suyo)) });
+    } else d.dato("Rt", "R_{t}", suyo, "kN", { que: `Lo que empuja el terreno que queda dentro, sin el peso${this.plano ? ", sumado por tiras" : ": la carga cae fuera, y no se cuenta"}` });
+    d.paso("Vr", "V_{Ed,red}", `max(${this.R} - Rt, 0)`, "kN", { que: "La carga del pilar menos lo que empuja el terreno de dentro", articulo: `${A}(6.48)` });
     d.paso("v", "v_{Ed}", pos === "interior" ? `(Vr + (be - 1)*${this.R})/(ua*dm)` : "be*Vr/(ua*dm)", "N/mm²", { que: pos === "interior" ? "Tensión en el perímetro; el momento no se reduce con el terreno" : "Tensión en el perímetro", articulo: `${A}(6.51)`, modulo: r.vEd_punch });
     d.bloque("Lo que aguanta el hormigón");
     for (const z of ["x", "y"] as const) {
@@ -371,7 +490,7 @@ class Zapatas {
     }
     d.dato("fck", "f_{ck}", e.fck, "N/mm²");
     d.paso("k", "k", "min(1 + sqrt(200/dm), 2)", "", { que: "Efecto del canto" });
-    d.paso("ro", "ρ_{l}", "min(sqrt(Ax*Ay)/(1000*dm), 0.02)", "", { que: "Cuantía de la parrilla", articulo: `${A}§6.4.4(1)` });
+    d.paso("ro", "ρ_{l}", "min(sqrt(Ax/(1000*dx)*Ay/(1000*dy)), 0.02)", "", { que: "Cuantía de la parrilla, la media geométrica de las dos direcciones", articulo: `${A}§6.4.4(1)` });
     d.paso("v1", "v_{1}", "0.18/1.5*k*(100*ro*fck)^(1/3)", "N/mm²");
     d.paso("v2", "v_{mín}", "0.035*k^1.5*sqrt(fck)", "N/mm²", { que: "Lo que aguanta como mínimo" });
     d.paso("vc", "v_{Rd,c}", "max(v1, v2)", "N/mm²", { que: "A 2·d del pilar", articulo: `${A}(6.47)`, modulo: r.vRdc_punch });
@@ -396,18 +515,63 @@ class Zapatas {
     return d.paso("u", "η", "v/vR", "", AP);
   }
 
-  anclaje(m: Eje): number {
+  /** La tracción que queda cerca del borde (§9.8.2.2) y lo que hay para anclarla, donde más justo va; null si no trabaja como ménsula. */
+  private enLaPunta(m: Eje): { x: number; s: 1 | -1; F: number; M: number; ref: number; alfa: number; entero: boolean; u: number } | null {
+    const { d, e, r } = this;
+    if (!this.mensula(m) || !this.plano) return null;
+    const [l, c, phi, sb, util] = m === "x" ? [e.B, e.bc, e.phi_x, e.s_x, r.d_x] : [e.L, e.hc, e.phi_y, e.s_y, r.d_y];
+    const { cx, cy } = posicionPilar(e);
+    const pilar = m === "x" ? cx : cy;
+    const v = this.exc[m] ? l - c : (l - c) / 2;
+    const x0 = Math.min(e.h / 2, v);
+    const alfa = Math.min(1, Math.max(0.7, 1 - (0.15 * (Math.min(e.cover, (sb - phi) / 2) - phi)) / phi));
+    let peor: ReturnType<Zapatas["enLaPunta"]> = null;
+    for (const s of [1, -1] as const) {
+      if (Math.abs(l / 2 - s * pilar - c / 2 - v) > 1e-6) continue;
+      const ref = pilar + s * (c / 2 - 0.15 * c);
+      for (let k = 0; k <= 20; k++) {
+        const x = x0 + ((v - x0) * k) / 20;
+        const { F, M, entero } = this.empuje(m, s, (s * l) / 2 - s * x, ref);
+        const Fs = Math.max(0, M) / (0.9 * (util / 1000));
+        const u = (alfa * (phi / 4) * ((Fs * 1000) / d.valor("Ap"))) / d.valor("fbd") / Math.max(x * 1000 - e.cover, 1);
+        if (!peor || u > peor.u) peor = { x, s, F, M, ref, alfa, entero, u };
+      }
+    }
+    return peor;
+  }
+
+  anclaje(m: Eje, fila: FilaZapata): number {
     const { d, e } = this;
-    d.bloque("Anclaje", { nota: "La barra tiene que entrar lo bastante en el vuelo para tomar su tracción." });
+    const enPunta = / mm del borde/.test(fila.descripcion);
+    d.bloque("Anclaje", { nota: enPunta ? "Cerca del borde la barra tiene menos tracción, pero también le queda mucha menos barra para tomarla: aquí es donde va más justa." : "La barra tiene que entrar lo bastante en el vuelo para tomar su tracción." });
     this.puesta(m);
     d.dato("phi", "Ø", m === "x" ? e.phi_x : e.phi_y, "mm");
-    d.paso("ss", "σ_{sd}", d.tiene("As") ? "fyd*min(As/Ap, 1)" : "fyd", "N/mm²", { que: d.tiene("As") ? "Tensión de las barras" : "Las barras, a su límite: con ese canto no hay armadura que baste" });
     d.paso("fbd", "f_{bd}", "2.25*0.7*fctm/1.5", "N/mm²", { que: "Adherencia", articulo: `${A}(8.2)` });
+    if (!d.tiene("r")) d.dato("r", "r", e.cover, "mm", { que: "Recubrimiento" });
+    const AP2 = { que: "Aprovechamiento", nota: "Por encima de 1 la barra recta no cabe: acaba en patilla, que se queda en el 70 % si las barras no van muy juntas" };
+    if (enPunta) {
+      const p = this.enLaPunta(m);
+      if (!p) throw new NoCuadra("no se encuentra la sección cerca del borde donde se ancla la barra");
+      if (!d.tiene(`d${m}`)) this.util(m);
+      d.dato("xb", "x", p.x, "m", { que: "Distancia al borde: de medio canto a la cara del pilar, la peor", articulo: `${A}§9.8.2.2` });
+      const { p2, baja } = this.enElBorde(m, p.s);
+      if (p.entero) {
+        d.paso("qb", "σ_{2}", p2, "kN/m²", { que: "Presión en el borde, sin el peso" });
+        d.paso("qx", "σ_{x}", `qb${baja ? ` ${baja}*xb` : ""}`, "kN/m²", { que: "A esa distancia" });
+        d.paso("Rx", "R", "(qb + qx)/2*xb", "kN/m", { que: "Lo que empuja el terreno de ahí al borde" });
+        d.paso("ze", "R·z_{e}", `Rx*(${this.exc[m] ? `l${m} - c${m}` : `(l${m} - c${m})/2`} + 0.15*c${m}) - xb^2*(qb + 2*qx)/6`, "kN·m/m", { que: "Su momento respecto a un punto algo por dentro de la cara del pilar", modulo: p.M });
+      } else d.dato("ze", "R·z_{e}", p.M, "kN·m/m", { que: "El momento de lo que empuja el terreno de ahí al borde, respecto a un punto algo por dentro de la cara del pilar; por tiras, que parte se despega" });
+      d.paso("Fs", "F_{s}", `max(ze, 0)/(0.9*d${m}/1000)`, "kN/m", { que: "Tracción de las barras en ese punto", articulo: `${A}(9.13)` });
+      d.dato("a2", "α_{2}", p.alfa, "", { que: "Por el recubrimiento", articulo: `${A}tabla 8.2` });
+      d.paso("lbd", "l_{bd}", "a2*phi/4*Fs*1000/Ap/fbd", "mm", { que: "El anclaje que hace falta para esa tracción", articulo: `${A}§8.4.4` });
+      d.paso("li", "l_{disp}", "max(xb*1000 - r, 1)", "mm", { que: "Lo que queda de barra" });
+      return d.paso("u", "η", "lbd/li", "", AP2);
+    }
+    d.paso("ss", "σ_{sd}", d.tiene("As") ? "fyd*min(As/Ap, 1)" : "fyd", "N/mm²", { que: d.tiene("As") ? "Tensión de las barras" : "Las barras, a su límite: con ese canto no hay armadura que baste" });
     d.paso("lb", "l_{b}", "phi/4*fyd/fbd", "mm", { que: "Anclaje de la barra a su límite", articulo: `${A}(8.3)` });
     d.paso("lbd", "l_{bd}", "max(phi/4*ss/fbd, 0.3*lb, 10*phi, 100)", "mm", { que: "El que hace falta, con sus mínimos", articulo: `${A}§8.4.4` });
-    if (!d.tiene("r")) d.dato("r", "r", e.cover, "mm", { que: "Recubrimiento" });
     d.paso("li", "l_{disp}", this.exc[m] ? `(l${m} - c${m})*1000 - r` : `(l${m} - c${m})/2*1000 - r`, "mm", { que: "Lo que hay desde la cara del pilar" });
-    return d.paso("u", "η", "lbd/li", "", { que: "Aprovechamiento", nota: "Por encima de 1 la barra recta no cabe: acaba en patilla, que se queda en el 70 %" });
+    return d.paso("u", "η", "lbd/li", "", AP2);
   }
 
   /** El momento que tracciona arriba, donde la zapata se despega. Deja `Ms` y `Mf`. */
@@ -502,11 +666,11 @@ class Zapatas {
   }
 
   deslizamiento(): number {
-    const { d, e } = this;
+    const { d } = this;
     this.seccion().cargas([]).pesos();
     this.rozamiento();
     d.bloque("Comparación");
-    this.horizontal(e.H);
+    this.horizontal(Math.hypot(this.carga.Hx, this.carga.Hy));
     d.paso("FS", "FS", "Rd/H", "", { que: "Seguridad al deslizamiento" });
     d.dato("FL", "FS_{mín}", this.sismo ? 1.1 : 1.5, "", { que: `La que se pide${this.sismo ? " con sismo" : ""}`, articulo: `${SE}tabla 2.1` });
     return d.paso("u", "η", "FL/FS", "", AP);
@@ -615,7 +779,7 @@ export function desarrolloZapata(D: DemandasZapata, z: ZapataCompleta, datos: Da
     case "anclaje":
       s.seccion().cargas().materiales(true, true);
       s.necesaria(m);
-      return con(s.anclaje(m), NM);
+      return con(s.anclaje(m, fila), NM);
     case "cuantia-min":
       s.seccion().materiales(true, true);
       d.bloque("Armadura mínima", { nota: "La que aguanta el momento que fisura la zapata, para que no rompa sin avisar." });

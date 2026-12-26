@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { calcSteelBeam } from '../../lib/calculations/steelBeams.ts';
+import { calcSteelBeam, resistenciaApoyoExtremo } from '../../lib/calculations/steelBeams.ts';
 import { steelBeamDefaults } from '../../data/defaults.ts';
+import { createSection } from '../../lib/sections/index.ts';
 
 // ─── Suite 1: IPE300 / S275 / ss defaults — CUMPLE ──────────────────────────
 // Reference hand-calc:
@@ -46,8 +47,8 @@ describe('calcSteelBeam — IPE300/S275 defaults ss (CUMPLE)', () => {
   });
 
   // ss + VEd_interaction=0 → interaction row absent → 5 rows
-  it('ss beam: 5 check rows (interaction absent)', () => {
-    expect(result.checks).toHaveLength(5);
+  it('ss beam: 5 filas y la nota del apoyo (interaction absent)', () => {
+    expect(result.checks).toHaveLength(6);
     const ids = result.checks.map((c) => c.id);
     expect(ids).toContain('classification');
     expect(ids).toContain('bending');
@@ -74,7 +75,7 @@ describe('calcSteelBeam — IPE300/S275 defaults ss (CUMPLE)', () => {
 
   it('all check articles reference CTE or CE Anejo 22 (LTB cita el método implementado, fix #73)', () => {
     result.checks.forEach((c) => {
-      expect(c.article).toMatch(/CTE|CE Anejo 22/);
+      expect(c.article).toMatch(/CTE|CE Anejo 22|CE Anejo 25/);
     });
   });
 
@@ -396,8 +397,8 @@ describe('calcSteelBeam — ss beam type (M-V interaction absent)', () => {
     expect(result.Mv_Rd).toBeCloseTo(result.Mc_Rd, 3);
   });
 
-  it('5 check rows (interaction row absent)', () => {
-    expect(result.checks).toHaveLength(5);
+  it('5 filas y la nota del apoyo (interaction row absent)', () => {
+    expect(result.checks).toHaveLength(6);
     const ids = result.checks.map((c) => c.id);
     expect(ids).not.toContain('interaction');
   });
@@ -574,4 +575,76 @@ describe('calcSteelBeam — ff vs ss: deflection and MEd', () => {
   it('ff deflects less than ss for same Mser and L (k_ff < k_ss)', () => {
     expect(ff.delta_max).toBeLessThan(ss.delta_max);
   });
+});
+
+// ── Auditoría 2026-12-25: alma esbelta y apoyo de extremo ────────────────────
+describe('Abolladura del alma por cortante', () => {
+  const tubo = calcSteelBeam({
+    ...steelBeamDefaults, tipo: 'RHS', rhs_h: 300, rhs_b: 100, rhs_t: 3, steel: 'S355',
+    beamType: 'ss', L: 600, Lcr: 600, MEd: 50, VEd: 334, VEd_interaction: 0, Mser: 30,
+  });
+
+  // A mano: hw/t = 294/3 = 98 > 72·0,814 = 58,6; λ̄w = 98/(86,4·0,814) = 1,394;
+  // χw = 0,83/1,394 = 0,595; Vb = 2·0,595·355·294·3/(√3·1,05) = 205 kN.
+  it('RHS 300×100×3 en S355: manda Vb,Rd = 205 kN y no Vc,Rd = 343 kN', () => {
+    expect(tubo.valid).toBe(true);
+    expect(tubo.Vc_Rd).toBeCloseTo(343, -1);
+    expect(tubo.Vb_Rd!).toBeCloseTo(205, 0);
+    expect(tubo.eta_V).toBeCloseTo(1.63, 2);
+    expect(tubo.checks.find((c) => c.id === 'shear-buckling')!.status).toBe('fail');
+  });
+
+  it('clase 3: el momento que cabe en las alas no interacciona con el cortante', () => {
+    // Mf,Rd = 94·3·297·355/1,05 = 28,3 kN·m, sin las esquinas. Con VEd = 200 de 205
+    // salía Mv,Rd = 5,5 y un 366 % para MEd = 20.
+    const r = (VEd: number, MEd: number) => calcSteelBeam({
+      ...steelBeamDefaults, tipo: 'RHS', rhs_h: 300, rhs_b: 100, rhs_t: 3, steel: 'S355',
+      beamType: 'ss', L: 600, Lcr: 600, MEd, VEd, VEd_interaction: VEd, Mser: 10,
+    });
+    expect(r(200, 20).Mv_Rd).toBeCloseTo((94 * 3 * 297 * 355) / 1.05 / 1e6, 1);
+    expect(r(200, 20).eta_MV).toBeCloseTo(0.71, 2);
+    expect(r(200, 35).eta_MV).toBeGreaterThan(1);
+    // Con poco cortante sigue mandando la reducción de la sección entera.
+    expect(r(150, 20).Mv_Rd).toBeCloseTo((1 - r(150, 20).rho) * r(150, 20).Mc_Rd, 6);
+  });
+
+  it('un alma no esbelta no lleva la fila', () => {
+    const r = calcSteelBeam({ ...steelBeamDefaults });
+    expect(r.Vb_Rd).toBeNull();
+    expect(r.checks.some((c) => c.id === 'shear-buckling')).toBe(false);
+  });
+});
+
+describe('Apoyo de extremo sin rigidizador (CE Anejo 25 §6)', () => {
+  it('HEA 600 en S355 con 100 mm de entrega: FRd = 768 kN', () => {
+    const s = createSection({ kind: 'I', tipo: 'HEA', size: 600 })!;
+    expect(resistenciaApoyoExtremo(s, 345, 100)).toBeCloseTo(768, -1);
+  });
+  it('la nota dice la entrega que hace falta y no entra en el veredicto', () => {
+    const nota = (VEd: number) => calcSteelBeam({ ...steelBeamDefaults, tipo: 'HEA', size: 600, steel: 'S355', VEd })
+      .checks.find((c) => c.id === 'apoyo-extremo')!;
+    expect(nota(987).neutral).toBe(true);
+    expect(nota(987).description).toMatch(/entrega de \d+ mm/);
+    expect(nota(1e5).description).toMatch(/no resiste la reacción/);
+  });
+  it('una ménsula no la lleva', () => {
+    const r = calcSteelBeam({ ...steelBeamDefaults, beamType: 'cantilever' });
+    expect(r.checks.some((c) => c.id === 'apoyo-extremo')).toBe(false);
+  });
+});
+
+describe('Lcr corta con momentos en los apoyos', () => {
+  const con = (beamType: 'ss' | 'ff', Lcr: number) =>
+    calcSteelBeam({ ...steelBeamDefaults, beamType, L: 6000, Lcr }).checks.some((c) => c.id === 'lcr-ala-inferior');
+  it('avisa del ala inferior si hay empotramiento, y no en la biapoyada', () => {
+    expect(con('ff', 1000)).toBe(true);
+    expect(con('ff', 6000)).toBe(false);
+    expect(con('ss', 1000)).toBe(false);
+  });
+});
+
+it('un tubo circular con t ≥ D/2 no es un tubo: no se calcula', () => {
+  const r = calcSteelBeam({ ...steelBeamDefaults, tipo: 'CHS', chs_D: 100, chs_t: 60 });
+  expect(r.valid).toBe(false);
+  expect(r.error).toMatch(/no válidas/);
 });

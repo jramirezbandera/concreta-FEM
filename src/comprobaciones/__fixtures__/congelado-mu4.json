@@ -49,12 +49,12 @@
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.1660450041918888,
+      "aprovechamiento": 0.1804837002085748,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.31707115559225246,
+      "aprovechamiento": 0.3446425604263614,
       "estado": "ok"
      },
      {
@@ -108,8 +108,8 @@
      "h": 0.4,
      "inferior": {
       "transversal": {
-       "diametro": 16,
-       "separacion": 275
+       "diametro": 12,
+       "separacion": 150
       },
       "longitudinal": {
        "diametro": 12,
@@ -144,17 +144,17 @@
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.7746498327633237,
+      "aprovechamiento": 0.8118827208422272,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.9263146926266264,
+      "aprovechamiento": 0.9708372237338505,
       "estado": "ok"
      },
      {
       "id": "cuantia-min-transversal",
-      "aprovechamiento": 0.8051715564395826,
+      "aprovechamiento": 0.780901856763926,
       "estado": "ok"
      },
      {
@@ -164,7 +164,7 @@
      },
      {
       "id": "separacion-transversal",
-      "aprovechamiento": 0.9166666666666666,
+      "aprovechamiento": 0.5,
       "estado": "ok"
      },
      {
@@ -174,7 +174,7 @@
      },
      {
       "id": "anclaje-transversal",
-      "aprovechamiento": 0.7938062096604301,
+      "aprovechamiento": 0.6239698745769987,
       "estado": "ok"
      }
     ]
@@ -228,7 +228,7 @@
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.11248730961657515,
+      "aprovechamiento": 0.12226881480062515,
       "estado": "ok"
      },
      {
@@ -444,7 +444,7 @@
          "diametro": 12
         },
         "cercos": {
-         "diametro": 6,
+         "diametro": 8,
          "separacion": 250,
          "ramas": 3
         }
@@ -504,12 +504,12 @@
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.11661404840008205,
+      "aprovechamiento": 0.1267544004348718,
       "estado": "ok"
      },
      {
       "id": "centradora-P1/inicio/sup-bending",
-      "aprovechamiento": 0.7046511103036602,
+      "aprovechamiento": 0.7251221908686929,
       "estado": "ok"
      },
      {
@@ -524,7 +524,7 @@
      },
      {
       "id": "centradora-P1/inicio/sup-cracking",
-      "aprovechamiento": 0.8839148438771124,
+      "aprovechamiento": 0.8855884071335467,
       "estado": "ok"
      },
      {
@@ -534,12 +534,12 @@
      },
      {
       "id": "centradora-P1/inicio/shear",
-      "aprovechamiento": 0.06920205033571483,
+      "aprovechamiento": 0.8560381294070014,
       "estado": "ok"
      },
      {
       "id": "centradora-P1/inicio/shear-max",
-      "aprovechamiento": 0.014163108742664887,
+      "aprovechamiento": 0.17519944937818666,
       "estado": "ok"
      },
      {
@@ -559,7 +559,7 @@
      },
      {
       "id": "centradora-P1/centro/sup-bending",
-      "aprovechamiento": 0.5284883327277452,
+      "aprovechamiento": 0.5427366767151468,
       "estado": "ok"
      },
      {
@@ -609,7 +609,7 @@
      },
      {
       "id": "centradora-P1/fin/sup-bending",
-      "aprovechamiento": 0.1761627775759151,
+      "aprovechamiento": 0.18091222557171563,
       "estado": "ok"
      },
      {
@@ -674,7 +674,7 @@
      },
      {
       "id": "centradora-P2/inicio/sup-bending",
-      "aprovechamiento": 0.8384648578634951,
+      "aprovechamiento": 0.8484335545642598,
       "estado": "ok"
      },
      {
@@ -684,12 +684,12 @@
      },
      {
       "id": "centradora-P2/inicio/sup-bar-spacing",
-      "aprovechamiento": 0.19,
+      "aprovechamiento": 0.18666666666666668,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/inicio/sup-cracking",
-      "aprovechamiento": 0.7750811603021961,
+      "aprovechamiento": 0.8004536650805825,
       "estado": "ok"
      },
      {
@@ -699,32 +699,32 @@
      },
      {
       "id": "centradora-P2/inicio/shear",
-      "aprovechamiento": 0.13163686776042202,
-      "estado": "ok"
+      "aprovechamiento": 0.9668895667579694,
+      "estado": "warn"
      },
      {
       "id": "centradora-P2/inicio/shear-max",
-      "aprovechamiento": 0.02694121436561618,
+      "aprovechamiento": 0.3517207990390658,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/inicio/rho-w-min",
-      "aprovechamiento": 0.9422850412249706,
+      "aprovechamiento": 0.530152418820411,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/inicio/stirrup-spacing-max",
-      "aprovechamiento": 0.9861932938856016,
+      "aprovechamiento": 0.9920634920634921,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/inicio/stirrup-legs-spacing",
-      "aprovechamiento": 0.5680473372781065,
+      "aprovechamiento": 0.5634920634920635,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/centro/sup-bending",
-      "aprovechamiento": 0.6288486433976214,
+      "aprovechamiento": 0.635094580226016,
       "estado": "ok"
      },
      {
@@ -734,12 +734,12 @@
      },
      {
       "id": "centradora-P2/centro/sup-bar-spacing",
-      "aprovechamiento": 0.19,
+      "aprovechamiento": 0.18666666666666668,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/centro/sup-cracking",
-      "aprovechamiento": 0.5749668400157506,
+      "aprovechamiento": 0.5899425440247495,
       "estado": "ok"
      },
      {
@@ -749,32 +749,32 @@
      },
      {
       "id": "centradora-P2/centro/shear",
-      "aprovechamiento": 0.13163686776042202,
+      "aprovechamiento": 0.07450294038599005,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/centro/shear-max",
-      "aprovechamiento": 0.02694121436561618,
+      "aprovechamiento": 0.027101578736840083,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/centro/rho-w-min",
-      "aprovechamiento": 0.9422850412249706,
+      "aprovechamiento": 0.530152418820411,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/centro/stirrup-spacing-max",
-      "aprovechamiento": 0.9861932938856016,
+      "aprovechamiento": 0.9920634920634921,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/centro/stirrup-legs-spacing",
-      "aprovechamiento": 0.5680473372781065,
+      "aprovechamiento": 0.5634920634920635,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/fin/sup-bending",
-      "aprovechamiento": 0.2096162144658738,
+      "aprovechamiento": 0.21169819340867202,
       "estado": "ok"
      },
      {
@@ -784,12 +784,12 @@
      },
      {
       "id": "centradora-P2/fin/sup-bar-spacing",
-      "aprovechamiento": 0.19,
+      "aprovechamiento": 0.18666666666666668,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/fin/sup-cracking",
-      "aprovechamiento": 0.19165561333858358,
+      "aprovechamiento": 0.19664751467491653,
       "estado": "ok"
      },
      {
@@ -799,27 +799,27 @@
      },
      {
       "id": "centradora-P2/fin/shear",
-      "aprovechamiento": 0.13163686776042202,
+      "aprovechamiento": 0.07450294038599005,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/fin/shear-max",
-      "aprovechamiento": 0.02694121436561618,
+      "aprovechamiento": 0.027101578736840083,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/fin/rho-w-min",
-      "aprovechamiento": 0.9422850412249706,
+      "aprovechamiento": 0.530152418820411,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/fin/stirrup-spacing-max",
-      "aprovechamiento": 0.9861932938856016,
+      "aprovechamiento": 0.9920634920634921,
       "estado": "ok"
      },
      {
       "id": "centradora-P2/fin/stirrup-legs-spacing",
-      "aprovechamiento": 0.5680473372781065,
+      "aprovechamiento": 0.5634920634920635,
       "estado": "ok"
      },
      {
@@ -839,7 +839,7 @@
      },
      {
       "id": "centradora-P3/inicio/sup-bending",
-      "aprovechamiento": 0.6958739120825608,
+      "aprovechamiento": 0.7160717639050433,
       "estado": "ok"
      },
      {
@@ -854,7 +854,7 @@
      },
      {
       "id": "centradora-P3/inicio/sup-cracking",
-      "aprovechamiento": 0.8729957371652699,
+      "aprovechamiento": 0.8746280896183863,
       "estado": "ok"
      },
      {
@@ -864,12 +864,12 @@
      },
      {
       "id": "centradora-P3/inicio/shear",
-      "aprovechamiento": 0.06834006331231922,
+      "aprovechamiento": 0.8569749888922007,
       "estado": "ok"
      },
      {
       "id": "centradora-P3/inicio/shear-max",
-      "aprovechamiento": 0.013986691773978375,
+      "aprovechamiento": 0.17539118997981773,
       "estado": "ok"
      },
      {
@@ -889,7 +889,7 @@
      },
      {
       "id": "centradora-P3/centro/sup-bending",
-      "aprovechamiento": 0.5219054340619206,
+      "aprovechamiento": 0.5359762993826868,
       "estado": "ok"
      },
      {
@@ -939,7 +939,7 @@
      },
      {
       "id": "centradora-P3/fin/sup-bending",
-      "aprovechamiento": 0.1739684780206402,
+      "aprovechamiento": 0.1786587664608956,
       "estado": "ok"
      },
      {
@@ -1127,7 +1127,7 @@
      },
      {
       "id": "comun:tirante-vuelo",
-      "aprovechamiento": 0.3317898835437132,
+      "aprovechamiento": 0.3606411777649057,
       "estado": "ok"
      },
      {
@@ -1232,7 +1232,7 @@
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.08651326992600866,
+      "aprovechamiento": 0.0940361629630529,
       "estado": "ok"
      },
      {
@@ -1247,7 +1247,7 @@
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.28458219794571865,
+      "aprovechamiento": 0.30932847602795505,
       "estado": "ok"
      },
      {
@@ -1372,7 +1372,7 @@
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.10394200392422193,
+      "aprovechamiento": 0.11298043904806732,
       "estado": "ok"
      },
      {
@@ -1392,7 +1392,7 @@
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.08514075710308162,
+      "aprovechamiento": 0.09254430119900177,
       "estado": "ok"
      },
      {
@@ -1525,12 +1525,12 @@
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.5945248703658116,
+      "aprovechamiento": 0.64622268518023,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.05174393852129594,
+      "aprovechamiento": 0.056243411436191236,
       "estado": "ok"
      },
      {
@@ -1555,12 +1555,12 @@
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.6767292402262928,
+      "aprovechamiento": 0.7355752611155356,
       "estado": "ok"
      },
      {
       "id": "T2:tirante-derecha",
-      "aprovechamiento": 0.0532698818869539,
+      "aprovechamiento": 0.057902045529297716,
       "estado": "ok"
      },
      {
@@ -1585,12 +1585,12 @@
      },
      {
       "id": "T3:tirante-izquierda",
-      "aprovechamiento": 0.6938247199422828,
+      "aprovechamiento": 0.75415730428509,
       "estado": "ok"
      },
      {
       "id": "T3:tirante-derecha",
-      "aprovechamiento": 0.04328473398151646,
+      "aprovechamiento": 0.04704862389295267,
       "estado": "ok"
      },
      {
@@ -1615,12 +1615,12 @@
      },
      {
       "id": "T4:tirante-izquierda",
-      "aprovechamiento": 0.5798553729847228,
+      "aprovechamiento": 0.6302775793312204,
       "estado": "ok"
      },
      {
       "id": "T4:tirante-derecha",
-      "aprovechamiento": 0.047071724811769196,
+      "aprovechamiento": 0.051164918273662166,
       "estado": "ok"
      },
      {
@@ -1724,12 +1724,12 @@
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.18304192285958504,
+      "aprovechamiento": 0.19895861180389676,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.19453694680080086,
+      "aprovechamiento": 0.21145320304434878,
       "estado": "ok"
      },
      {
@@ -1744,12 +1744,12 @@
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.17247374826574263,
+      "aprovechamiento": 0.187471465506242,
       "estado": "ok"
      },
      {
       "id": "T2:tirante-derecha",
-      "aprovechamiento": 0.1375353393726899,
+      "aprovechamiento": 0.1494949341007499,
       "estado": "ok"
      },
      {
@@ -1779,12 +1779,12 @@
      },
      {
       "id": "T3:tirante-izquierda",
-      "aprovechamiento": 0.16602442489374902,
+      "aprovechamiento": 0.18046133140624895,
       "estado": "ok"
      },
      {
       "id": "T3:tirante-derecha",
-      "aprovechamiento": 0.14162779314164348,
+      "aprovechamiento": 0.15394325341482987,
       "estado": "ok"
      },
      {
@@ -1833,13 +1833,13 @@
   "zapatas": [
    {
     "pilar": "P6",
-    "texto": "2,30 × 2,30 × 0,50 · inf. x Ø16/225, y Ø16/225",
+    "texto": "2,30 × 2,30 × 0,50 · inf. x Ø16/200, y Ø16/200",
     "cumple": true,
     "descargas": []
    },
    {
     "pilar": "P7",
-    "texto": "2,00 × 2,00 × 0,40 · inf. x Ø16/225, y Ø16/225",
+    "texto": "2,00 × 2,00 × 0,40 · inf. x Ø16/200, y Ø16/200",
     "cumple": true,
     "descargas": []
    }
@@ -1911,12 +1911,12 @@
      },
      {
       "id": "T1:tirante-izquierda",
-      "aprovechamiento": 0.25822303619670284,
+      "aprovechamiento": 0.28067721325728573,
       "estado": "ok"
      },
      {
       "id": "T1:tirante-derecha",
-      "aprovechamiento": 0.1874500006584546,
+      "aprovechamiento": 0.20375000071571153,
       "estado": "ok"
      },
      {
@@ -1961,12 +1961,12 @@
      },
      {
       "id": "T2:tirante-izquierda",
-      "aprovechamiento": 0.2772166231498924,
+      "aprovechamiento": 0.3013224164672744,
       "estado": "ok"
      },
      {
       "id": "T2:tirante-derecha",
-      "aprovechamiento": 0.22440641124471905,
+      "aprovechamiento": 0.24392001222252072,
       "estado": "ok"
      },
      {
@@ -2001,12 +2001,12 @@
      },
      {
       "id": "T3:tirante-izquierda",
-      "aprovechamiento": 0.22241352736650347,
+      "aprovechamiento": 0.2417538340940255,
       "estado": "ok"
      },
      {
       "id": "T3:tirante-derecha",
-      "aprovechamiento": 0.23141611967396572,
+      "aprovechamiento": 0.25153926051518016,
       "estado": "ok"
      },
      {
@@ -2041,12 +2041,12 @@
      },
      {
       "id": "T4:tirante-izquierda",
-      "aprovechamiento": 0.2774560117790169,
+      "aprovechamiento": 0.30158262149893145,
       "estado": "ok"
      },
      {
       "id": "T4:tirante-derecha",
-      "aprovechamiento": 0.2244579286527405,
+      "aprovechamiento": 0.24397600940515274,
       "estado": "ok"
      },
      {

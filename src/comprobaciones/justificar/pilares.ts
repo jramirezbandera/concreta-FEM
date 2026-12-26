@@ -431,7 +431,7 @@ function desarrollo(t: DemandasTramo, geo: GeometriaPilar, a: ArmadoPilar, dem: 
       d.paso("rs", "r_{s}", "D/2 - dp", "mm", { que: "Radio del círculo de las barras" });
       d.dato("sn", `sen(π / ${a.anillo?.n ?? 0})`, Math.sin(Math.PI / (a.anillo?.n ?? 1)));
       d.paso("s", "s", `2*rs*sn - ${T.barra}`, "mm", { que: "Entre dos barras seguidas" });
-      d.paso("m", "s_{mín}", `max(${T.barra}, 20)`, "mm", { que: "Una barra o 20 mm", articulo: `${A}§8.2` });
+      d.paso("m", "s_{mín}", `max(${T.barra}, 20 + 5)`, "mm", { que: "Una barra, o el árido (20 mm) y 5 mm más", articulo: `${A}§8.2` });
       return { d, u: cociente("m/s") };
     case "bar-spacing-x":
     case "bar-spacing-y": {
@@ -440,7 +440,7 @@ function desarrollo(t: DemandasTramo, geo: GeometriaPilar, a: ArmadoPilar, dem: 
       T.seccion(false);
       d.bloque("Separación libre entre las barras");
       d.paso("s", "s", `(${lado} - 2*(r + Dw) - 2*${a.esquinas ?? 0}${n ? ` - ${n}*${cara!.diametro}` : ""})/${n + 1}`, "mm", { que: `${que}, ${n ? `con ${n}Ø${cara!.diametro} entre las esquinas` : "sólo con las de las esquinas"}` });
-      d.paso("m", "s_{mín}", `max(${cara?.diametro ?? 0}, ${a.esquinas ?? 0}, 20)`, "mm", { que: "Una barra o 20 mm", articulo: `${A}§8.2` });
+      d.paso("m", "s_{mín}", `max(${cara?.diametro ?? 0}, ${a.esquinas ?? 0}, 20 + 5)`, "mm", { que: "Una barra, o el árido (20 mm) y 5 mm más", articulo: `${A}§8.2` });
       return { d, u: cociente("m/s") };
     }
     case "stirrup-diam": {

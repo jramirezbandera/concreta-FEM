@@ -1,19 +1,22 @@
-  // El de más aprovechamiento de los 80 (el primero, a igualdad). Con la cota, sólo se integran los que
-  // pueden serlo: los demás quedan por debajo de uno ya integrado
-  const N_PERIMETROS = 80;
-  const aDe = (k: number) => (k === 0 ? a_max_punch : (a_max_punch * k) / 80);
-  const cotas = cotasPunz;
-  let mayor = 0;
-  for (let k = 0; k < N_PERIMETROS; k++) {
-    const a = aDe(k);
-    cotas[k] = inp.soloTerreno ? 0 : a > 0 ? punzCon(a, cotaArea(a)).util * (1 + 1e-9) : NaN;
-    if (cotas[k] > cotas[mayor]) mayor = k;
-  }
-  const delMayor = inp.soloTerreno ? { a: a_max_punch, vEd: 0, vRd: 1, util: 0 } : punzEn(aDe(mayor));
-  let punz: typeof delMayor | null = null;
-  for (let k = 0; k < N_PERIMETROS; k++) {
-    if (k !== mayor && (inp.soloTerreno || cotas[k] < delMayor.util)) continue;
-    const p = k === mayor ? delMayor : punzEn(aDe(k));
-    if (!punz || p.util > punz.util) punz = p;
-  }
-  if (!punz) punz = delMayor;
+  // El de más aprovechamiento (el primero, a igualdad): el de `a_max_punch` con la primera ley y los 80 de
+  // cada una. Con la cota, sólo se integran los que pueden serlo: los demás quedan por debajo de uno ya integrado
+  const perimetroCritico = () => {
+    const n = 1 + 80 * leyesElu.length;
+    const aDe = (j: number) => (j === 0 ? a_max_punch : (a_max_punch * (((j - 1) % 80) + 1)) / 80);
+    const leyDe = (j: number) => leyesElu[j === 0 ? 0 : Math.floor((j - 1) / 80)];
+    let mayor = 0;
+    for (let j = 0; j < n; j++) {
+      const a = aDe(j), ley = leyDe(j);
+      cotasPunz[j] = punzCon(a, ley, cotaDentro(a, ley)).util * (1 + 1e-9);
+      if (cotasPunz[j] > cotasPunz[mayor]) mayor = j;
+    }
+    const delMayor = punzEn(aDe(mayor), leyDe(mayor));
+    let peor: typeof delMayor | null = null;
+    for (let j = 0; j < n; j++) {
+      if (j !== mayor && cotasPunz[j] < delMayor.util) continue;
+      const p = j === mayor ? delMayor : punzEn(aDe(j), leyDe(j));
+      if (!peor || p.util > peor.util) peor = p;
+    }
+    return peor ?? delMayor;
+  };
+  const punz = inp.soloTerreno ? { a: a_max_punch, vEd: 0, vRd: 1, util: 0 } : perimetroCritico();

@@ -18,6 +18,7 @@
  * Puro: sin IO.
  */
 import { toStatus, type CheckRow } from "./concreta/lib/calculations/types.ts";
+import { dec } from "./concreta/lib/units/format.ts";
 
 /** CTE DB SE-C, tabla 2.1: el coeficiente del deslizamiento (γR) y el del vuelco (γE,dst/γE,stb). */
 export interface CoeficientesTerreno {
@@ -30,6 +31,18 @@ export interface CoeficientesTerreno {
 
 const PERSISTENTE: CoeficientesTerreno = { deslizamiento: 1.5, vuelco: 1.8 / 0.9, textoDeslizamiento: "1,5", textoVuelco: "2,0" };
 const EXTRAORDINARIA: CoeficientesTerreno = { deslizamiento: 1.1, vuelco: 1.2 / 0.9, textoDeslizamiento: "1,1", textoVuelco: "1,33" };
+
+/**
+ * El deslizamiento con la resultante H de lo que empuja de lado y lo que resiste la base, `Rd` = μ·V (la del
+ * módulo de zapatas con la misma carga). Es la fila `sliding` del módulo. No se le pide a él: desde la release
+ * 261226.0 toma el cortante por direcciones y le suma su momento en la base (Hx·h) al equilibrio de una viga
+ * centradora, con los dos sentidos, y aquí ese momento ya va en la carga con el suyo.
+ */
+export function filaDeslizamiento(H: number, Rd: number): CheckRow {
+  const FS = Rd / H;
+  const u = PERSISTENTE.deslizamiento / FS;
+  return { id: DESLIZAMIENTO, description: `Deslizamiento (FS ≥ ${PERSISTENTE.textoDeslizamiento})`, value: `FS = ${dec(FS, 2)}`, limit: `≥ ${dec(PERSISTENTE.deslizamiento, 2)}`, utilization: u, status: toStatus(u), article: "CTE DB-SE-C 4.2.2.1.2 (tabla 2.1)" };
+}
 
 /** Los coeficientes de la situación de una combinación de terreno (GEO o GEO-SIS). */
 export const coeficientesTerreno = (situacion: string): CoeficientesTerreno => (situacion === "GEO-SIS" ? EXTRAORDINARIA : PERSISTENTE);

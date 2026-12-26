@@ -81,7 +81,7 @@ describe("las zapatas aisladas, al azar", () => {
             const id = f.id.replace(/-[xy]$/, "");
             vistas.set(id, (vistas.get(id) ?? 0) + 1);
             if (f.aprovechamiento === Infinity) casos.fuera++;
-            const At = x.d.bloques.flatMap((b) => b.pasos).find((p) => p.simbolo === "A_{t}");
+            const At = x.d.bloques.flatMap((b) => b.pasos).find((p) => p.simbolo === "R_{t}");
             if (At) casos[At.formula ? "terrenoEntero" : "terrenoCortado"]++;
           }
         } catch (e) {

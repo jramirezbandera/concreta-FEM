@@ -133,7 +133,7 @@ lib/frame-core/sections.ts de esa carpeta no es de Concreta: es propio de este r
 el sitio del original (manifiesto, «sustituciones»).
 
 Copiados de https://github.com/wh0am1-dev/concreta en el commit
-ab59423932e2fbc52e43ad5ae0bb1667248776c1 por scripts/copiar-concreta.ts, con el origen y el sha256
+e881f4d133e02fc54766778e95a95980a3db4315 por scripts/copiar-concreta.ts, con el origen y el sha256
 de cada fichero en src/comprobaciones/concreta/manifiesto.json. Publicados aquí con el permiso de
 Carlos Aguilar (2026-11-21, decisión CO-a de docs/fem3d/comprobaciones.md). Desde la fase AE
 (docs/fem3d/acero.md), también los módulos de acero (steelBeams.ts, steelColumns.ts,

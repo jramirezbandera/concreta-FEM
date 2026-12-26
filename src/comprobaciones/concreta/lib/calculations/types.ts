@@ -73,6 +73,11 @@ export interface CheckRow {
 export const WARN_UTIL = 0.95;
 
 export function toStatus(util: number): Exclude<CheckStatus, "neutral"> {
+  // Un aprovechamiento negativo no existe: demanda y capacidad son magnitudes.
+  // Sale de un dato con el signo cambiado (un cortante o un momento negativo
+  // guardado o llegado por enlace) y, sin esto, «−549 %» caía en «cumple».
+  // NaN también incumple (ninguna comparación lo deja pasar).
+  if (!(util >= 0)) return "fail";
   if (util < WARN_UTIL) return "ok";
   if (util < 1.0) return "warn";
   return "fail";
@@ -90,6 +95,7 @@ export function toStatus(util: number): Exclude<CheckStatus, "neutral"> {
  * cociente que tendría que dar 1 exacto.
  */
 export function detailingStatus(util: number): "ok" | "fail" {
+  if (!(util >= 0)) return "fail"; // un dato con el signo cambiado; ver toStatus
   return util <= 1 + 1e-9 ? "ok" : "fail";
 }
 

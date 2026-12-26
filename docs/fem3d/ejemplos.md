@@ -13,7 +13,7 @@ Rehechos el 2026-12-25 a petición del usuario: los de antes se habían ido haci
 | `madera` | Burgos | Viguetas, cubierta de barras a dos aguas, porche abierto, faldones y fachadas, R 30. Sin sismo |
 | `nave` | Alcalá de Guadaíra | Pórticos de acero, correas, cruces, fachadas con portón, chapa colaborante, escalera metálica, R 60 |
 | `cultural` | Lucena | Graderío inclinado con sus vigas y sus pilares, fachada en ángulo, vigas peraltadas de 12 m, escalera en C, micropilotes |
-| `edificio` | Córdoba | El grande, para medir tiempos (unos 110 000 nudos): 68 pilares, dos portales con su pantalla y su escalera, rampa de garaje, zonas de incendio, vistas guardadas y cajetín |
+| `edificio` | Córdoba | El grande, para medir tiempos (unos 97 000 nudos): 68 pilares, dos portales con su pantalla y su escalera, rampa de garaje, zonas de incendio, vistas guardadas y cajetín |
 
 ### Los casos básicos
 
@@ -42,7 +42,7 @@ Pedidos por el usuario el 2026-12-26: los casos de manual, en su propio grupo de
 
 - `vivienda`: la zapata de P1. Con el sismo el pilar tira 5,4 kN, y el arranque de una zapata no se comprueba.
 - `madera` y `nave`: sus escaleras, ligeras, las calcula quien las fabrica.
-- `edificio`: el forjado de la planta baja, que recibe el empuje de las tierras y de la rampa, ya se comprueba y no cumple como reticular de 35 cm (el cortante en la punta de una pantalla y la compresión). Medido con una maciza de 30 cm, cumple; faltan entonces a punzonamiento tres pilares del borde de la rampa.
+- `edificio`: nada de lo mirado. Con lo que propone el programa cumplen los 328 tramos de pilar, la planta baja y el punzonamiento. La planta baja es maciza de 40 cm porque recibe el empuje de las tierras y de la rampa: como reticular no cumplía. Las vigas, los demás forjados y la cimentación no se han vuelto a armar tras el cambio de pilares.
 
 ## 4. Fallos del programa encontrados al hacerlos
 
@@ -62,3 +62,13 @@ Pedidos por el usuario el 2026-12-26: los casos de manual, en su propio grupo de
 6. **Los zunchos del hueco** de una escalera, o de la herramienta Hueco, siguen hasta la viga o el muro que tengan a menos de 1 m, en lugar de acabar en la esquina del hueco.
 7. **El punzonamiento de un pilar con el centro en el borde de un hueco** sale ya igual por los cuatro lados: el hueco le quita su media vuelta.
 8. **El armado de un muro corto que tira** se quedaba corto y decía «agota la tracción». Era de la comprobación, y podía salir también del lado inseguro (`muros.md` §18).
+
+## 5. Los avisos que quedan, y por qué
+
+Repasados el 2026-12-26, a petición del usuario. `casa`, `madera`, `nave` y `pueblo` no dan ninguno. Se quitaron los que eran descuidos del modelo (en el `edificio`, de 17 a 5) y quedan éstos:
+
+- **La malla sin refinar junto a algún pilar** (`edificio`, `pareadas`, `vivienda`): donde un hueco, una carga o el borde no dejan sitio. Allí el momento de la viga puede salir hasta un 20 % bajo.
+- **Los elementos alargados de los muros** (`edificio`): las caras de los pilares que cambian de sección en altura caen a 5 cm unas de otras.
+- **Pilares que acaban antes de la cubierta** (`cultural`, P15 y P16) o que arrancan en la rasante y no en el sótano (`pareadas`, los de la terraza): son así.
+
+En el `edificio`, los pilares de fachada tienen 30 cm de fondo y la cara fija: la viga de borde va enrasada con ellos y con el forjado.

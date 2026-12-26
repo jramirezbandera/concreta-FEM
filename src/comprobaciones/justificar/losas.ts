@@ -12,7 +12,7 @@ import { getL0Factor } from "../concreta/data/forjadoTipologias.ts";
 import { CUANTIA_MAXIMA, seccionT } from "../concreta/lib/calculations/cuantiaMinima.ts";
 import { arrangeNervioBars } from "../concreta/lib/calculations/rcSlabs.ts";
 import { cuantiaGeometrica, FACTOR_MINIMA_REDUCIDA, ramasDe, textoBarrasForjado, type ArmaduraForjado, type BarrasForjado } from "../armado.ts";
-import { capasLosa, comprobarLosa, cortantesPorCara, flexionAxil, momentoEquivalente, reduccionCortante, seccionAxil, seccionFranja, TRACCION_NULA, type ArmadoLosa, type DetalleGrupoLosa, type FilaLosa } from "../comprobar/losas.ts";
+import { capasLosa, cercosNoCuentan, comprobarLosa, cortantesPorCara, flexionAxil, momentoEquivalente, reduccionCortante, seccionAxil, seccionFranja, TRACCION_NULA, type ArmadoLosa, type DetalleGrupoLosa, type FilaLosa } from "../comprobar/losas.ts";
 import { armaduraDe, type DemandasLosa, type EstacionLosa } from "../demandas/losas.ts";
 import { Desarrollo, NoCuadra } from "./desarrollo.ts";
 import { momentoWoodArmer } from "./woodArmer.ts";
@@ -111,6 +111,15 @@ class SeccionForjado {
       const [a1, a2] = [`${b1!.n}*${getBarArea(p1)}`, `${n2}*${getBarArea(p2)}`];
       d.paso(`d${suf}`, `d${nombre ? `_{${nombre.replace(",", "")}}` : ""}`, `h - (${a1}*c1${suf} + ${a2}*c2${suf})/(${a1} + ${a2})`, "mm", { que: "Canto útil, hasta el centro de las dos capas", modulo: sec.d });
     } else d.paso(`d${suf}`, `d${nombre ? `_{${nombre.replace(",", "")}}` : ""}`, `h - r${w} - ${mayor}/2`, "mm", { que: "Canto útil", modulo: sec.d });
+  }
+
+  /** ¿Van las barras de una cara a más de 5·(c + Ø/2) entre ejes? La fisura se controla peor (7.14). */
+  separadas(cara: Cara): boolean {
+    const bs = this.barras(cara);
+    const mayor = Math.max(...bs.map((b) => b.diametro));
+    const capas = this.nervio ? this.capas(cara) : null;
+    const ejes = capas ? (capas.governing !== null ? capas.governing + mayor : (this.x.parcial.bWeb as number)) : 1000 / bs.reduce((t, b) => t + 1000 / b.separacion!, 0);
+    return ejes > 5 * ((this.x.parcial.cover as number) + this.cerco + mayor / 2);
   }
 
   /** Cómo coloca el módulo las barras de un nervio. */
@@ -373,7 +382,7 @@ function fisuracion(D: DemandasLosa, s: SeccionForjado, x: DetalleGrupoLosa, e: 
   const Ms = cara === "inferior" ? x.esfuerzos.cpInferior : x.esfuerzos.cpSuperior;
   const conN = e.axil ? `(m + n*${1000 * D.espesor}/1000/2)` : "m";
   d.paso("Ms", "M_{cp}", nervio ? `${conN}*w` : conN, `kN·m${s.por}`, { que: `En la combinación casi permanente${e.axil ? ", con la tracción llevada a la armadura" : ""}`, modulo: Ms });
-  anchoFisura(d, comp, trac, Math.max(...s.barras(cara).map((b) => b.diametro)), "El mayor de la cara", sec.wk);
+  anchoFisura(d, comp, trac, Math.max(...s.barras(cara).map((b) => b.diametro)), "El mayor de la cara", sec.wk, s.separadas(cara), s.cerco > 0);
   d.dato("wmax", "w_{máx}", sec.wkLim, "mm", { que: `Clase de exposición ${x.parcial.exposureClass as string}`, articulo: `${A}tabla 7.1` });
   return { d, u: d.paso("u", "η", "wk/wmax", "", AP), ...(comb ? { de: { estacion: e, comb, que: "momentos" as const } } : {}) };
 }
@@ -382,10 +391,10 @@ function cortante(D: DemandasLosa, a: ArmadoLosa, x: DetalleGrupoLosa, f: FilaLo
   const que = f.id.slice(2);
   const { res, grupo: g } = x;
   const cot1 = f.descripcion.includes("cot θ = 1");
-  const deLaCara = g.cercos < 0 ? cortantesPorCara(res, g, D).find((y) => y.cara === caraDe(f))?.de : undefined;
+  const deLaCara = g.cercos < 0 || cercosNoCuentan(D, g) ? cortantesPorCara(res, g, D).find((y) => y.cara === caraDe(f))?.de : undefined;
   const e = cot1 ? x.grupo.estaciones.find((y) => y.franja === f.franja && y.s === f.s && y.cortante !== null && (y.axil?.traccion ?? 0) > TRACCION_NULA) : estacionDe(x, f, deLaCara ?? x.esfuerzos.de.cortante);
   const nervio = g.seccion === "nervio";
-  const cercos = g.cercos >= 0 ? a.cercos![g.cercos]!.cercos : null;
+  const cercos = g.cercos >= 0 && !(cercosNoCuentan(D, g) && que === "shear") ? a.cercos![g.cercos]!.cercos : null;
   const b = nervio ? "bw" : "b";
   const fck = x.parcial.fck as number;
   const regla = (titulo: string) => {
@@ -449,6 +458,13 @@ function cortante(D: DemandasLosa, a: ArmadoLosa, x: DetalleGrupoLosa, f: FilaLo
   }
   const Asw = `${ramasDe(cercos)}*${getBarArea(cercos.diametro)}`;
   const queAsw = `Ø${cercos.diametro}, ${ramasDe(cercos) === 1 ? "una rama" : `${ramasDe(cercos)} ramas`}${nervio ? "" : " por metro"}`;
+  if (que === "stirrup-legs-spacing") {
+    s.seccion();
+    d.bloque("Separación entre ramas, a lo ancho");
+    d.paso("s", "s_{t}", `(bw - 2*r - Dw)/${ramasDe(cercos) - 1}`, "mm", { que: `Con ${ramasDe(cercos)} ramas` });
+    d.paso("smax", "s_{t,máx}", "min(0.75*d, 600)", "mm", { articulo: `${A}§9.2.2(8)` });
+    return { d, u: d.paso("u", "η", "s/smax", "", AP) };
+  }
   if (que === "rho-w-min") {
     d.bloque("Cuantía mínima de cercos");
     d.dato(b, nervio ? "b_{w}" : "b", nervio ? (x.parcial.bWeb as number) : 1000, "mm");
@@ -511,7 +527,7 @@ export function moduloT(d: Desarrollo, T: { Winf: number; Wsup: number }, cara: 
 }
 
 /** El ancho de fisura (CE Anejo 19 §7.3.4) de una sección con `As`, `d`, `n0`, `Ms`, `fctm`, `Es` y `r` ya dados. Deja `wk`. */
-export function anchoFisura(d: Desarrollo, comp: string, trac: string, diametro: number, queDiametro: string, wk: number, largo = false): void {
+export function anchoFisura(d: Desarrollo, comp: string, trac: string, diametro: number, queDiametro: string, wk: number, largo = false, cerco = false): void {
   d.bloque("Tensión del acero en servicio", { nota: "Con la sección fisurada: el hormigón sólo trabaja a compresión." });
   d.paso("x", "x", `(sqrt((n0*As)^2 + 2*${comp}*n0*As*d) - n0*As)/${comp}`, "mm", { que: "Fibra neutra" });
   d.paso("I", "I_{f}", `${comp}*x^3/3 + n0*As*(d - x)^2`, "mm⁴", { que: "Inercia de la sección fisurada" });
@@ -521,7 +537,7 @@ export function anchoFisura(d: Desarrollo, comp: string, trac: string, diametro:
   d.paso("re", "ρ_{p,ef}", `As/(${trac}*hc)`, "", { articulo: `${A}(7.10)` });
   d.dato("phi", "Ø", diametro, "mm", { que: queDiametro });
   if (largo) d.paso("sr", "s_{r,máx}", "1.3*(h - x)", "mm", { que: "Con las barras a más de 5·(c + Ø/2)", articulo: `${A}(7.14)` });
-  else d.paso("sr", "s_{r,máx}", "3.4*r + 0.425*0.8*0.5*phi/re", "mm", { articulo: `${A}(7.11)` });
+  else d.paso("sr", "s_{r,máx}", `3.4*${cerco ? "(r + Dw)" : "r"} + 0.425*0.8*0.5*phi/re`, "mm", { articulo: `${A}(7.11)` });
   d.bloque("Ancho de fisura");
   d.paso("e", "ε_{sm} − ε_{cm}", "max((ss - 0.4*fctm/re*(1 + n0*re))/Es, 0.6*ss/Es)", "", { que: "Lo que se alarga el acero más que el hormigón", articulo: `${A}(7.9)` });
   d.paso("wk", "w_{k}", "sr*e", "mm", { articulo: `${A}(7.8)`, modulo: wk });

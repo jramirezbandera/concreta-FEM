@@ -1,0 +1,25 @@
+  const f = (x: number, y: number) => a + bx * x + by * y;
+  const rect: Array<[number, number]> = [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
+  const poli: Array<[number, number]> = [];
+  for (let i = 0; i < 4; i++) {
+    const P = rect[i], Q = rect[(i + 1) % 4];
+    const fp = f(P[0], P[1]), fq = f(Q[0], Q[1]);
+    if (fp >= 0) poli.push(P);
+    if ((fp >= 0) !== (fq >= 0)) {
+      const t = fp / (fp - fq);
+      poli.push([P[0] + t * (Q[0] - P[0]), P[1] + t * (Q[1] - P[1])]);
+    }
+  }
+  let F = 0, Mx = 0, My = 0, A_loaded = 0;
+  for (let i = 1; i < poli.length - 1; i++) {
+    const [xa, ya] = poli[0], [xb, yb] = poli[i], [xc, yc] = poli[i + 1];
+    const area = Math.abs((xb - xa) * (yc - ya) - (xc - xa) * (yb - ya)) / 2;
+    const w = area / 3;
+    for (const [mx, my] of [[(xa + xb) / 2, (ya + yb) / 2], [(xb + xc) / 2, (yb + yc) / 2], [(xc + xa) / 2, (yc + ya) / 2]]) {
+      const sg = f(mx, my);
+      F  += sg * w;
+      Mx += sg * my * w;   // momento respecto al eje x
+      My += sg * mx * w;   // momento respecto al eje y
+    }
+    A_loaded += area;
+  }

@@ -10,7 +10,7 @@ import { Es, getConcrete, getEpsUd, getFyd } from "../concreta/data/materials.ts
 import { COT_THETA_CORTANTE, GAMMA_S, wkMax } from "../concreta/data/factors.ts";
 import { CUANTIA_MAXIMA } from "../concreta/lib/calculations/cuantiaMinima.ts";
 import { crackedDeflectionFactor } from "../concreta/lib/calculations/crackedDeflection.ts";
-import { calcRcShear, calcRCBeam, fisuracionRC, pickSectionInputs } from "../concreta/lib/calculations/rcBeams.ts";
+import { calcRcShear, calcRCBeam, comprimidaSujeta, conComprimidaSujeta, fisuracionRC, pickSectionInputs } from "../concreta/lib/calculations/rcBeams.ts";
 import { solveAtULU } from "../concreta/lib/calculations/rcBeamsSection.ts";
 import { rcElasticModulusMPa } from "../concreta/lib/frame-core/sections.ts";
 import { gruposDe, textoBarras, type ArmadoViga, type BarrasSeccion } from "../armado.ts";
@@ -99,7 +99,7 @@ class SeccionVano {
   agotamiento(): string {
     const { d, inp } = this;
     const m = getConcrete(inp.fck);
-    const r = solveAtULU(inp, m);
+    const r = solveAtULU(conComprimidaSujeta(inp), m);
     const fyd = getFyd(inp.fyk);
     const porAcero = r.epsilon_s_tens >= getEpsUd(inp.fyk) - 1e-9;
     d.bloque("Materiales");
@@ -126,13 +126,14 @@ class SeccionVano {
       d.dato("Fc", "F_{c}", -r.F_concrete, "kN", { que: "Compresión del hormigón, con el diagrama parábola-rectángulo", nota: "Integrada por franjas: con este hormigón el exponente de la parábola no es 2." });
       d.dato("zc", "z_{c}", r.z_concrete, "mm", { que: "Su profundidad" });
     }
-    const conAs = this.sec.AsComp > 0;
+    const sujeta = comprimidaSujeta(inp);
+    const conAs = this.sec.AsComp > 0 && sujeta;
     if (conAs) {
       const e = -r.epsilon_s_comp;
       d.paso("esc", "ε_{s}′", "ec*(x - dc)/x", "", { que: e >= 0 ? "Acortamiento del acero de la otra cara" : "El acero de la otra cara también tracciona", modulo: e, tolerancia: 1e-5 });
       d.paso("ssc", "σ_{s}′", Math.abs(e) * Es <= fyd ? "Es*esc" : e > 0 ? "fyd" : "-fyd", "N/mm²", { modulo: -r.sigma_s_comp, tolerancia: 1e-5 });
       d.paso("Fsc", "F_{s}′", "Asc*ssc/1000", "kN", { modulo: -r.F_s_comp });
-    } else d.dato("Fsc", "F_{s}′", 0, "kN");
+    } else d.dato("Fsc", "F_{s}′", 0, "kN", sujeta ? {} : { que: `Las barras de la otra cara no cuentan: los cercos, cada ${inp.stirrupSpacing} mm, no las sujetan (haría falta ${15 * inp.barDiamComp} mm)`, articulo: `${A}§9.2.1.2(3)` });
     // El tanteo se para a 0,01 kN de equilibrio
     d.paso("SF", "C", "Fc + Fsc", "kN", { que: "Compresión total: equilibra a F_{s}", tolerancia: NUMERICA });
     const resto = Math.abs(d.valor("SF") - d.valor("Fs"));
@@ -310,7 +311,7 @@ export function desarrolloViga(dv: DemandasViga, v: DemandasVano, a: ArmadoViga,
       d.dato("r", "r", inp.cover, "mm", { que: "Recubrimiento hasta el cerco" });
       d.dato("Dw", "Ø_{w}", inp.stirrupDiam, "mm", { que: "Cercos" });
       const s_ = d.paso("s", "s", `(b - 2*r - 2*Dw - (${grupos.map((y) => `${y.n}*${y.diametro}`).join(" + ")}))/${n - 1}`, "mm", { que: `Entre ${textoBarras(s.traccion)}` });
-      const min = d.paso("smin", "s_{mín}", `max(${Math.max(...grupos.map((y) => y.diametro))}, 20)`, "mm", { que: "Una barra o 20 mm", articulo: `${A}§8.2` });
+      const min = d.paso("smin", "s_{mín}", `max(${Math.max(...grupos.map((y) => y.diametro))}, 20 + 5)`, "mm", { que: "Una barra, o el árido (20 mm) y 5 mm más", articulo: `${A}§8.2` });
       d.dato("h", "h", inp.h, "mm");
       d.paso("smax", "s_{máx}", "min(300, 3*h)", "mm");
       return { d, u: s_ < min ? d.paso("u", "η", "smin/s", "", { que: "Aprovechamiento" }) : d.paso("u", "η", "s/smax", "", { que: "Aprovechamiento" }) };

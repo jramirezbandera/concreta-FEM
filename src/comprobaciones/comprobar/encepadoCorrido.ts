@@ -32,6 +32,7 @@ import { comprobarMicropilotes, pesoAlivia, pesoCarga, tolerancia, type Contexto
 import { capacidadFranja } from "./muros.ts";
 import { apuntar } from "../origenFila.ts";
 import { cercoTorsion, torsionRC, traccionTorsion, type TorsionRC } from "./torsion.ts";
+import { alfaPatilla } from "../patilla.ts";
 
 const PESO_HORMIGON = 25;
 /** Tamaño máximo del árido, mm. */
@@ -88,7 +89,7 @@ export type OrigenCorrido =
   | { que: "barras"; barras: { n: number; diametro: number }; util: number; libre?: true }
   | { que: "cercos"; s: number; tope: number; d: number }
   | { que: "caras" }
-  | { que: "anclaje"; phi: number; usado: number; borde: number };
+  | { que: "anclaje"; phi: number; usado: number; borde: number; hueco: number };
 
 type Partes = ReturnType<DemandasCorrida["partes"]>;
 const dec = (x: number, n = 1) => x.toFixed(n).replace(".", ",");
@@ -525,13 +526,19 @@ export function comprobarCorrido(D: DemandasCorrida, e: EncepadoCorridoCompleto,
   regla("separacion-caras", "Separación de las horizontales de las caras", "CE Anejo 19 §9.3.1.1", caras.separacion, 300, "mm", "caras", false, { que: "caras" });
   // Los anclajes, con patilla (rama horizontal y vertical), como `pileCap.ts`
   const fbd = 2.25 * ((0.7 * conc.fctm) / 1.5);
-  const ancla = (id: string, que: string, phi: number, usado: number, grupo: FilaEncepado["grupo"]) => {
+  const ancla = (id: string, que: string, phi: number, hueco: number, usado: number, grupo: FilaEncepado["grupo"]) => {
     const lb = (phi / 4) * (fyd / fbd);
-    const pide = Math.max(0.7 * lb * Math.min(1, usado), 0.3 * lb, 10 * phi, 100);
-    regla(id, `Anclaje con patilla de ${que}`, "CE Anejo 19 §8.4", 1000 * p.borde - d.recubrimiento + hmm - 2 * d.recubrimiento, pide, "mm", grupo, true, { que: "anclaje", phi, usado: Math.min(1, usado), borde: p.borde });
+    const pide = Math.max(alfaPatilla(hueco / 2, phi) * lb * Math.min(1, usado), 0.3 * lb, 10 * phi, 100);
+    regla(id, `Anclaje con patilla de ${que}`, "CE Anejo 19 §8.4", 1000 * p.borde - d.recubrimiento + hmm - 2 * d.recubrimiento, pide, "mm", grupo, true, { que: "anclaje", phi, usado: Math.min(1, usado), borde: p.borde, hueco });
   };
-  if (tr && hacen) ancla("anclaje-transversal", "las transversales", tr.diametro, filas.get("tie-steel")?.aprovechamiento ?? 1, "canto");
-  if (p.sale[0] || p.sale[1]) ancla("anclaje-largo", "las barras a lo largo en el extremo del muro", Math.max(inf.diametro, sup.diametro), 1, "canto");
+  if (tr && hacen) ancla("anclaje-transversal", "las transversales", tr.diametro, nT > 1 ? (banda - nT * tr.diametro) / (nT - 1) : 2 * d.recubrimiento, filas.get("tie-steel")?.aprovechamiento ?? 1, "canto");
+  // (la peor de las dos caras; la barra de la esquina, a su recubrimiento de lado; lo arregla una barra más fina)
+  if (p.sale[0] || p.sale[1]) {
+    const hueco = (x: { n: number; diametro: number }) => Math.min((util - x.n * x.diametro) / (x.n - 1), 2 * (d.recubrimiento + cercos.diametro));
+    const lb = (x: { n: number; diametro: number }) => alfaPatilla(hueco(x) / 2, x.diametro) * x.diametro;
+    const x = lb(inf) >= lb(sup) ? inf : sup;
+    ancla("anclaje-largo", "las barras a lo largo en el extremo del muro", x.diametro, hueco(x), 1, x === inf ? "inferior" : "superior");
+  }
   if (R.solera && R.solera.valor > 0.05) poner({ id: "solera", descripcion: "El empuje en la base del muro, que se lleva la solera: no se comprueba aquí", articulo: "—", valor: `${dec(R.solera.valor)} kN/m`, u: 0, estado: "neutral", comb: R.solera.comb, informativa: true, grupo: "planta" }, { que: "texto" });
   if (R.tirante && R.tirante.valor > 0.05) poner({ id: "tirante-forjado", descripcion: "El forjado que sujeta el muro, como tirante del par que una fila no equilibra: no se comprueba aquí", articulo: "—", valor: `${dec(R.tirante.valor)} kN/m`, u: 0, estado: "neutral", comb: R.tirante.comb, informativa: true, grupo: "muro" }, { que: "texto" });
   return fin();

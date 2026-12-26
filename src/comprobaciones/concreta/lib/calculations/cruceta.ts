@@ -7,7 +7,8 @@
 // a mano". Aquello intentaba AUTOMATIZAR lo que el ingeniero hace (y debe hacer) a mano.
 //
 // Esta versión es HONESTA y simple. Hace solo lo que se puede defender 100%:
-//   • Punzonamiento CONSERVADOR de la PLACA (placa = área cargada), reutilizando
+//   • Punzonamiento CONSERVADOR de la PLACA (área cargada = su parte eficaz, según el
+//     espesor), reutilizando
 //     calcPunching en modo 'pilar' (motor validado): u0 (aplastamiento) y u1 (vEd≤vRd,c).
 //   • Clase y capacidades del UPN (EC3) como INFORMATIVO para el hand-calc del reparto.
 //   • Cabida del ala del UPN en el hueco libre al borde (geometría).
@@ -21,9 +22,10 @@
 // All units: mm, MPa, kN unless noted.
 
 import { type PunchingInputs, type CrucetaSteel } from '../../data/defaults.ts';
-import { getUPN, type UPNProfile } from '../../data/steelProfiles.ts';
+import { getProfile, getUPN, type UPNProfile } from '../../data/steelProfiles.ts';
 import { type CheckRow, makeCheckNeutral, makeDetailingCheck, type CheckStatus } from './types.ts';
 import { dec } from '../units/format.ts';
+import { placaEficaz } from './punchingGeometria.ts';
 // ⚠ Import CIRCULAR con punching.ts (punching.ts importa calcCruceta para despachar el
 // modo cruceta; aquí importamos calcPunching para el punzonamiento de la placa). Funciona
 // porque ambos se usan SOLO en tiempo de llamada (dentro de funciones), nunca a nivel de
@@ -65,6 +67,12 @@ function invalid(msg: string): PunchingResult {
 export function calcCruceta(inp: PunchingInputs): PunchingResult {
   // ── Validación ─────────────────────────────────────────────────────────────
   if (inp.plateA <= 0 || inp.plateB <= 0) return invalid('Dimensiones de placa deben ser > 0');
+  if (!(inp.plateT > 0)) return invalid('El espesor de la placa debe ser > 0');
+  const perfil = getProfile(inp.colType, inp.colSize);
+  if (!perfil) return invalid(`Perfil ${inp.colType} ${inp.colSize} no encontrado`);
+  if (inp.plateA < perfil.b || inp.plateB < perfil.h) {
+    return invalid(`La placa de testa tiene que cubrir el pilar: al menos ${perfil.b} × ${perfil.h} mm`);
+  }
   const upn = getUPN(inp.upnSize);
   if (!upn) return invalid(`Perfil UPN ${inp.upnSize} no encontrado`);
   if (inp.position !== 'interior' && inp.edgeY <= 0) {
@@ -75,14 +83,15 @@ export function calcCruceta(inp: PunchingInputs): PunchingResult {
   }
 
   // ── Punzonamiento CONSERVADOR de la placa (reusa el motor plano validado) ────
-  // La PLACA es el área cargada. mode='pilar' (NUNCA 'pilar-cruceta' → recursión en
-  // punching.ts). cx/cy = dimensiones de placa. Sin armado de punzonamiento (cercos)
+  // El área cargada es la parte de la PLACA que trabaja con su espesor. mode='pilar' (NUNCA 'pilar-cruceta' → recursión en
+  // punching.ts). cx/cy = placa eficaz. Sin armado de punzonamiento (cercos)
   // en este modo: el detalle de la cruceta no es una losa fina con cercos radiales.
+  const eficaz = placaEficaz(inp);
   const plateInp: PunchingInputs = {
     ...inp,
     mode: 'pilar',
-    cx: inp.plateA,
-    cy: inp.plateB,
+    cx: eficaz.cx,
+    cy: eficaz.cy,
     isCircular: false,
     hasShearReinf: false,
   };
@@ -116,6 +125,22 @@ export function calcCruceta(inp: PunchingInputs): PunchingResult {
         : 'vEd ≤ vRd,c en la placa (sin reparto de cruceta, conservador)',
     };
   });
+
+  // Lo que el módulo no calcula deja el resultado, como mucho, en advertencia.
+  checks.push({
+    id: 'cru-reparto',
+    description: 'Reparto de la cruceta y flexión de la placa: sin comprobar, a verificar a mano',
+    value: 'sin comprobar', limit: 'cálculo aparte',
+    utilization: Infinity,
+    status: 'warn',
+    article: 'CE Anejo 19 §6.4.2 y Anejo 26 §6.2.5',
+  });
+  checks.push(makeCheckNeutral(
+    'cru-placa-eficaz',
+    `Área cargada: ${dec(eficaz.cx, 0)} × ${dec(eficaz.cy, 0)} mm de la placa de ${inp.plateA} × ${inp.plateB} × ${inp.plateT} mm`,
+    `vuelo eficaz c = ${dec(eficaz.c, 0)} mm`,
+    'CE Anejo 26 §6.2.5(4)',
+  ));
 
   // Clase UPN (vinculante: clase 4 no soportada).
   checks.push({
@@ -163,6 +188,7 @@ export function calcCruceta(inp: PunchingInputs): PunchingResult {
     beta: base.beta,
     position: inp.position,
     nArms: sidesForPosition(inp.position),
+    placa: eficaz,
   };
 
   return { ...base, valid, checks, cruceta };

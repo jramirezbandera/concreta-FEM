@@ -85,13 +85,20 @@ describe("CO5-j: la viga centradora", () => {
     expect([v.desde, v.hasta]).toEqual([cen.dCara, 4.2]);
     expect(v.zonas.map((z) => z.zona)).toEqual(["inicio", "centro", "fin"]);
     for (const z of v.zonas) {
+      expect(z.positivo.valor).toBe(0);
+      expect(z.cpNegativo).toBeNull();
+      if (z.zona === "inicio") continue;
       // Tracción arriba (My < 0): el momento de la cara por (ℓ − s)/(ℓ − dCara)
       expect(z.negativo.valor).toBeCloseTo((-cen.superior!.Md * (5 - z.desde)) / (5 - cen.dCara!), 9);
       expect(z.negativo.valor).toBeCloseTo(-cen.Vd! * (5 - z.desde), 9);
-      expect(z.positivo.valor).toBe(0);
       expect(z.cortante.valor).toBe(cen.Vd);
-      expect(z.cpNegativo).toBeNull();
     }
+    // El arranque, con los de dentro de la zapata: el máximo donde se anula el cortante, R·e (el pilar no tiene momento)
+    // menos lo que falta hasta ese punto, y el mayor cortante en la cara interior del pilar (y = 0,2)
+    const R = 850 + cen.Vd!;
+    const y0 = (850 * MEDIANERA.B) / R - 0.2;
+    expect(v.zonas[0]!.negativo.valor).toBeCloseTo(-(850 * y0 - (R * (y0 + 0.2) ** 2) / (2 * MEDIANERA.B)), 6);
+    expect(v.zonas[0]!.cortante.valor).toBeCloseTo(850 - (R * 0.4) / MEDIANERA.B, 9);
     // Dos zapatas que se tocan no dejan viga
     expect(vanoDe({ ...d, caraA: 3.5 })).toMatchObject({ motivo: expect.stringContaining("no queda viga") });
   });

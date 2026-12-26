@@ -100,7 +100,7 @@ describe("EP1: frente al oráculo", () => {
 
   for (const m of O.micropilotes)
     it(`micropilote Ø${m.de} × ${m.e} de ${m.L} m`, () => {
-      const o = obraMicropilotes({ terreno: { capas: O.capas[m.capas]!.map((c) => ({ ...c, tipo: "granular" as const, cu: 5 })), nivelFreatico: m.nf } });
+      const o = obraMicropilotes({ terreno: { capas: O.capas[m.capas]!.map((c) => ({ ...c, tipo: "granular" as const, cu: 5 })), nivelFreatico: m.nf }, micropilotes: { union: "sin-perdida" } });
       const c = capacidadMicropilote(o, { de: m.de, e: m.e }, m.L, -m.cabeza);
       if ("motivo" in c) throw new Error(c.motivo);
       const [d, r] = [c.detalle!, m.resultado];
@@ -110,6 +110,10 @@ describe("EP1: frente al oráculo", () => {
       expect((1.07 - d.pandeo) / 0.027).toBeGreaterThanOrEqual(7 - 1e-6);
       expect((1.07 - d.pandeo) / 0.027).toBeLessThanOrEqual(9 + 1e-6);
       cerca(d.tuboTraccion, r.tubo, 1e-6, "tubo a tracción");
+      // Sin decir la unión, a tope: a tracción, la mitad de la sección
+      const aTope = capacidadMicropilote({ ...o, datos: { ...o.datos, union: "a-tope" } }, { de: m.de, e: m.e }, m.L, -m.cabeza);
+      if ("motivo" in aTope) throw new Error(aTope.motivo);
+      cerca(aTope.detalle!.tuboTraccion, r.tubo / 2, 1e-6, "tubo a tracción, unión a tope");
       cerca(d.arranque, r.arranque, 1e-6, "arranque");
       expect(c.compresion).toBe(Math.min(d.hundimiento, d.estructural));
       expect(c.traccion).toBe(Math.min(d.tuboTraccion, d.arranque));

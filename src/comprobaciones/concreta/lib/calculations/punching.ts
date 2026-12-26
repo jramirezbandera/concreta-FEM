@@ -12,10 +12,14 @@ import { type PunchingInputs, type CrucetaSteel, type PunchingPosition } from '.
 import { getConcrete, getFyd } from '../../data/materials.ts';
 import { asMinRectangular } from './cuantiaMinima.ts';
 import { getBarArea } from '../../data/rebar.ts';
-import { type CheckRow, detailingStatus, makeCheckQty } from './types.ts';
+import { type CheckRow, detailingStatus, makeCheck, makeCheckQty, makeDetailingCheck } from './types.ts';
 import { calcCruceta } from './cruceta.ts';
-import { areaCargada, perimetroADistancia } from './punchingGeometria.ts';
+import {
+  anchoDeCara, areaCargada, carasCargadas, distanciaDePerimetro, filasQueMandan, perimetroADistancia,
+  separacionEnBanda, uoutEfCruz,
+} from './punchingGeometria.ts';
 import { dec } from '../units/format.ts';
+import { notaAlcance } from './detalladoRC.ts';
 
 export type { CheckRow } from './types.ts';
 
@@ -61,6 +65,8 @@ export interface CrucetaDetail {
   beta:       number;
   position:   PunchingPosition;
   nArms:      number;   // brazos del detalle (interior 4 / borde 3 / esquina 2) — display
+  /** Parte de la placa que reparte: vuelo c y dimensiones, mm. */
+  placa:      { c: number; cx: number; cy: number };
 }
 
 export interface PunchingResult {
@@ -117,6 +123,14 @@ export function calcPunching(inp: PunchingInputs): PunchingResult {
 
   // ── Input validation ─────────────────────────────────────────────────────
   if (inp.d <= 0)  return invalid('d debe ser > 0');
+  // El canto útil tiene que quedar dentro de la losa. Hasta el 2026-12-20 un
+  // d ≥ h sólo dejaba pendiente la fila de cuantía mínima y la resistencia se
+  // calculaba con ese d imposible: h = 250 y d = 300 daba «cumple» al 90 %
+  // (al 153 % con d = 200). Un estado de antes del campo h recibe h = 250 de
+  // los valores por defecto: si su d no cabe, se pide el canto, no se calcula.
+  if (!(inp.h > inp.d)) {
+    return invalid(`El canto útil d = ${inp.d} mm tiene que ser menor que el canto total h = ${inp.h} mm de la losa: revisa los dos`);
+  }
   if (inp.VEd <= 0) return invalid('VEd debe ser > 0');
   if (inp.sSup <= 0 || inp.sInf <= 0) return invalid('Las separaciones de armado deben ser > 0');
   if (inp.barDiamSup <= 0 || inp.barDiamInf <= 0) return invalid('Los diámetros de armado deben ser > 0');
@@ -127,6 +141,11 @@ export function calcPunching(inp: PunchingInputs): PunchingResult {
   if (inp.hasShearReinf && inp.sr <= 0) return invalid('Separación radial sr debe ser > 0');
   if (inp.hasShearReinf && inp.swLegs <= 0) return invalid('Nº de ramas debe ser > 0');
   if (inp.hasShearReinf && inp.swDiam <= 0) return invalid('Diámetro del cerco debe ser > 0');
+  if (inp.hasShearReinf && !(inp.fywk > 0)) return invalid('fywk de los cercos debe ser > 0');
+
+  // Una losa con armadura de punzonamiento tiene que tener ≥ 200 mm de canto (CE
+  // Anejo 19 §9.3.2(1)): por debajo los cercos no se cuentan y manda vRd,c.
+  const conCercos = inp.hasShearReinf && inp.h >= 200;
 
   const mat = getConcrete(inp.fck);
   const fcd = mat.fcd;   // MPa
@@ -204,15 +223,11 @@ export function calcPunching(inp: PunchingInputs): PunchingResult {
 
   // ρl,min de la losa por la cuantía mínima del CE, Anejo 19 §9.2.1.1 (9.1):
   // As,min = W/z · fctm,fl/fyd sobre la franja 1000 × h, dividido entre 1000·d.
-  // Depende del canto TOTAL h; si h no supera a d (estado anterior al campo,
-  // que recibe h = 250 de los defaults) la fila queda pendiente. Hasta el
-  // 2026-09-25 era el max(0,26·fctm/fyk, 0,0013) del Eurocódigo, que el CE no
-  // adopta: un tercio menos en una losa de 20 cm.
+  // Depende del canto TOTAL h (h > d ya validado arriba). Hasta el 2026-09-25
+  // era el max(0,26·fctm/fyk, 0,0013) del Eurocódigo, que el CE no adopta: un
+  // tercio menos en una losa de 20 cm.
   const hLosa = inp.h;
-  const conCanto = hLosa > d;
-  const rhoLMin = conCanto
-    ? asMinRectangular(1000, hLosa, fctm, getFyd(inp.fyk)) / (1000 * d)
-    : 0;
+  const rhoLMin = asMinRectangular(1000, hLosa, fctm, getFyd(inp.fyk)) / (1000 * d);
   const rhoLClamped = rhoLRaw < rhoLMin;
   // Fix auditoría #136: la fórmula usa el ρl REAL (cap 0.02), sin suelo en
   // ρl,min — elevar al mínimo inflaba vRd,c con armado bajo mínimos (vmin lo
@@ -244,7 +259,7 @@ export function calcPunching(inp: PunchingInputs): PunchingResult {
   // tope no se aplicaba: con cercos generosos vRd,cs llegaba a 2,3·vRd,c.
   let vRdcs: number | undefined;
   let vRdcsBruto: number | undefined;
-  if (inp.hasShearReinf) {
+  if (conCercos) {
     // fywd,ef = min(250 + 0.25·d, fywk/1.15)   d in mm, result in MPa
     const fywd_ef = Math.min(250 + 0.25 * d, inp.fywk / 1.15);
     vRdcsBruto = 0.75 * vRdc + 1.5 * (d / inp.sr) * aswPerRow / (u1 * d) * fywd_ef;
@@ -262,36 +277,24 @@ export function calcPunching(inp: PunchingInputs): PunchingResult {
 
   // punz-rho-min: ρl ≥ ρl,min
   // Always show; status=warn when clamp was applied (user's rho < min)
-  if (!conCanto) {
-    checks.push({
-      id:          'punz-rho-min',
-      description: 'ρl ≥ ρl,min',
-      value:       `ρl = ${dec(rhoLRaw, 4)}`,
-      limit:       `falta el canto total h de la losa (h = ${hLosa} mm no supera a d = ${d} mm)`,
-      utilization: 0,
-      status:      'neutral',
-      article:     'CE Anejo 19 §9.2.1.1 (9.1)',
-    });
-  } else {
-    // Fix #136: utilización REAL ρmin/ρ (antes 0.85 hardcodeada al clampar)
-    const rhoDisplay = rhoLRaw;
-    const util = rhoDisplay > 0 ? rhoLMin / rhoDisplay : Infinity;
-    checks.push({
-      id:          'punz-rho-min',
-      description: 'ρl ≥ ρl,min',
-      value:       `ρl = ${dec(rhoDisplay, 4)}`,
-      limit:       `ρl,min = ${dec(rhoLMin, 4)} (h = ${hLosa} mm)`,
-      utilization: util,
-      // Regla constructiva: por debajo del mínimo no cumple, y el caso límite
-      // cumple. Hasta el 2026-09-27 bajo mínimos salía ADVERTENCIA y, cerca
-      // del mínimo, la franja del 95 % de las de agotamiento.
-      status:      detailingStatus(util),
-      article:     'CE Anejo 19 §9.2.1.1 (9.1)',
-    });
-  }
+  // Fix #136: utilización REAL ρmin/ρ (antes 0.85 hardcodeada al clampar)
+  const rhoDisplay = rhoLRaw;
+  const util = rhoDisplay > 0 ? rhoLMin / rhoDisplay : Infinity;
+  checks.push({
+    id:          'punz-rho-min',
+    description: 'ρl ≥ ρl,min',
+    value:       `ρl = ${dec(rhoDisplay, 4)}`,
+    limit:       `ρl,min = ${dec(rhoLMin, 4)} (h = ${hLosa} mm)`,
+    utilization: util,
+    // Regla constructiva: por debajo del mínimo no cumple, y el caso límite
+    // cumple. Hasta el 2026-09-27 bajo mínimos salía ADVERTENCIA y, cerca
+    // del mínimo, la franja del 95 % de las de agotamiento.
+    status:      detailingStatus(util),
+    article:     'CE Anejo 19 §9.2.1.1 (9.1)',
+  });
 
   // punz-sr-max: sr ≤ 0.75·d (CE Anejo 19 §9.4.3) — only when shear reinf is active
-  if (inp.hasShearReinf) {
+  if (conCercos) {
     const srMax = 0.75 * d;
     const util = inp.sr / srMax; // ≤1 = ok, >1 = violation
     // Regla constructiva: cumple o no, sin advertencia al 95 %.
@@ -327,7 +330,7 @@ export function calcPunching(inp: PunchingInputs): PunchingResult {
       'vEd ≤ vRd,c (sin armado)',
       vEd, vRdc, 'stress', 'CE Anejo 19 §6.4.4',
     );
-    if (inp.hasShearReinf && row.status === 'fail') {
+    if (conCercos && row.status === 'fail') {
       row.status = 'warn';
       row.description = 'vEd > vRd,c — los cercos toman el exceso (vinculan vRd,cs y vRd,max)';
     }
@@ -335,7 +338,7 @@ export function calcPunching(inp: PunchingInputs): PunchingResult {
   }
 
   // punz-ved-vrdcs: vEd ≤ vRd,cs (with stirrups) — only if hasShearReinf
-  if (inp.hasShearReinf && vRdcs !== undefined) {
+  if (conCercos && vRdcs !== undefined) {
     const topado = vRdcsBruto !== undefined && vRdcsBruto > vRdcs;
     checks.push(makeCheckQty(
       'punz-ved-vrdcs',
@@ -343,11 +346,98 @@ export function calcPunching(inp: PunchingInputs): PunchingResult {
       vEd, vRdcs, 'stress', 'CE Anejo 19 §6.4.5 (6.52)',
     ));
 
-    // Nota de DISPOSICIÓN (fix auditoría #134): la ec. 6.52 presupone el
-    // detalle correcto, que este motor no comprueba (no se pide nº de filas).
+    // Disposición de los cercos (CE Anejo 19 §9.4.3 y figura A19.6.22). Hasta
+    // el 2026-12-21 iba entera en la nota de abajo, «a verificar a mano», y el
+    // resultado salía CUMPLE. Cada perímetro de cercos lleva n = caras × ramas
+    // por cara; los perímetros llegan hasta uout − 1,5·d y sólo se miran los
+    // que pueden mandar (`filasQueMandan`), sin el tope de filas del dibujo.
+    // (La cruceta no llega aquí: la resuelve `calcCruceta`.)
+    {
+      const area = areaCargada(inp);
+      const filas = filasQueMandan(d, inp.sr, distanciaDePerimetro(area, uout));
+      const nRamas = nSides * inp.swLegs;
+      let stMax = 0;
+      if (inp.swLayout === 'radial') {
+        // Radial: las n ramas repartidas a lo largo de cada perímetro, st = u(r)/n,
+        // ≤ 1,5·d dentro de 2·d de la cara y ≤ 2·d fuera (§9.4.3(1)).
+        let peor: { r: number; st: number; lim: number; u: number } | null = null;
+        for (const r of filas) {
+          const st = perimetroADistancia(area, r) / nRamas;
+          const lim = r <= 2 * d + 1e-9 ? 1.5 * d : 2 * d;
+          stMax = Math.max(stMax, st);
+          if (!peor || st / lim > peor.u) peor = { r, st, lim, u: st / lim };
+        }
+        if (peor) {
+          const dentro = peor.r <= 2 * d + 1e-9;
+          checks.push(makeDetailingCheck(
+            'punz-st-max',
+            `st ≤ ${dentro ? '1,5·d' : '2·d'} (separación tangencial: ${nRamas} ramas en el perímetro a ${peor.r.toFixed(0)} mm de la cara, ${dentro ? 'dentro' : 'fuera'} del crítico)`,
+            peor.st, peor.lim,
+            `st = ${peor.st.toFixed(0)} mm`,
+            `${dentro ? '1,5d' : '2d'} = ${peor.lim.toFixed(0)} mm`,
+            'CE Anejo 19 §9.4.3(1)',
+          ));
+        }
+      } else {
+        // En cruz (tipo viga): la separación tangencial es la de las ramas DENTRO
+        // de cada banda, que empieza a 0,5·d de la cara (dentro de 2·d: 1,5·d).
+        // Entre bandas no hay cercos y la norma lo admite (fig. A19.6.22 B): esos
+        // tramos del perímetro exterior no cuentan, y lo paga uout,ef (abajo).
+        let peor: { cara: string; w: number; st: number } | null = null;
+        for (const cara of carasCargadas(area.position)) {
+          const w = anchoDeCara(area, cara);
+          const st = separacionEnBanda(w, inp.swLegs);
+          if (!peor || st > peor.st) peor = { cara, w, st };
+        }
+        if (peor && filas.length) {
+          stMax = peor.st;
+          checks.push(makeDetailingCheck(
+            'punz-st-max',
+            `st ≤ 1,5·d (separación de las ${inp.swLegs} ramas dentro de la banda de la cara de ${peor.w.toFixed(0)} mm)`,
+            peor.st, 1.5 * d,
+            `st = ${peor.st.toFixed(0)} mm`,
+            `1,5d = ${(1.5 * d).toFixed(0)} mm`,
+            'CE Anejo 19 §9.4.3(1)',
+          ));
+        }
+        // uout,ef (§6.4.5(4) y figura A19.6.22 B; Guía CE §6.3.7-6.3.8 y figura
+        // 6.3.2.e): sólo si hacen falta cercos. De cada banda cuenta su ancho y
+        // dos arcos a 1,5·d: no crece al alargarlas. Con bandas del ancho de la
+        // cara queda por debajo de u1, y el uout necesario está por encima de u1
+        // en cuanto vEd > vRd,c: la cruz así no resuelve nunca.
+        if (vEd > vRdc && filas.length) {
+          const uoutEf = uoutEfCruz(area, d, inp.swLegs, filas[filas.length - 1]);
+          const corto = uout > uoutEf;
+          checks.push(makeCheck(
+            'punz-uout-ef',
+            `uout,ef ≥ β·VEd/(vRd,c·d) (cercos en cruz: el perímetro eficaz no crece al alargar las bandas${corto ? '; disponer los cercos en radial o ensanchar el nudo' : ''})`,
+            uout, uoutEf,
+            `uout = ${uout.toFixed(0)} mm`,
+            `uout,ef = ${uoutEf.toFixed(0)} mm`,
+            'CE Anejo 19 §6.4.5(4), fig. A19.6.22 B',
+          ));
+        }
+      }
+      if (stMax > 0) {
+        // (9.11) con α = 90°: Asw,min·1,5/(sr·st) ≥ 0,08·√fck/fyk
+        const aRama = getBarArea(inp.swDiam);
+        const aswMin = (0.08 * Math.sqrt(inp.fck) * inp.sr * stMax) / (inp.fywk * 1.5);
+        checks.push(makeDetailingCheck(
+          'punz-asw-min',
+          `Asw,1 ≥ Asw,min (una rama, con st = ${stMax.toFixed(0)} mm)`,
+          aswMin, aRama,
+          `Ø${inp.swDiam} = ${dec(aRama, 1)} mm²`,
+          `Asw,min = ${dec(aswMin, 1)} mm²`,
+          'CE Anejo 19 §9.4.3(2) (9.11)',
+        ));
+      }
+    }
+
+    // Nota de DISPOSICIÓN (fix auditoría #134): lo que el motor no comprueba
+    // porque no pide el número de filas ni dónde va la primera.
     checks.push({
       id: 'punz-layout-note',
-      description: `Disposición a verificar a mano: perímetro exterior de cercos hasta uout−1.5d (uout=${uout.toFixed(0)} mm), 1ª fila a 0.3-0.5·d de la cara, separación tangencial ≤1.5d (en u1) / 2d (fuera), Asw,min §9.4.3`,
+      description: `Disposición a verificar a mano: perímetro exterior de cercos hasta uout − 1,5d (uout = ${uout.toFixed(0)} mm) y 1.ª fila a 0,3–0,5·d de la cara`,
       value: '',
       limit: '',
       utilization: 0,
@@ -385,6 +475,21 @@ export function calcPunching(inp: PunchingInputs): PunchingResult {
           tag: 'HIPÓTESIS',
         },
   );
+
+  // Lo que el módulo no mira y puede mandar.
+  if (inp.hasShearReinf && !conCercos) {
+    checks.push(notaAlcance('scope-losa-fina',
+      `Losa de ${inp.h.toFixed(0)} mm: con menos de 200 mm la armadura de punzonamiento no se cuenta`,
+      'CE Anejo 19 §9.3.2(1)'));
+  }
+  checks.push(notaAlcance('scope-huecos',
+    `Sin huecos a menos de 6d = ${(6 * d).toFixed(0)} mm del soporte: si los hay, u1 pierde el tramo que tapan y hay que comprobarlo aparte`,
+    'CE Anejo 19 §6.4.2(3)'));
+  if (inp.mode === 'pilar' && inp.position === 'interior') {
+    checks.push(notaAlcance('scope-integridad',
+      'Armadura inferior que atraviese el pilar interior en las dos direcciones: sin comprobar',
+      'CE Anejo 19 §9.4.1(3)'));
+  }
 
   const valid = checks.every((c) => c.status !== 'fail');
 

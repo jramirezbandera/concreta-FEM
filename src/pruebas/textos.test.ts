@@ -98,7 +98,7 @@ describe("los textos de la app no nombran software comercial ni lo interno", () 
     expect(textoApp("Apoyo de inicio: Separacion maxima entre estribos")).toBe("Apoyo de inicio: Separación máxima entre estribos");
     expect(textoApp("Armadura minima traccion; Momento resistente MRd >= Md; MEd <= MRd(N)")).toBe("Armadura mínima tracción; Momento resistente MRd ≥ Md; MEd ≤ MRd(N)");
     expect(textoApp("la fila torsion-separacion")).toBe("la fila torsion-separacion");
-    expect(textoApp("Los paños (F1, F2) no llevan franjas: sus viguetas, con «fem consultar pieza».")).toBe("Los paños (F1, F2) no llevan franjas: sus viguetas, en Resultados · Diagramas.");
+    expect(textoApp("Los paños (F1, F2) no llevan franjas: sus viguetas, con «fem consultar pieza».")).toBe("Los forjados (F1, F2) no llevan franjas: sus viguetas, en Resultados · Diagramas.");
     expect(textoApp("el micropilote de la obra no tiene su placa (armado.micropilote); «fem armar» lo propone")).toBe("el micropilote de la obra no tiene su placa; «Proponer» lo pone");
     expect(textoApp("El muro M1 no tiene armado: escríbalo en armado.muros o propóngalo con fem armar.")).not.toContain("fem");
     expect(textoApp("el cálculo une a ε_snap sus zonas (C2-b).")).toBe("el cálculo une a menos de la tolerancia de unión sus zonas.");

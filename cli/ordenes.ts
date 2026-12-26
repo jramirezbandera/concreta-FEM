@@ -160,7 +160,7 @@ const AYUDA = `fem — Concreta FEM 3D desde la línea de órdenes (docs/fem3d/a
       las fachadas que faltan bajo los faldones (lado, pie, piezas que las sujetan y m²), que recogen el viento donde no hay un forjado rígido arriba;
       sólo propone: con --escribir, las pone y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
   fem vigas-borde <proyecto.json> [--losa L]… [--ancho 0.30] [--canto <el de la losa>] [--escribir]
-      los zunchos de los bordes libres de cada losa, como «Vigas de borde» del editor (por el eje de los pilares del lado o enrasados por fuera);
+      los zunchos de los bordes libres de cada losa, como «Vigas de borde» del editor (por el eje de los pilares del lado; enrasados por fuera si no los hay o si, siendo más anchos que la viga, tienen la cara en el borde);
       sólo propone: con --escribir, los pone y reescribe el proyecto (deja el de antes en <proyecto>.json.bak)
   fem comprobar <proyecto.json> [pieza…] [--tipo pilares|vigas|viguetas|barras|losas|muros|punzonamiento|zapatas|encepados|escaleras] [--top N] [--todos] [--recalcular]
       los pilares, las vigas, las losas, su punzonamiento y las zapatas de los pilares con el armado del proyecto (armado.pilares,

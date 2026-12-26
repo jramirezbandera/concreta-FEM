@@ -23,13 +23,15 @@
 //   Guía Fomento Tablas 3.5/3.6/3.7/A-5.1 — Factores Fe, Fc/Fφ, Fr, eg_min
 //   CE Anejo 22 §6.2.5 / §6.2.6 — Flexión y cortante de la sección tubular
 
+import { FH_BROMS, roturaHorizontalBroms, type Broms } from './micropilesBroms.ts';
 import { type MicropilesInputs, type SoilLayer } from '../../data/defaults.ts';
 import {
   FACTORS_BY_APPLICATION,
-  FE_BY_EXECUTION,
+  esCamisaParcial,
+  feEjecucion,
   FR_BY_DURATION,
-  FU_BY_CONNECTION,
   FU_FLEXION,
+  unionTubo,
   MU_BY_EFFORT,
   classifyCircularHollow,
   getCorrosionRe,
@@ -56,15 +58,15 @@ const ALPHA_CC = 0.85;          // factor de larga duración del hormigón (EHE/
 const FYD_CAP_GUIA = 400;       // MPa — tope fyd para Fa,h (Guía Fomento §3.6.2)
 
 export interface SegmentResult {
-  /** Profundidad absoluta del centroide (m, positiva hacia abajo). */
+  /** Profundidad absoluta del FONDO del tramo (m, positiva hacia abajo). */
   zAbs: number;
-  /** Profundidad relativa al cabezal del micropilote (m). */
+  /** Profundidad del fondo relativa al cabezal del micropilote (m). */
   zFromTop: number;
   /** Espesor del segmento (m). */
   dz: number;
   /** Estrato activo en este segmento (1..N). */
   layerIndex: number;
-  /** Tensión vertical efectiva σv' (kPa). */
+  /** Tensión vertical efectiva σv' (kPa) en el punto medio. */
   sigmaVeff: number;
   /** Tensión horizontal efectiva σh' (kPa) tras aporte de inyección. */
   sigmaHeff: number;
@@ -83,8 +85,8 @@ export interface SegmentResult {
  * los lee de aquí en vez de repetir las fórmulas (y equivocarse aparte).
  */
 export interface MicropilesDetalle {
-  /** Factores de la Guía: Fc y Fφ (Tabla 3.5), Fr (3.7), Fe (3.6), Fu (3.6/3.7). */
-  Fc: number; Fphi: number; Fr: number; Fe: number; Fu: number;
+  /** Factores de la Guía: Fc y Fφ, Fr, Fe (Tabla 3.5) y la unión del tubo en compresión, Fu,c (3.4), y en tracción, Fu,t (3.7). */
+  Fc: number; Fphi: number; Fr: number; Fe: number; Fu: number; FuT: number;
   /** N/mm²: fcd = fck/1,5; fyd con el tope de 400 de la Guía; fyd sin tope (tracción). */
   fcd: number; fyd: number; fydRaw: number;
   /** mm: Ø exterior del tubo tras perder re por cada cara. */
@@ -95,10 +97,15 @@ export interface MicropilesDetalle {
   Npl: number; NplR: number;
   /** mm: recubrimiento mínimo de la Tabla 2.3. */
   rMin: number;
-  /** Empujes: E0/EL, f (Tabla 3.8), me (Tabla 3.9), Md + Vd·(Lℓ + Lef), MEd, Npl del tubo, n, ρ y MN,Rd. */
-  E0EL: number; f: number; me: number; MEdRaw: number; MEd: number; NplTubo: number; n: number; rho: number; MNRd: number;
+  /** Empujes: E0/EL, f (Tabla 3.8), me (Tabla 3.9), Md + Vd·(Lℓ + Lef), eso por me,
+   *  si manda la sección de cabeza (Md + Vd·Lℓ), MEd (el mayor), Npl del tubo, n, ρ y MN,Rd. */
+  E0EL: number; f: number; me: number; MEdRaw: number; MEdEmpotramiento: number; mandaCabeza: boolean; MEd: number; NplTubo: number; n: number; rho: number; MNRd: number;
   /** Lℓ: tramo libre sobre rasante (m), 0 con la cabeza enterrada; Fu,f de la unión (Guía A-4.1). */
   Llibre: number; FuF: number;
+  /** Fondo de la camisa perdida bajo rasante (m): hasta ahí no hay fuste; null sin camisa. */
+  zCamisa: number | null;
+  /** Rotura horizontal del terreno (Guía §3.5, Broms); null sin cortante en cabeza. */
+  broms: Broms | null;
   /** Arranque: μ, peso del bulbo (kN) y la curva μ·Rfc(z) + W(z)/1,2 por segmento (null en compresión). */
   mu: number; pesoBulbo: number; arranque: number[] | null;
 }
@@ -110,7 +117,7 @@ export interface MicropilesResult {
   // Geometría
   length: number;                   // m — L bajo cabezal
   nSegments: number;
-  segmentLength: number;            // m — dz
+  segmentLength: number;            // m — dz máximo (se corta en cada cambio de estrato)
   segments: SegmentResult[];
 
   // Hundimiento por fuste
@@ -160,7 +167,8 @@ export interface MicropilesResult {
 
   // Asientos estimados (mm)
   settlementGranular: number;
-  settlementCohesive: number;
+  /** null sin qc: la Guía no da otra vía. */
+  settlementCohesive: number | null;
 
   // Disposición en planta (Guía Fomento Fig. 3.6 + §3.10 + Tabla 3.10).
   // Concreta calcula un solo pilote; estos números son orientativos para
@@ -187,7 +195,7 @@ function invalid(error: string): MicropilesResult {
     he: 0, hp: 0, bc: 0, t_chapa: 0, eg: 0, eg_min: 0,
     Le: 0, Lef: 0, Mpl_rd: 0, Vpl_rd: 0, im: 0, iv: 0,
     sectionClass: 4,            // sin cálculo: conservador (no plastificación)
-    settlementGranular: 0, settlementCohesive: 0,
+    settlementGranular: 0, settlementCohesive: null,
     spacingMin: 0, spacingMaxRec: 0, spacingForNoGroup: 0,
     checks: [],
   };
@@ -219,6 +227,12 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
   }
   if (inp.drillDiameter <= 0) return invalid('Diámetro de perforación debe ser > 0.');
   if (inp.designLoad < 0)     return invalid('Carga Nc,d no puede ser negativa.');
+  // Momento y cortante en cabeza son magnitudes, como en el formulario: con
+  // signo, MEd = Md + Vd·(Lℓ + Lef) podía restarlos o salir negativo y dar
+  // «cumple» (auditoría 2026-12, hallazgo 07). Si algún día se admite el signo,
+  // habrá que definir cómo se combinan y tomar la envolvente.
+  if (inp.baseMoment < 0) return invalid('El momento en cabeza Md no puede ser negativo: introduce su valor absoluto.');
+  if (inp.baseShear < 0)  return invalid('El cortante en cabeza Vd no puede ser negativo: introduce su valor absoluto.');
   for (const layer of soil) {
     if (layer.thickness <= 0) return invalid(`Estrato ${layer.id}: espesor debe ser > 0.`);
     if (layer.gamma <= 0)     return invalid(`Estrato ${layer.id}: γ debe ser > 0.`);
@@ -260,8 +274,8 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
   const { Fc, Fphi } = FACTORS_BY_APPLICATION[inp.application];
   const Fcu = 0.9 * Fc;
   const Fr  = FR_BY_DURATION[inp.duration];
-  const Fe  = FE_BY_EXECUTION[inp.execution];
-  const Fu  = FU_BY_CONNECTION[inp.connection];
+  const Fe  = feEjecucion(inp.execution, inp.waterTableDepth, inp.toeDepth, esCamisaParcial(inp));
+  const { fuC: Fu, fuT: FuT } = unionTubo(inp.connection);   // Tablas 3.4 y 3.7
   const re  = getCorrosionRe(inp.corrosionEnv, inp.designLifeYears);   // mm (Tabla 2.4)
   // pi sólo en IR/IRS con registro de presiones (Guía §3.6.2); con IU o sin
   // registro, 0. Antes se sumaba siempre, a cualquier profundidad.
@@ -272,8 +286,13 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
   // RASANTE, incluyendo la sobrecarga del terreno entre rasante y cabeza
   // (antes σv arrancaba en 0 EN LA CABEZA, réplica del Excel — conservador
   // pero distorsionaba σh'/Rfc por estrato y mezclaba referencias con u, que
-  // sí parte del NF real; fix auditoría #47). Cada segmento usa las
-  // propiedades del estrato en su FONDO (z = i·dz, no en el centroide).
+  // sí parte del NF real; fix auditoría #47).
+  //
+  // Los tramos de L/50 se cortan además en los cambios de estrato, en la
+  // rasante, en el NF y a los 5 m de la presión de inyección: cada uno queda en
+  // un solo terreno y toma las tensiones de su punto medio. Hasta el 2026-12-25
+  // tomaba el estrato y las tensiones de su fondo, que daba hasta un 11 % de más
+  // (auditoría de la 261223.1).
   const segments: SegmentResult[] = [];
   let RfcTheoreticalAcc = 0;
   let RfcEmpiricalAcc   = 0;
@@ -290,39 +309,42 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
     }
   }
 
-  for (let i = 0; i < N_SEGMENTS; i++) {
-    const zBotSeg = (i + 1) * dz;             // profundidad desde la cabeza
-    const zBotAbs = zHeadAbs + zBotSeg;       // profundidad absoluta desde rasante
-    const { layer, index } = findLayerAt(soil, zBotAbs);
+  // Camisa perdida: la Guía da fuste nulo en el tramo encamisado (§3.3.2.1 y
+  // §3.4.2.1). Sin longitud declarada se supone encamisado entero.
+  const zCamisa = inp.execution !== 'casing-lost' ? null
+    : (inp.casingLength ?? 0) > 0 ? Math.min(inp.toeDepth, zHeadAbs + inp.casingLength!)
+      : inp.toeDepth;
 
-    // Fracción del segmento que está BAJO LA RASANTE. Con la cabeza sobre el
-    // terreno (topDepth < 0) el tramo libre está al aire: ni pesa como
-    // terreno en σv ni tiene fuste que rozar. Antes se integraba la L entera
-    // con las propiedades del primer estrato y un pilote que asomaba 1,5 m
-    // ganaba un 18 % de Rfc que no existe (cabeza −1,5, apoyo 12: 239,7 kN
-    // en vez de 202,7). El pandeo ya trataba ese tramo como libre.
-    const enTerreno = Math.min(1, Math.max(0, zBotAbs / dz));
+  const cortes = [0, inp.waterTableDepth, Z_MIN_PRESION_INYECCION, zCamisa ?? 0];
+  for (let k = 0, base = 0; k < soil.length; k++) cortes.push(base += soil[k].thickness);
+  const nudos = [
+    ...Array.from({ length: N_SEGMENTS + 1 }, (_, i) => zHeadAbs + i * dz),
+    ...cortes.filter((z) => z > zHeadAbs && z < inp.toeDepth),
+  ].sort((a, b) => a - b).filter((z, i, v) => i === 0 || z - v[i - 1] > 1e-6);
 
-    // σv total: integra con γ del estrato, sólo lo que es terreno.
-    sigmaV += layer.gamma * dz * enTerreno;
+  for (let i = 1; i < nudos.length; i++) {
+    const zBotAbs = nudos[i];                 // profundidad absoluta desde rasante
+    const h       = zBotAbs - nudos[i - 1];   // espesor del tramo
+    const zMed    = zBotAbs - h / 2;
+    const { layer, index } = findLayerAt(soil, zMed);
 
-    // u = γw · max(0, zBot − zWater). Si NF está sobre la cabeza
-    // (zWaterHead ≤ 0), todo el fuste está bajo agua desde el primer
-    // segmento. Si NF está bajo el apoyo, u=0 siempre. Esto fija el bug del
-    // contador anterior, que sobre-estimaba u en (γw·dz − γw·(zBot−zWater))
-    // y, peor, para NF sobre cabeza nunca incrementaba el contador.
-    const u        = GAMMA_W * Math.max(0, zBotSeg - zWaterHead);
-    const sigmaVe  = Math.max(0, sigmaV - u);
+    // Con la cabeza sobre el terreno (topDepth < 0) el tramo libre está al
+    // aire: ni pesa como terreno en σv ni tiene fuste que rozar.
+    const enTerreno = zMed > 0;
+    const roza = enTerreno && (zCamisa === null || zMed > zCamisa);
+
+    // σv total en el punto medio del tramo; al salir se completa hasta su fondo.
+    const dSigma   = enTerreno ? layer.gamma * h : 0;
+    const u        = GAMMA_W * Math.max(0, zMed - inp.waterTableDepth);
+    const sigmaVe  = Math.max(0, sigmaV + dSigma / 2 - u);
+    sigmaV += dSigma;
 
     // σ′H = k0·σ′v + pi/3 (Guía §3.6.2), con pi sólo en la parte del fuste a
-    // z ≥ 5 m bajo rasante; el segmento que cruza los 5 m la toma a prorrata.
-    // Hasta el 2026-11-14 se sumaba en todo el fuste: +7,7 % de Rfc en el
-    // caso por defecto.
+    // z ≥ 5 m bajo rasante.
     const phi      = layer.phi;
     const phiRad   = (phi * Math.PI) / 180;
     const K0       = Math.max(0, 1 - Math.sin(phiRad));
-    const bajo5m   = Math.min(1, Math.max(0, (zBotAbs - Z_MIN_PRESION_INYECCION) / dz));
-    const sigmaHe  = sigmaVe * K0 + (pInj / 3) * bajo5m;
+    const sigmaHe  = sigmaVe * K0 + (zMed > Z_MIN_PRESION_INYECCION ? pInj / 3 : 0);
 
     // Fricción muro-terreno: δ = 2/3 · φ (Guía cap. 3.4)
     const delta    = (2 / 3) * phi;
@@ -343,21 +365,21 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
     if (layer.type === 'cohesive' && layer.su > 0) {
       rfcTheo = Math.min(rfcTheo, layer.su / Fcu);
     }
-    rfcTheo = enTerreno > 0 ? Math.max(0, rfcTheo) : 0;
+    rfcTheo = roza ? Math.max(0, rfcTheo) : 0;
 
     // rfc empírica (kN/m²) — rflim en MPa → 1000 kN/m²
-    const rfcEmp = enTerreno > 0 ? Math.max(0, (layer.rflim * 1000) / Fr) : 0;
+    const rfcEmp = roza ? Math.max(0, (layer.rflim * 1000) / Fr) : 0;
 
-    // Aporte al fuste: ΔR = rfc · dz · π · Dn, sólo del trozo enterrado
-    const dRtheo = rfcTheo * dz * enTerreno * perimeter;
-    const dRemp  = rfcEmp  * dz * enTerreno * perimeter;
+    // Aporte al fuste: ΔR = rfc · h · π · Dn
+    const dRtheo = rfcTheo * h * perimeter;
+    const dRemp  = rfcEmp  * h * perimeter;
     RfcTheoreticalAcc += dRtheo;
     RfcEmpiricalAcc   += dRemp;
 
     segments.push({
-      zAbs:     zHeadAbs + zBotSeg,
-      zFromTop: zBotSeg,
-      dz,
+      zAbs:     zBotAbs,
+      zFromTop: zBotAbs - zHeadAbs,
+      dz: h,
       layerIndex: index,
       sigmaVeff: sigmaVe,
       sigmaHeff: sigmaHe,
@@ -497,16 +519,16 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
 
   // Tracción — Guía Fomento §3.6.2 (pág. 40), fórmula oficial:
   //   Nt,Rd = (Aa · fyd) / 1,10    con   fyd = fy / γa,  γa = 1,10
-  //   Aa = (π/4) · [(de − 2·re)² − di²] · Fu,t   →   en código: As_d · Fu
+  //   Aa = (π/4) · [(de − 2·re)² − di²] · Fu,t   →   en código: As_d · FuT
   //
   // El doble /1,10 (una al fy, otra al Nt,Rd) da el efectivo /1,21 (= 1,10·1,10).
   // Esto es la NORMATIVA oficial, no una quirk del Excel — verificado vs PDF
-  // en líneas 1789-1815 de la Guía. Para Ø88,9×9 + S550 + re=0,60 + Fu=1:
+  // en líneas 1789-1815 de la Guía. Para Ø88,9×9 + S550 + re=0,60 + Fu,t=1:
   //   Tc_rd = 2092,68 · 1,00 · 551 / 1,21 / 1000 ≈ 952,95 kN  ✓
   //
-  // Fu,t (Tabla 3.7) coincide en valores con Fu compresión (Tabla 3.6):
-  // 1,0 para uniones sin pérdida; 0,5 para "resto de casos".
-  const Tc_rd = ((As_d * fyd_raw * Fu) / 1.1) / 1000;
+  // Fu,t (Tabla 3.7) no es Fu,c (Tabla 3.4): la rosca machihembrada a tope sin
+  // ensanchar transmite toda la compresión pero sólo media tracción.
+  const Tc_rd = ((As_d * fyd_raw * FuT) / 1.1) / 1000;
 
   const ic = Nc_rd > 0 ? inp.designLoad / Nc_rd : Infinity;
   const includeTension = inp.effort !== 'compression';
@@ -559,11 +581,11 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
   // Ea: módulo del acero (kN/m²).
   const Ia = (Math.PI / 64) * (Math.pow(deNet, 4) - Math.pow(di, 4)) / 1e12; // m⁴
   const Ea = E_STEEL_MPA * 1000;                                            // kN/m² (210e6)
-  // El módulo del terreno en empotramiento debe ser > 0: un valor 0/negativo
+  // El módulo del terreno a la profundidad L debe ser > 0: un valor 0/negativo
   // produciría un Le enorme en silencio. Se invalida en vez de clampar a 1
   // (fix auditoría #50).
   if ((inp.soilModulusEmbed as number) <= 0) {
-    return invalid('El módulo de balasto/terreno en empotramiento (EL) debe ser > 0.');
+    return invalid('El módulo de elasticidad del terreno a la profundidad L (EL) debe ser > 0.');
   }
   const EL = inp.soilModulusEmbed as number;
   const E0 = Math.max(0, inp.soilModulusTop);
@@ -624,11 +646,19 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
   // entre las longitudes libre … y elástica»): 0,45 con la cabeza enterrada.
   // Hasta el 2026-11-14 el brazo era sólo Lef y me salía de L/Le, la longitud
   // TOTAL, que daba casi siempre 0,85.
+  //
+  // me sólo reduce el momento «en la zona del empotramiento ficticio»: el que
+  // hay en cabeza (o a ras de terreno, si el pilote sobresale) va entero. Manda
+  // la peor de las dos secciones. Hasta el 2026-12-25 me reducía también Md: con
+  // Md = 20 kNm y Vd = 0 se comprobaban 9 (auditoría de la 261223.1, MP-1).
   const VEd = inp.baseShear;
   const Llibre = Math.max(0, -inp.topDepth);
   const MEd_raw = inp.baseMoment + VEd * (Llibre + Lef);
   const me_coef = interpolateMe(Le > 0 ? Llibre / Le : 0);
-  const MEd = MEd_raw * me_coef;
+  const MEdCabeza = inp.baseMoment + VEd * Llibre;
+  const MEdEmpotramiento = MEd_raw * me_coef;
+  const MEd = Math.max(MEdCabeza, MEdEmpotramiento);
+  const mandaCabeza = MEdCabeza > MEdEmpotramiento;
 
   // Interacción M-V: si VEd > 0.5·Vpl,rd, el momento plástico se reduce por ρ.
   // Se usa Vpl_rd real (>0 garantizado por las validaciones de geometría) en
@@ -650,14 +680,22 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
   const im = Mpl_rdm > 0 ? MEd / Mpl_rdm : (MEd > 0 ? Infinity : 0);
   const iv = Vpl_rd > 0 ? VEd / Vpl_rd : 0;
 
+  // Rotura horizontal del terreno (Guía §3.5, Broms). MB es Mc,Rd sin la reducción
+  // por el axil, como la define la Guía.
+  const broms = roturaHorizontalBroms({
+    soil, topDepth: inp.topDepth, toeDepth: inp.toeDepth, waterTableDepth: inp.waterTableDepth, Lef,
+    D: Dn, MB: Mpl_rd, Md: inp.baseMoment, Vd: VEd,
+  });
+
   // ── 7. Asientos estimados ────────────────────────────────────────────────
   // Granular: ((9·Nd/Rfc) − 2) · Dn · 1000 / 90  [mm]; 0 si Nd << Rfc
   const granRatio = RfcAdopted > 0 ? (9 * inp.designLoad) / RfcAdopted - 2 : 0;
   const settlementGranular = Math.max(0, granRatio) * Dn * 1000 / 90;
-  // Cohesivo: 0.6 · Nd / (L · Fc)  [estimación empírica sin justificación
-  // formal en la Guía Fomento]. Pendiente de revisión P1 — ver TODOS.md
-  // "Hand-calc validation Micropilotes" + "Fórmula settlementCohesive".
-  const settlementCohesive = (0.6 * inp.designLoad) / Math.max(1, L * Fc);
+  // Cohesivo (Guía §3.7.4): sN = 0,6·Nc,Ek/(L·qc). Sin la resistencia de punta qc
+  // no hay de dónde sacarlo; hasta el 2026-12-25 se dividía por Fc, que no es una
+  // tensión. Se entra con la carga de cálculo, que queda del lado seguro.
+  // kN/(m·MPa) = mm.
+  const settlementCohesive = (inp.qc ?? 0) > 0 ? (0.6 * inp.designLoad) / (L * inp.qc!) : null;
 
   // ── 7.bis Disposición en planta — Guía Fomento Fig. 3.6 + §3.10 ─────────
   // El módulo calcula un pilote individual; estas tres distancias orientan
@@ -766,12 +804,12 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
   }
 
   // Flexión y cortante (siempre presentes, aunque sean 0/0).
-  // El value de flexión es MEd = Md + Vd·Lef, no solo Md, porque ese es el
-  // momento real que se compara contra Mpl,rd en el empotramiento ficticio.
   const bendingUtil = im;
   checks.push({
     id: 'bending',
-    description: 'Flexión (MEd = (Md + Vd·(Lℓ + Lef))·me)',
+    description: mandaCabeza
+      ? `Flexión en cabeza (MEd = Md${Llibre > 0 ? ' + Vd·Lℓ' : ''})`
+      : 'Flexión (MEd = (Md + Vd·(Lℓ + Lef))·me)',
     valueNum: MEd, valueQty: 'moment',
     limitNum: Mpl_rdm, limitQty: 'moment',
     utilization: bendingUtil,
@@ -788,6 +826,20 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
     article: 'CE Anejo 22 §6.2.6 / Guía §3.7 (γa=1.10)',
   });
 
+  if (broms) {
+    const Rhd = broms.HB / FH_BROMS;
+    const u = Rhd > 0 ? VEd / Rhd : Infinity;
+    checks.push({
+      id: 'broms',
+      description: `Rotura horizontal del terreno (E${soil[broms.layerIndex].id}, cabeza libre; magnitud de referencia)`,
+      valueNum: VEd, valueQty: 'force',
+      limitNum: Rhd, limitQty: 'force',
+      utilization: u,
+      status: toStatus(u),
+      article: 'Guía §3.5, ábacos de Broms (FH = 2)',
+    });
+  }
+
   // Garganta de soldadura — neutral (no es utilización lineal)
   checks.push({
     id: 'welding-throat',
@@ -802,7 +854,8 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
   // Asiento (granular) — referencia CTE DB-SE-C (criterio servicio típico 25 mm)
   const settlementLimit = 25;
   const settlementUtil = settlementGranular / settlementLimit;
-  checks.push({
+  // Sin fuste no hay relación carga-resistencia de la que sacar un asiento.
+  if (RfcAdopted > 0) checks.push({
     id: 'settlement-granular',
     description: 'Asiento estimado (granular)',
     value: `${dec(settlementGranular, 1)} mm`,
@@ -814,20 +867,20 @@ export function calcMicropiles(inp: MicropilesInputs, soil: SoilLayer[]): Microp
 
   const accAdoptado = (s: SegmentResult) => (inp.method === 'theoretical' ? s.RfcTheoreticalAcc : s.RfcEmpiricalAcc);
   const detalle: MicropilesDetalle = {
-    Fc, Fphi, Fr, Fe, Fu,
+    Fc, Fphi, Fr, Fe, Fu, FuT,
     fcd, fyd: fyd_cap, fydRaw: fyd_raw, deNet,
     Ac: A_concrete, AcInterior: (Math.PI / 4) * di * di,
     Npl: Fc_h + Fa_h, NplR: (Fc_h + Fa_h) * R,
     rMin: minCoverRequired,
-    E0EL: E0 / EL, f: f_coef, me: me_coef, MEdRaw: MEd_raw, MEd, NplTubo: Npl_rd, n: nAx, rho, MNRd: Mpl_rdm,
-    Llibre, FuF: FU_FLEXION,
+    E0EL: E0 / EL, f: f_coef, me: me_coef, MEdRaw: MEd_raw, MEdEmpotramiento, mandaCabeza, MEd, NplTubo: Npl_rd, n: nAx, rho, MNRd: Mpl_rdm,
+    Llibre, FuF: FU_FLEXION, zCamisa, broms,
     mu, pesoBulbo: pesoHasta(L),
     arranque: includeTension ? segments.map((s) => mu * accAdoptado(s) + pesoHasta(s.zFromTop) / 1.2) : null,
   };
 
   return {
     valid: true,
-    length: L, nSegments: N_SEGMENTS, segmentLength: dz, segments,
+    length: L, nSegments: segments.length, segmentLength: dz, segments,
     RfcTheoretical, RfcEmpirical, RfcAdopted, ih, pulloutCapacity,
     dTotal, de, di, coverAdopted, re, As_y, As_d,
     Fc_h, Fa_h, R, crAdopted, crGoverning, crHypotheses, Fe, Nc_rd, Tc_rd, ic, it,

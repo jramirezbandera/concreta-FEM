@@ -945,6 +945,9 @@
         "terreno": "III",
         "mu": 2,
         "escaleras": true
+      },
+      "nieve": {
+        "zonaInvernal": 6
       }
     }
   },

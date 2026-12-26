@@ -57,6 +57,9 @@ export interface SteelBeamResult {
   rho: number;
   Mv_Rd: number;
   eta_MV: number;
+  /** kN — abolladura del alma por cortante (CE Anejo 25 §5). null si el alma no
+   *  es esbelta (hw/t ≤ 72·ε) y no hay que comprobarla. eta_V va con la menor. */
+  Vb_Rd: number | null;
   // LTB
   Mcr: number;
   lambda_LT: number;
@@ -117,6 +120,11 @@ export interface DetalleVigaAcero {
 }
 
 function toStatus(util: number): SteelCheckStatus {
+  // Un aprovechamiento negativo no existe: demanda y capacidad son magnitudes.
+  // Sale de un dato con el signo cambiado (un cortante o un momento negativo
+  // guardado o llegado por enlace) y, sin esto, «−549 %» caía en «cumple».
+  // NaN también incumple (ninguna comparación lo deja pasar).
+  if (!(util >= 0)) return 'fail';
   if (util < WARN_UTIL) return 'ok';
   if (util < 1.0) return 'warn';
   return 'fail';
@@ -174,7 +182,7 @@ function invalidResult(
     detalle,
     sectionClass,
     Mc_Rd: 0, eta_M: 0,
-    Av: 0, Vc_Rd: 0, eta_V: 0,
+    Av: 0, Vc_Rd: 0, Vb_Rd: null, eta_V: 0,
     VEd_interaction: 0, rho: 0, Mv_Rd: 0, eta_MV: 0,
     Mcr: 0, lambda_LT: 0, chi_LT: 0, Mb_Rd: 0, eta_LTB: 0,
     delta_max: 0, delta_adm: 0, eta_delta: 0, luzLimites: 'L',
@@ -283,7 +291,12 @@ export function calcSteelBeam(inp: SteelBeamInputs): SteelBeamResult {
   //    de almas para 2UPN). Para I es la fórmula histórica movida verbatim.
   const Av = section.shearAreaZ();
   const Vc_Rd = (Av * (fy / Math.sqrt(3))) / γM0 / 1000;   // kN
-  const eta_V = Vc_Rd > 0 ? inp.VEd / Vc_Rd : Infinity;
+  // Alma esbelta: la abolladura por cortante puede mandar sobre Vc,Rd. Hasta la
+  // auditoría del 2026-12-25 no se miraba: un RHS 300×100×3 en S355 daba 343 kN
+  // donde el alma abolla con 205.
+  const Vb_Rd = abolladuraPorCortante(section, fy);
+  const V_Rd = Vb_Rd === null ? Vc_Rd : Math.min(Vc_Rd, Vb_Rd);
+  const eta_V = V_Rd > 0 ? inp.VEd / V_Rd : Infinity;
 
   // 8. M-V interaction (CE Anejo 22 §6.2.8)
   // VEd_interaction is the shear at the critical M section (beam-type specific).
@@ -293,8 +306,10 @@ export function calcSteelBeam(inp: SteelBeamInputs): SteelBeamResult {
   let rho = 0;
   let Mv_Rd = Mc_Rd;
 
-  if (VEd_interaction / Vc_Rd > 0.5) {
-    rho = Math.pow(2 * VEd_interaction / Vc_Rd - 1, 2);
+  // Con el alma esbelta, el cortante de referencia es Vb,Rd (CE Anejo 25 §7.1):
+  // quita la misma parte de momento del alma, (2·VEd/Vb,Rd − 1)².
+  if (VEd_interaction / V_Rd > 0.5) {
+    rho = Math.min(1, Math.pow(2 * VEd_interaction / V_Rd - 1, 2));
     const hw = section.h - 2 * section.tf;
     if (section.kind === 'I') {
       if (sectionClass <= 2) {
@@ -319,8 +334,11 @@ export function calcSteelBeam(inp: SteelBeamInputs): SteelBeamResult {
         Mv_Rd = Math.min(Mc_Rd, (Wpl_y_red * fy) / γM0 / 1e6);
       } else {
         // Clase 3: primera plastificación del alma en la fibra extrema
-        // (las almas de un tubo llegan a ±h/2) con (1−ρ)·fy.
-        Mv_Rd = (1 - rho) * Mc_Rd;
+        // (las almas de un tubo llegan a ±h/2) con (1−ρ)·fy. O las alas solas,
+        // sin las esquinas, con el alma entera para el cortante: por debajo de
+        // Mf,Rd no hay interacción (CE Anejo 25 §7.1(1)).
+        const Mf_Rd = ((section.b - 2 * section.tw) * section.tf * (section.h - section.tf) * fy) / γM0 / 1e6;
+        Mv_Rd = Math.max((1 - rho) * Mc_Rd, Math.min(Mc_Rd, Mf_Rd));
       }
     } else {
       // CHS: área de cortante distribuida — reducción global (1−ρ)·Mc,Rd
@@ -390,6 +408,19 @@ export function calcSteelBeam(inp: SteelBeamInputs): SteelBeamResult {
     ),
   );
 
+  if (Vb_Rd !== null) {
+    checks.push(
+      makeCheckQty(
+        'shear-buckling',
+        'Abolladura del alma por cortante Vb,Rd (CE Anejo 25 §5.2)',
+        inp.VEd,
+        Vb_Rd,
+        'force',
+        'CE Anejo 22 §6.2.6(6) y Anejo 25 §5.2 — Alma esbelta (hw/t > 72·ε) sin rigidizadores',
+      ),
+    );
+  }
+
   // For ss beam type VEd_interaction=0 — skip M-V row (would always show 0%, duplicate bending).
   // For cantilever/fp/ff the critical section has significant shear — show the check.
   if (VEd_interaction > 0) {
@@ -422,6 +453,37 @@ export function calcSteelBeam(inp: SteelBeamInputs): SteelBeamResult {
     );
   }
 
+  // Con momentos en los apoyos, junto a ellos se comprime el ala inferior, que
+  // el forjado no sujeta. Una Lcr menor que la natural sólo vale si también esa
+  // ala está arriostrada, y el módulo no lo puede saber.
+  if (inp.beamType !== 'ss' && section.kind === 'I' && inp.Lcr < lcrNatural - 1) {
+    checks.push(
+      checkNeutral(
+        'lcr-ala-inferior',
+        `Lcr (${dec((inp.Lcr / 1000), 2)} m) vale si el arriostramiento sujeta también el ala inferior, comprimida junto al empotramiento`,
+        'REVISAR',
+        'CE Anejo 22 §6.3.2 — Pandeo lateral torsional',
+      ),
+    );
+  }
+
+  // Apoyo simple de extremo: el alma sin rigidizador recibe la reacción como
+  // carga concentrada (CE Anejo 25 §6). El módulo no pide la entrega; dice la que
+  // hace falta.
+  if ((inp.beamType === 'ss' || inp.beamType === 'fp') && section.kind === 'I' && inp.VEd > 0) {
+    const ss = entregaSinRigidizador(section, fy, inp.VEd);
+    checks.push(
+      checkNeutral(
+        'apoyo-extremo',
+        ss === null
+          ? `Apoyo de extremo: el alma no resiste la reacción de ${dec(inp.VEd, 0)} kN sin rigidizador; hay que disponerlo y calcularlo`
+          : `Apoyo de extremo sin rigidizador: válido con una entrega de ${ss} mm o más; con menos, disponer rigidizador`,
+        'ALCANCE',
+        'CE Anejo 25 §6 — Resistencia a cargas transversales',
+      ),
+    );
+  }
+
   // Cita el método realmente implementado: caso laminados de EC3/CE Anejo 22
   // §6.3.2.3 (λLT,0=0.4, β=0.75, curvas Tabla 6.5), no el método general del
   // CTE DB-SE-A §6.3.2 (λLT,0=0.2, β=1), que daría χLT menores (auditoría #73).
@@ -444,7 +506,7 @@ export function calcSteelBeam(inp: SteelBeamInputs): SteelBeamResult {
       delta_adm,
       `${dec(delta_max, 1)} mm`,
       `${luzLimites}/${inp.deflLimit} = ${dec(delta_adm, 1)} mm`,
-      `CTE DB-SE §4.3.3 — Estados límite de servicio. Flechas${luzLimites === '2L' ? '; voladizo: luz 2L (4.3.3.1(4))' : ''}`,
+      articuloFlecha(luzLimites),
     ),
   );
 
@@ -472,7 +534,7 @@ export function calcSteelBeam(inp: SteelBeamInputs): SteelBeamResult {
     section,
     sectionClass,
     Mc_Rd, eta_M,
-    Av, Vc_Rd, eta_V,
+    Av, Vc_Rd, Vb_Rd, eta_V,
     VEd_interaction, rho, Mv_Rd, eta_MV,
     Mcr, lambda_LT, chi_LT, Mb_Rd, eta_LTB,
     delta_max, delta_adm, eta_delta, luzLimites,
@@ -490,6 +552,56 @@ export function calcSteelBeam(inp: SteelBeamInputs): SteelBeamResult {
       chiNecesario: (inp.MEd * γM1 * 1e6) / (W_bend * fy),
     },
   };
+}
+
+/**
+ * Abolladura de las almas por cortante, sin rigidizadores (CE Anejo 25 §5.2 y
+ * §5.3), en kN; null si hw/t ≤ 72·ε (Anejo 22, ec. 6.22). Con η = 1, que la nota
+ * del 6.2.6(6) da como valor conservador, y sin contar las alas.
+ */
+export function abolladuraPorCortante(section: ColumnBeamSection, fy: number): number | null {
+  if (section.kind === 'CHS') return null;
+  const ε = Math.sqrt(235 / fy);
+  const hw = section.h - 2 * section.tf;
+  const esb = hw / section.tw;
+  if (!(esb > 72 * ε)) return null;
+  const lambda_w = esb / (86.4 * ε);
+  const chi_w = Math.min(1, 0.83 / lambda_w);
+  const almas = section.kind === 'I' ? 1 : 2;
+  return (almas * chi_w * fy * hw * section.tw) / (Math.sqrt(3) * γM1) / 1000;
+}
+
+/**
+ * Resistencia del alma a la reacción en un apoyo de extremo, kN: tipo (c) de la
+ * figura A25.6.1, sin vuelo tras el apoyo (c = 0) y con el mismo fy en alas y alma.
+ */
+export function resistenciaApoyoExtremo(section: ColumnBeamSection, fy: number, ss: number): number {
+  const { b, tf, tw } = section;
+  const hw = section.h - 2 * tf;
+  const kF = Math.min(6, 2 + (6 * ss) / hw);
+  const Fcr = (0.9 * kF * E * tw ** 3) / hw;
+  const m1 = b / tw;
+  const le = Math.min((kF * E * tw ** 2) / (2 * fy * hw), ss);
+  const ancho = (m2: number) => Math.min(
+    ss + 2 * tf * (1 + Math.sqrt(m1 + m2)),
+    le + tf * Math.sqrt(m1 / 2 + (le / tf) ** 2 + m2),
+    le + tf * Math.sqrt(m1 + m2),
+  );
+  const esbeltez = (l: number) => Math.sqrt((l * tw * fy) / Fcr);
+  // m2 sólo cuenta si λ̄F > 0,5.
+  let ly = ancho(0.02 * (hw / tf) ** 2);
+  if (esbeltez(ly) <= 0.5) ly = ancho(0);
+  return (Math.min(1, 0.5 / esbeltez(ly)) * ly * tw * fy) / γM1 / 1000;
+}
+
+/** Entrega mínima (múltiplo de 10 mm, desde 50) con la que el alma resiste R sin
+ *  rigidizador; null si no le basta ni una entrega igual al canto del alma. */
+export function entregaSinRigidizador(section: ColumnBeamSection, fy: number, R: number): number | null {
+  const hw = section.h - 2 * section.tf;
+  for (let ss = 50; ss <= hw; ss += 10) {
+    if (resistenciaApoyoExtremo(section, fy, ss) >= R) return ss;
+  }
+  return null;
 }
 
 /**
@@ -551,6 +663,11 @@ export function lcrLimiteVuelco(inp: SteelBeamInputs): number | null {
  */
 export function luzDeLimites(beamType: BeamType): 'L' | '2L' {
   return beamType === 'cantilever' ? '2L' : 'L';
+}
+
+/** Referencia de la fila de flecha, con la luz que se ha usado. */
+export function articuloFlecha(luz: 'L' | '2L'): string {
+  return `CTE DB-SE §4.3.3 — Estados límite de servicio. Flechas${luz === '2L' ? '; voladizo: luz 2L (4.3.3.1(4))' : ''}`;
 }
 
 // ── Leyes de la viga, para dibujarlas ───────────────────────────────────────

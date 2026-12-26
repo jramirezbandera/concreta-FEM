@@ -10,12 +10,12 @@
  * perímetros dentro de 2d, los anclajes, las cuantías y la parrilla superior si hay despegue. Toma un
  * juego de esfuerzos y un γ global; lo que le falta va aquí:
  *
- *  - **Tres llamadas por terna,** cada una con sus filas (las demás se tiran): una con la carga
- *    característica de una combinación GEO o GEO-SIS para el terreno (presión y vuelco); otra con la
- *    misma y su H, para el deslizamiento; y una con la de cálculo de una combinación de ELU (ELU-PT,
- *    ELU-ACC, ELU-SIS) para el armado, sin mayorar (γ = 1). La presión y el armado van sin H: su
- *    momento en la cara inferior (H·h) ya está en la carga con su dirección (el módulo, que no la
- *    conoce, pondría todo |H| en una sola).
+ *  - **Dos llamadas por terna,** cada una con sus filas (las demás se tiran): una con la carga
+ *    característica de una combinación GEO o GEO-SIS para el terreno (presión, vuelco y, con la H de la
+ *    combinación, el deslizamiento: `filaDeslizamiento`); y una con la de cálculo de una combinación de
+ *    ELU (ELU-PT, ELU-ACC, ELU-SIS) para el armado, sin mayorar (γ = 1). Las dos van sin cortante: su
+ *    momento en la cara inferior (H·h) ya está en la carga con su sentido, y el módulo, que no lo
+ *    conoce, probaría los dos.
  *  - **La posición.** El módulo tiene el lindero de una medianera en x = −B/2 y la esquina en (−B/2,
  *    −L/2). Una zapata con otros linderos se le da girada o reflejada para que caigan ahí (con un
  *    lindero según y, con x e y cambiados), y sus filas vuelven a los ejes de la zapata.
@@ -41,7 +41,10 @@ import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calcu
 import { DATOS_ARMADO, tipoZapata, type DatosArmado, type ParrillaZapata, type Zapata } from "../armado.ts";
 import type { CargaZapata, DemandasZapata, EscalarCombinado } from "../demandas/zapatas.ts";
 import { limiteDe, valorDe } from "../cifras.ts";
-import { deslizamientoGiro, filasTerrenoSituacion } from "../terrenoSituacion.ts";
+import { deslizamientoGiro, filaDeslizamiento, filasTerrenoSituacion } from "../terrenoSituacion.ts";
+import { dentroDeZapata, type CargasCentradora, type DentroZapata, type EsfuerzoCentradora } from "../dentroZapata.ts";
+
+export type { EsfuerzoCentradora } from "../dentroZapata.ts";
 
 /** Una viga centradora que se separa más que esto (grados) de la perpendicular al lindero no se le da al módulo. */
 export const ANGULO_CENTRADORA = 15;
@@ -130,18 +133,13 @@ export interface CentradoraZapata {
   inferiorSismo?: EsfuerzoCentradora;
   cpSuperior?: EsfuerzoCentradora;
   cpInferior?: EsfuerzoCentradora;
+  /** Los mayores dentro de la zapata, entre la cara del pilar y la suya (`dentroZapata.ts`): los del arranque de la viga. */
+  dentro?: DentroZapata;
   /**
    * La descarga al pilar interior por combinación, kN: [mínima, máxima]; positiva lo levanta, negativa
    * lo carga. `geo`, con acciones características (el terreno); `elu`, de cálculo (el armado).
    */
   descarga?: { geo: Record<string, [number, number]>; elu: Record<string, [number, number]> };
-}
-
-/** El cortante (kN, constante entre zapatas) y el momento en la cara interior de la zapata (kN·m) de una viga centradora. */
-export interface EsfuerzoCentradora {
-  Vd: number;
-  Md: number;
-  comb: string;
 }
 
 /** El otro pilar de una viga centradora: su eje en planta, m. */
@@ -299,7 +297,8 @@ export function entradaBase(D: DemandasZapata, z: ZapataCompleta, d: DatosZapata
     N: 0,
     Mx: 0,
     My: 0,
-    H: 0,
+    Hx: 0,
+    Hy: 0,
     fck: d.fck,
     fyk: d.fyk,
     phi_x: inf.x.diametro,
@@ -416,6 +415,11 @@ export function fuerzasOblicuas(m: { N: number; Mx: number; My: number }, ex0: n
  * zapata no se le puede dar al módulo (sus pendientes lo dicen).
  */
 export function descargasPorCaso(D: DemandasZapata, z: ZapataCompleta, d: DatosZapata, otros: readonly OtroPilar[]): Map<string, Float64Array> | null {
+  return equilibrioPorCaso(D, z, d, otros)?.descargas ?? null;
+}
+
+/** El equilibrio de la zapata con sus vigas centradoras por caso base: lo que descarga cada una en su pilar interior y, para lo que lleva dentro de la zapata, la reacción del terreno y los momentos del pilar que toma cada eje del módulo. */
+function equilibrioPorCaso(D: DemandasZapata, z: ZapataCompleta, d: DatosZapata, otros: readonly OtroPilar[]): { descargas: Map<string, Float64Array>; R: Float64Array; momento: { x: Float64Array; y: Float64Array } } | null {
   if (!D.porCaso || D.cx <= 0 || D.cy <= 0) return null;
   const o = orientacion(z);
   const cen = centradorasDe(D, z, o, otros);
@@ -432,21 +436,25 @@ export function descargasPorCaso(D: DemandasZapata, z: ZapataCompleta, d: DatosZ
   const de = (k: "x" | "y") => cen.lista.find((y) => (o.cambia ? (k === "x" ? "y" : "x") : k) === y.direccion);
   const [px, py] = [vigas.x ? de("x") : undefined, vigas.y ? de("y") : undefined];
   const [dx, dy] = [px ? new Float64Array(nb) : null, py ? new Float64Array(nb) : null];
+  const reaccion = new Float64Array(nb);
+  const momento = { x: new Float64Array(nb), y: new Float64Array(nb) };
   for (let k = 0; k < nb; k++) {
     const m = cargaModulo({ comb: "", situacion: "GEO", Hx: v[6 * k]!, Hy: v[6 * k + 1]!, N: v[6 * k + 2]!, Mx: v[6 * k + 3]!, My: v[6 * k + 4]! }, o);
     const ob = fuerzasOblicuas(m, ex0, ey0, { ...(vigas.x ? { x: luzX } : {}), ...(vigas.y ? { y: luzY } : {}) }, cen.desvios);
     if (ob) {
       if (dx) dx[k] = ob.a;
       if (dy) dy[k] = ob.b;
+      [reaccion[k], momento.x[k], momento.y[k]] = [m.N + ob.a + ob.b, ob.My, ob.Mx];
       continue;
     }
     const R = (m.N - (vigas.x ? m.My / luzX : 0) - (vigas.y ? m.Mx / luzY : 0)) / den;
     if (dx) dx[k] = (R * ex0 - m.My) / luzX;
     if (dy) dy[k] = (R * ey0 - m.Mx) / luzY;
+    [reaccion[k], momento.x[k], momento.y[k]] = [R, m.My, m.Mx];
   }
   if (px && dx) r.set(px.pilar, dx);
   if (py && dy) r.set(py.pilar, dy);
-  return r;
+  return { descargas: r, R: reaccion, momento };
 }
 
 const reducidas = new WeakMap<object, Map<string, { geo: CargaZapata[]; elu: CargaZapata[] }>>();
@@ -476,7 +484,7 @@ interface Terreno {
 const terrenos = new WeakMap<DemandasZapata, Map<string, Map<string, Terreno>>>();
 const PARRILLAS = new Set(["phi_x", "s_x", "phi_y", "s_y", "supLleva", "phi_sup_x", "s_sup_x", "phi_sup_y", "s_sup_y"]);
 /** Lo que cambia de una llamada del terreno a otra con la misma zapata: la terna y la tensión admisible. */
-const VARIAN = new Set(["sigma_adm", "N", "Mx", "My", "H"]);
+const VARIAN = new Set(["sigma_adm", "N", "Mx", "My"]);
 const texto = (v: unknown) => (typeof v === "number" && Object.is(v, -0) ? "-0" : String(v));
 /** La zapata, sin sus parrillas: todo lo de la entrada salvo lo que cambia de una terna a otra. */
 const claveZapata = (inp: IsolatedFootingInputs): string => {
@@ -484,7 +492,7 @@ const claveZapata = (inp: IsolatedFootingInputs): string => {
   for (const [c, v] of Object.entries(inp)) if (!PARRILLAS.has(c) && !VARIAN.has(c)) k += `${c}=${texto(v)};`;
   return k;
 };
-const claveTerna = (inp: IsolatedFootingInputs): string => `${texto(inp.sigma_adm)}|${texto(inp.N)}|${texto(inp.Mx)}|${texto(inp.My)}|${texto(inp.H)}`;
+const claveTerna = (inp: IsolatedFootingInputs): string => `${texto(inp.sigma_adm)}|${texto(inp.N)}|${texto(inp.Mx)}|${texto(inp.My)}`;
 /** Las parrillas no hacen que el módulo la rechace (`calcIsolatedFooting`: sus diámetros, separaciones y cantos útiles). */
 const parrillasValidas = (inp: IsolatedFootingInputs): boolean =>
   inp.phi_x > 0 && inp.phi_y > 0 && inp.s_x > 0 && inp.s_y > 0 && (!inp.supLleva || (inp.phi_sup_x > 0 && inp.phi_sup_y > 0 && inp.s_sup_x > 0 && inp.s_sup_y > 0)) && inp.h * 1000 - inp.cover - inp.phi_x / 2 > 0 && inp.h * 1000 - inp.cover - inp.phi_x - inp.phi_y / 2 > 0;
@@ -613,7 +621,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     if (!(m.N > N_MINIMO)) return void (tira = !tira || m.N < tira.N ? { N: m.N, comb: c.comb } : tira);
     if (d.tensionAdmisible === undefined) return void pendiente("sin la tensión admisible del terreno (obra.terreno.tensionAdmisible), la presión, el vuelco y el deslizamiento no se comprueban");
     const sigma = c.situacion === "GEO-SIS" ? (d.tensionAdmisibleSismo ?? d.tensionAdmisible) : d.tensionAdmisible;
-    const inp = { ...e0, sigma_adm: sigma, N: m.N, Mx: m.Mx, My: m.My, H: 0 };
+    const inp = { ...e0, sigma_adm: sigma, N: m.N, Mx: m.Mx, My: m.My };
     const r = delTerreno(inp, c.comb, (id) => FILAS_TERRENO.has(id));
     if (!r) return;
     // R5 (F14): el vuelco con los coeficientes de su situación
@@ -629,9 +637,8 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
       tomar([{ id: FILA_GIRO, description: "Deslizamiento con el par alrededor de la vertical (rozamiento de la base)", value: g.valor, limit: g.limite, utilization: u, status: Number.isFinite(u) ? toStatus(u) : "fail", article: "CTE DB-SE-C 4.2.2.1.2 (tabla 2.1)" }], () => true, c.comb, { grupo: "geo", i }, inp);
     }
     if (parado || !(m.H > 0)) return;
-    const rd = delTerreno({ ...inp, H: m.H }, c.comb, (id) => id === FILA_DESLIZAMIENTO);
     // R5 (F14): γR de su situación
-    if (rd) tomar(filasTerrenoSituacion(rd.checks, c.situacion), (id) => id === FILA_DESLIZAMIENTO, c.comb, { grupo: "geo", i }, { ...inp, H: m.H });
+    tomar(filasTerrenoSituacion([filaDeslizamiento(m.H, r.Rd)], c.situacion), (id) => id === FILA_DESLIZAMIENTO, c.comb, { grupo: "geo", i }, inp);
   };
   const armado = (c: CargaZapata, i: number) => {
     const m = delModulo(c);
@@ -639,7 +646,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
       for (const y of cen.lista) y.incompleta ??= `en ${c.comb} el pilar tira de la zapata (N = ${m.N.toFixed(1).replace(".", ",")} kN) y los esfuerzos de la viga en esa combinación no se conocen`;
       return void (tira = !tira || m.N < tira.N ? { N: m.N, comb: c.comb } : tira);
     }
-    const inp = { ...e0, loadsAreFactored: true, N: m.N, Mx: m.Mx, My: m.My, H: 0 };
+    const inp = { ...e0, loadsAreFactored: true, N: m.N, Mx: m.Mx, My: m.My };
     const r = llamar(inp, c.comb);
     if (!r) {
       for (const y of cen.lista) y.incompleta ??= `el módulo de zapatas no admite la combinación ${c.comb} y los esfuerzos de la viga en ella no se conocen`;
@@ -663,13 +670,19 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
       if (!v) continue;
       const x = deModulo(k);
       if (!x) continue;
-      if (!(v.Vd <= (x.Vd ?? -1))) Object.assign(x, { Vd: v.Vd, Md: v.Md, comb: c.comb });
+      // Lo que lleva entre zapatas; dentro de la excéntrica, `dentro` (sólo con casos base)
+      const e: EsfuerzoCentradora = { Vd: v.VdVano, Md: v.MdCara, comb: c.comb };
+      if (!(e.Vd <= (x.Vd ?? -1))) Object.assign(x, { Vd: e.Vd, Md: e.Md, comb: c.comb });
       x.dCara = v.dCara;
-      const e: EsfuerzoCentradora = { Vd: v.Vd, Md: v.Md, comb: c.comb };
       const sismo = c.situacion === "ELU-SIS";
-      for (const campo of v.traccion === "superior" ? (["superior", ...(sismo ? ["superiorSismo" as const] : [])] as const) : (["inferior", ...(sismo ? ["inferiorSismo" as const] : [])] as const))
+      const campo0 = v.traccion === "superior" ? "superior" : "inferior";
+      const dentro: DentroZapata = (x.dentro ??= {});
+      const eMax: EsfuerzoCentradora = { Vd: v.VdVano, Md: v.Md, comb: c.comb };
+      for (const k of [campo0, ...(sismo ? [`${campo0}Sismo` as const] : [])] as const) if (!(eMax.Md <= (dentro[k]?.Md ?? -1))) dentro[k] = eMax;
+      if (!(v.Vd <= (dentro.cortante?.Vd ?? -1))) dentro.cortante = { Vd: v.Vd, Md: (v.traccion === "superior" ? 1 : -1) * v.Md, comb: c.comb };
+      for (const campo of v.dN_sls >= 0 ? (["superior", ...(sismo ? ["superiorSismo" as const] : [])] as const) : (["inferior", ...(sismo ? ["inferiorSismo" as const] : [])] as const))
         if (!(e.Md <= (x[campo]?.Md ?? -1))) x[campo] = e;
-      descargar("elu", k, c.comb, v.traccion === "superior" ? v.Vd : -v.Vd);
+      descargar("elu", k, c.comb, v.dN_sls);
     }
   };
   /** La centradora que el módulo tiene en su eje `k`. */
@@ -689,13 +702,16 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     for (const c of D.cargas(z.h).cp ?? []) {
       const m = delModulo(c);
       if (!(m.N > N_MINIMO)) continue;
-      const r = llamar({ ...e0, N: m.N, Mx: m.Mx, My: m.My, H: 0 }, c.comb);
+      const r = llamar({ ...e0, N: m.N, Mx: m.Mx, My: m.My }, c.comb);
       if (!r) continue;
       for (const [k, v] of [["x", r.vigaX], ["y", r.vigaY]] as const) {
         const x = v && deModulo(k);
         if (!v || !x) continue;
-        const campo = v.traccion === "superior" ? "cpSuperior" : "cpInferior";
-        if (!(v.Md <= (x[campo]?.Md ?? -1))) x[campo] = { Vd: v.Vd, Md: v.Md, comb: c.comb };
+        const campo = v.dN_sls >= 0 ? "cpSuperior" : "cpInferior";
+        if (!(v.MdCara <= (x[campo]?.Md ?? -1))) x[campo] = { Vd: v.VdVano, Md: v.MdCara, comb: c.comb };
+        const suyo = v.traccion === "superior" ? "cpSuperior" : "cpInferior";
+        const dentro: DentroZapata = (x.dentro ??= {});
+        if (!(v.Md <= (dentro[suyo]?.Md ?? -1))) dentro[suyo] = { Vd: v.VdVano, Md: v.Md, comb: c.comb };
       }
     }
   };
@@ -714,17 +730,18 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
     const combinar = D.combinarEscalar;
     // «Con y sin» lo que le descargan otras centradoras (`conDescargas`): las dos variantes del pilar
     const variantes = [D.porCaso, ...(D.porCasoSinDescarga ? [D.porCasoSinDescarga] : [])].map((pc) => {
-      const casos = descargasPorCaso({ ...D, porCaso: pc }, z, d, otros);
-      if (!casos) return null;
+      const eq = equilibrioPorCaso({ ...D, porCaso: pc }, z, d, otros);
+      if (!eq) return null;
+      const casos = eq.descargas;
       const v = pc(z.h);
       const nb = v.length / 6;
       const R = new Float64Array(nb);
       for (let k = 0; k < nb; k++) R[k] = v[6 * k + 2]!;
       for (const dn of casos.values()) for (let k = 0; k < nb; k++) R[k]! += dn[k]!;
-      return { casos, R };
+      return { casos, R, eq };
     });
     if (variantes.some((x) => !x)) return false;
-    const vs = variantes as { casos: Map<string, Float64Array>; R: Float64Array }[];
+    const vs = variantes as { casos: Map<string, Float64Array>; R: Float64Array; eq: NonNullable<ReturnType<typeof equilibrioPorCaso>> }[];
     /** De cada combinación, los valores de una magnitud por caso de cada variante, juntos. */
     const juntos = (por: (x: (typeof vs)[number]) => Float64Array | undefined): EscalarCombinado | null => {
       const r = vs.map((x) => {
@@ -746,7 +763,7 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
       const dCara = k === "x" ? e0.B / 2 - pos.cx : e0.L / 2 - pos.cy;
       const luz = k === "x" ? e0.luzX! : e0.luzY!;
       if (!(luz > dCara)) return false;
-      for (const c of ["Vd", "Md", "comb", "superior", "inferior", "superiorSismo", "inferiorSismo", "cpSuperior", "cpInferior", "incompleta"] as const) delete x[c];
+      for (const c of ["Vd", "Md", "comb", "superior", "inferior", "superiorSismo", "inferiorSismo", "cpSuperior", "cpInferior", "incompleta", "dentro"] as const) delete x[c];
       x.dCara = dCara;
       x.descarga = { geo: {}, elu: {} };
       for (const c of g.geo) x.descarga.geo[c.comb] = [Math.min(...c.valores), Math.max(...c.valores)];
@@ -766,6 +783,19 @@ export function comprobarZapata(D: DemandasZapata, z: ZapataCompleta, d: DatosZa
           const Md = Math.abs(dN) * (luz - dCara);
           if (!(Md <= (x[campo]?.Md ?? -1))) x[campo] = { Vd: Math.abs(dN), Md, comb: c.comb };
         }
+      // Dentro de la zapata, donde está el flector máximo (al proponer la zapata no hace falta)
+      if (!op.parar) {
+        const pilar = (k === "x" ? e0.bc : e0.hc) / 2;
+        const dentro = dentroDeZapata({ yL: -pilar, pilar, cara: dCara }, (por) =>
+          juntos((y) => {
+            const dN = y.casos.get(x.pilar)!;
+            const c: CargasCentradora = { P: y.eq.R.map((R, i) => R - dN[i]!), R: y.eq.R, M0: y.eq.momento[k] };
+            return por(c);
+          }),
+        );
+        if (!dentro) return false;
+        x.dentro = dentro;
+      }
       if (levanta) x.incompleta = `en ${levanta.comb} la zapata se levanta (la reacción del terreno, con 0,9 de su peso y el de sus tierras, no llega a 0) y no equilibra la viga`;
     }
     return true;

@@ -917,7 +917,7 @@ function* pasosComprobar(q: Consultas, tipo: TipoComprobacion, ids: readonly str
           { nombre: "Luz entre caras de zapata", valor: v.libre, unidad: "m" },
         ];
         if (v.cortante !== undefined) dv.push({ nombre: "Cortante de cálculo", valor: v.cortante, unidad: "kN" });
-        if (v.momento !== undefined) dv.push({ nombre: "Momento en la cara de la zapata", valor: v.momento, unidad: "kN·m" });
+        if (v.momento !== undefined) dv.push({ nombre: "Momento de cálculo", valor: v.momento, unidad: "kN·m" });
         dv.push(v.axil ? { nombre: `Axil de atado (${v.axil.comb}, base de ${v.axil.pilar})`, valor: v.axil.valor, unidad: "kN" } : { nombre: "Axil de atado", valor: "sin sismo: sólo sus mínimos" });
         const vg = v.viga;
         // Su despiece: un vano entre las dos zapatas, con el recubrimiento de la cimentación (sin sección, una provisional)

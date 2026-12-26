@@ -205,8 +205,8 @@ export function geometriaCargas(f: ModeloFisico, caso: string, o: { escaleras?: 
           if (capas.length && deLaPlanta.some((l) => (l.desnivel ?? 0) !== 0 || inc.plano(l.id)))
             for (const l of deLaPlanta) x.regiones.push({ P: [g.zona as Vec2[]], capas: [anillos(l)], z: z + (l.desnivel ?? 0), q, ...conPlano(l.id) });
           else if (capas.length) x.regiones.push({ P: [g.zona as Vec2[]], capas, z, q });
-          else notas.push(`${g.id}: en ${g.planta} no hay losas ni paños donde caiga.`);
-        } else notas.push(`${g.id}: carga de superficie sin zona, losa ni paño.`);
+          else notas.push(`${g.id}: en ${g.planta} no hay forjados donde caiga.`);
+        } else notas.push(`${g.id}: carga de superficie sin zona ni forjado.`);
         break;
       }
       case "lineal":

@@ -39,7 +39,10 @@ export interface RCBeamInputs {
   cover: number;          // mechanical cover (mm)
   fck: number;            // characteristic concrete strength (MPa)
   fyk: number;            // characteristic steel strength (MPa)
-  exposureClass: string;  // XC1–XC4
+  /** Tamaño máximo del árido, mm: fija la separación libre mínima entre barras
+   *  (dg + 5 mm). Opcional: los estados guardados antiguos no lo traen → 20. */
+  aggSize?: number;
+  exposureClass: string;  // XC1–XC4, XS1–XS3, XD1–XD3
   loadType: string;       // 'residential'|'office'|'parking'|'roof'|'custom'
   psi2Custom: number;     // psi2 value when loadType='custom'
   /** Luz del vano (mm) para la comprobación de flecha (esbeltez L/d o cálculo
@@ -99,6 +102,11 @@ export interface RCColumnInputs {
   barDiamY: number;        // mm — diameter of left/right intermediate bars
   stirrupDiam: number;
   stirrupSpacing: number;
+  /** Las barras intermedias van sujetas con horquillas o cercos interiores (CE
+   *  Anejo 19 §9.5.3(6)). Ausente ⇒ no: sólo sujeta las de esquina el cerco. */
+  horquillas?: boolean;
+  /** Tamaño máximo del árido, mm (separación libre ≥ dg + 5 mm). Ausente ⇒ 20. */
+  aggSize?: number;
   fck: number;
   fyk: number;
   Nd: number;    // design axial force (kN), compression positive
@@ -198,6 +206,7 @@ export const rcBeamDefaults: RCBeamInputs = {
   cover: 30,
   fck: 25,
   fyk: 500,
+  aggSize: 20,
   exposureClass: 'XC1',
   loadType: 'residential',
   psi2Custom: 0.3,
@@ -246,6 +255,8 @@ export const rcColumnDefaults: RCColumnInputs = {
   // defecto cumple también la zona densificada junto a vigas/forjados
   // (A19.9.5.3(4)) → FTUX verde, sin el aviso de densificación.
   stirrupSpacing: 140,
+  horquillas: false,
+  aggSize: 20,
   fck: 25,
   fyk: 500,
   Nd: 500,
@@ -328,6 +339,13 @@ export interface SteelColumnInputs {
    * tienen por qué coincidir. Sin ella, Lz (2·Lz en ménsula), como siempre.
    */
   L_LT?: number;
+  /**
+   * Esquema con que se calcula el vuelco (C1, C2, carga en el ala superior y
+   * curvas de laminados de 6.3.2.3), el mismo de Vigas de acero. Sólo lo pone el
+   * FEM 2D, donde una barra pasa por los dos motores y su Mb,Rd tiene que ser
+   * uno. Sin él, C1 = 1,0 y el método general, como siempre.
+   */
+  casoVuelco?: BeamType;
   // Loads (ULS)
   Ned: number;    // axial force (kN), positive = compression
   My_Ed: number;  // major-axis moment (kNm)
@@ -371,6 +389,8 @@ export interface RetainingWallInputs {
   fck: number;      // N/mm²
   fyk: number;      // N/mm²
   cover: number;    // mm (v2 2026-07-13: antes en m — único módulo que lo almacenaba así)
+  /** Control de ejecución de la obra: fija γE (DB SE-C tabla 2.1). 'normal' = intenso o normal. */
+  controlEjecucion: 'normal' | 'reducido';
   // Backfill
   gammaSuelo: number;   // dry/bulk unit weight (kN/m³)
   gammaSat: number;     // saturated unit weight (kN/m³)
@@ -411,6 +431,7 @@ export const retainingWallDefaults: RetainingWallInputs = {
   fck: 25,
   fyk: 500,
   cover: 40,
+  controlEjecucion: 'normal',
   gammaSuelo: 18,
   gammaSat: 20,
   phi: 30,
@@ -543,6 +564,7 @@ export type PunchingPosition = 'interior' | 'borde' | 'esquina';
 /** Origen del coeficiente β: 'auto' = simplificado por posición (Anejo 19 fig.
  *  6.21N); 'custom' = β afinado introducido por el proyectista (§6.4.3). */
 export type PunchingBetaMode = 'auto' | 'custom';
+export type PunchingSwLayout = 'cruz' | 'radial';
 // Cruceta v1: only HEB/HEA/IPE columns (rectangular footprint) + zapata substrate.
 export type CrucetaColType = 'HEB' | 'HEA' | 'IPE';
 export type CrucetaSteel = 'S275' | 'S355';
@@ -572,7 +594,11 @@ export interface PunchingInputs {
   betaManual:    number;            // β introducido a mano (solo con betaMode='custom')
   hasShearReinf: boolean;
   swDiam:        number;            // mm — stirrup bar diameter
-  swLegs:        number;            // number of stirrup legs per stirrup group
+  swLegs:        number;            // ramas por cara: cada perímetro lleva caras × swLegs
+  /** Disposición de los cercos (CE Anejo 19 fig. A19.6.22): 'cruz' = bandas tipo viga
+   *  delante de cada cara (cuenta uout,ef); 'radial' = las ramas repartidas a lo largo
+   *  de cada perímetro. Estados guardados antes del 2026-12-21 reciben 'cruz'. */
+  swLayout:      PunchingSwLayout;
   sr:            number;            // mm — radial spacing between stirrup rows
   fywk:          number;            // MPa — stirrup characteristic strength
   // ── Cruceta mode (mode='pilar-cruceta') ──────────────────────────────────
@@ -580,9 +606,9 @@ export interface PunchingInputs {
   colSize:       number;            // profile size key (e.g. 200 for HEB 200)
   // Modo RECORTADO a "compañero de hand-calc" (2026-06-09): solo punzonamiento
   // conservador de la placa + datos del UPN. El reparto lo verifica el ingeniero.
-  plateA:        number;            // mm — end plate dim x (área cargada)
+  plateA:        number;            // mm — end plate dim x (cuenta su parte eficaz, según plateT)
   plateB:        number;            // mm — end plate dim y
-  plateT:        number;            // mm — end plate thickness (informativo)
+  plateT:        number;            // mm — end plate thickness (fija la parte eficaz de la placa)
   steelGrade:    CrucetaSteel;      // cruceta steel grade (clase/capacidades UPN)
   upnSize:       number;            // chosen UPN profile size key
   weldThroat:    number;            // mm — fillet weld throat a (informativo)
@@ -610,7 +636,8 @@ export const punchingDefaults: PunchingInputs = {
   betaManual:    1.15,   // valor inicial del β personalizado (= interior con transferencia de momento)
   hasShearReinf: false,
   swDiam:        8,      // mm — typical stirrup diameter
-  swLegs:        2,
+  swLegs:        3,      // con 2, la disposición radial pasa de st = 1,5·d
+  swLayout:      'cruz',
   sr:            100,    // mm — radial spacing between stirrup rows
   fywk:          500,
   // Cruceta defaults — HEB 200 + plate 300×300×20, zapata d=400, N high enough
@@ -703,7 +730,7 @@ export const compositeSectionDefaults: CompositeSectionInputs = {
   Ned: 0,
 };
 
-// ── Pile caps — Encepados de micropilotes (CE Anejo 19 §6.5 / CTE DB-SE-C §5.1.4) ──
+// ── Pile caps — Encepados de micropilotes (CE Anejo 19 §6.5 / EHE-08 58) ──
 
 export interface PileCapInputs {
   /** Nombre del elemento para el PDF (metadato de documento). Reservado: excluir de inputsFingerprint(). */
@@ -776,7 +803,7 @@ export const pileCapDefaults: PileCapInputs = {
   plate_shape: 'circ',
   d_plate: 320,      // semilla al activar la placa (≈ d_p + 100, redondeado)
   s:       1200,
-  s_x:     2400,     // n=6: el plano tipo lleva el doble entre columnas que entre filas
+  s_x:     1200,     // n=6: igual que entre filas; con 2400 la biela no llega a 26,5° con h_enc = 800
   h_enc:   800,
   dims_auto: true,
   L_x:     1950,
@@ -894,7 +921,12 @@ export interface IsolatedFootingInputs {
   N:                  number;  // kN — vertical (compression +)
   Mx:                 number;  // kNm — moment about x axis (→ eccentricity in y)
   My:                 number;  // kNm — moment about y axis (→ eccentricity in x)
-  H:                  number;  // kN — horizontal (for sliding check)
+  /** kN — cortante en la base del pilar en dirección x (la de B). Se toma su
+   *  valor absoluto: Hx·h se suma a My en el sentido más desfavorable. Las obras
+   *  de antes del 2026-12-10 traen un único `H`: ver migrarCortante. */
+  Hx:                 number;
+  /** kN — cortante en dirección y (la de L); Hy·h se suma a Mx. */
+  Hy:                 number;
   // Materials
   fck:                number;  // MPa
   fyk:                number;  // MPa
@@ -939,7 +971,7 @@ export const isolatedFootingDefaults: IsolatedFootingInputs = {
   B: 1.8, L: 1.8, h: 0.6, bc: 0.4, hc: 0.4, Df: 0.8, cover: 60,
   sigma_adm: 200,
   loadsAreFactored: false, loadFactor: 1.35,
-  N: 300, Mx: 0, My: 0, H: 0,
+  N: 300, Mx: 0, My: 0, Hx: 0, Hy: 0,
   fck: 25, fyk: 500,
   phi_x: 16, s_x: 200, phi_y: 16, s_y: 200,
   gamma_soil_kN_m3: 18,
@@ -980,6 +1012,13 @@ export interface TimberBeamInputs {
   psi1Custom: number;
   fireResistance: string;  // FireResistance
   exposedFaces: number;    // 3 | 4
+  /** El tablero (forjado, cubierta) arriostra el borde COMPRIMIDO de la viga
+   *  durante todo el incendio, con sus fijaciones justificadas para la R exigida.
+   *  Que la cara superior no se queme (3 caras) no lo acredita: hasta el
+   *  2026-12-20 se suponía y no se comprobaba el vuelco en incendio. Sólo cuenta
+   *  en biapoyada: en ménsula y con empotramientos el borde comprimido es el
+   *  inferior en la zona de momento negativo. Las obras de antes no lo traen. */
+  fireTopBraced: boolean;
   isSystem: boolean;       // EC5 §6.6 — ksys=1.10 when part of load-sharing system
   /** Tabiquería soportada — fija el límite de INTEGRIDAD (flecha activa) de
    *  CTE DB-SE 4.3.3.1: frágiles L/500, ordinarios L/400, sin tabiques L/300. */
@@ -1006,6 +1045,7 @@ export const timberBeamDefaults: TimberBeamInputs = {
   psi1Custom: 0.50,
   fireResistance: 'R0',
   exposedFaces: 3,
+  fireTopBraced: false,
   isSystem: false,
   partitionType: 'ordinary',
 };
@@ -1059,6 +1099,9 @@ export interface ForjadosInputs {
   intereje:   number;         // separación entre nervios (mm)
   spanLength: number;         // luz L (mm) — usada para b_eff
   tipoVano:   ForjadosTipoVano;
+  /** Losa plana: apoya en pilares, sin vigas. Limita K a 1,2 en la esbeltez L/d
+   *  (CE Anejo 19, tabla A19.7.4). Ausente ⇒ no. */
+  sinVigas?: boolean;
 
   // Armado base reticular — compartido vano/apoyo (montaje continuo del nervio)
   base_sup_nBars:  number;  base_sup_barDiam:  number;
@@ -1112,6 +1155,7 @@ export const forjadosDefaults: ForjadosInputs = {
   intereje:   820,
   spanLength: 5000,
   tipoVano:   'continuo-interior',
+  sinVigas:   false,
 
   // Reticular: montaje 2Ø12 sup + 2Ø12 inf (base), refuerzos 2Ø16 en vano y apoyo
   base_sup_nBars:  2, base_sup_barDiam:  12,
@@ -1119,9 +1163,9 @@ export const forjadosDefaults: ForjadosInputs = {
   refuerzo_vano_inf_nBars:  2, refuerzo_vano_inf_barDiam:  16,
   refuerzo_apoyo_sup_nBars: 2, refuerzo_apoyo_sup_barDiam: 16,
 
-  // Maciza: parrilla Ø10/200 ambas caras; refuerzo apoyo Ø12/200, refuerzo vano vacío
+  // Maciza: parrilla Ø10/200 arriba y Ø12/200 abajo (As,min con h = 350); refuerzo apoyo Ø12/200, refuerzo vano vacío
   base_sup_phi_mac: 10, base_sup_s_mac: 200,
-  base_inf_phi_mac: 10, base_inf_s_mac: 200,
+  base_inf_phi_mac: 12, base_inf_s_mac: 200,
   refuerzo_vano_inf_phi_mac:  0, refuerzo_vano_inf_s_mac:  200,
   refuerzo_apoyo_sup_phi_mac: 12, refuerzo_apoyo_sup_s_mac: 200,
 
@@ -1251,7 +1295,7 @@ export const anchorPlateDefaults: AnchorPlateInputs = {
   NEd_G: 120,    // p. ej. peso propio + cuasi-permanente (típico 40–70% del total ELU)
   Mx:    45,
   My:    10,     // PR-2: biaxial por defecto
-  VEd:   50,
+  VEd:   30,
 
   plate_a:     350,
   plate_b:     350,
@@ -1275,19 +1319,22 @@ export const anchorPlateDefaults: AnchorPlateInputs = {
   rib_t:     10,
 
   fck:             25,
-  pedestal_cX:     190,   // c1 — barra a borde del macizo = 40 (a borde de placa) + 150 (margen) (legacy, seeds direccionales)
-  pedestal_cY:     190,   // c2 (legacy, seeds direccionales)
-  pedestal_cX1:    190,   // direccional +x (PR0)
-  pedestal_cX2:    190,   // direccional −x (PR0)
-  pedestal_cY1:    190,   // direccional +y (PR0)
-  pedestal_cY2:    190,   // direccional −y (PR0)
+  // Macizo de 950 mm: con el de 650 (margen de 150) el hormigón no cumplía en
+  // el borde a cortante ni en la interacción N+V. El ejemplo tiene que abrir en
+  // CUMPLE (`ejemplosCumplen.test.ts`).
+  pedestal_cX:     340,   // c1 — barra a borde del macizo = 40 (a borde de placa) + 300 (margen) (legacy, seeds direccionales)
+  pedestal_cY:     340,   // c2 (legacy, seeds direccionales)
+  pedestal_cX1:    340,   // direccional +x (PR0)
+  pedestal_cX2:    340,   // direccional −x (PR0)
+  pedestal_cY1:    340,   // direccional +y (PR0)
+  pedestal_cY2:    340,   // direccional −y (PR0)
   pedestal_h:     1000,   // mm canto macizo — default conservador (PR0, usado por splitting PR6)
   concrete_cracked: true, // default conservador EN 1992-4 §7.2.1.5
-  plate_margin_x:  150,   // placa (350) + 2·150 = 650 mm pedestal
-  plate_margin_y:  150,
+  plate_margin_x:  300,   // placa (350) + 2·300 = 950 mm pedestal
+  plate_margin_y:  300,
   surface_type:    'roughened',
 
-  Vx: 50,                 // = VEd inicialmente (PR0); decompone Vy a partir de PR8a
+  Vx: 30,                 // = VEd inicialmente (PR0); decompone Vy a partir de PR8a
   Vy: 0,
   weld_throat: 6,
 };
@@ -1399,6 +1446,10 @@ export interface MicropilesInputs {
   steelGrade:         number;   // N/mm² — fy
   // Ejecución / entorno
   execution:          ExecutionType;
+  /** m desde la cabeza con camisa perdida; sólo con execution = 'casing-lost'.
+   *  Ese tramo no tiene fuste (Guía §3.3.2.1 y §3.4.2.1). 0 o ausente ⇒ toda la
+   *  longitud (estados guardados antes del campo). */
+  casingLength?:      number;
   corrosionEnv:       CorrosionEnv;
   designLifeYears:    DesignLifeYears;   // Guía Tabla 2.4 — vida útil de proyecto
   connection:         ConnectionType;
@@ -1424,8 +1475,11 @@ export interface MicropilesInputs {
   // ahora desde E₀/EL (Guía Tabla 3.8), por eso no es input.
   baseMoment:         number;   // kNm — Md
   baseShear:          number;   // kN  — Vd
-  soilModulusTop:     number;   // kN/m² — E₀
-  soilModulusEmbed:   number;   // kN/m² — EL
+  soilModulusTop:     number;   // kN/m² — E₀, módulo de elasticidad en superficie
+  soilModulusEmbed:   number;   // kN/m² — EL, módulo de elasticidad a la profundidad L (la longitud)
+  /** MPa — qc del penetrómetro estático en el terreno cohesivo atravesado, sólo
+   *  para el asiento (Guía §3.7.4). 0 o ausente ⇒ sin dato: no se estima. */
+  qc?:                number;
 }
 
 export const micropilesDefaults: MicropilesInputs = {
@@ -1446,9 +1500,10 @@ export const micropilesDefaults: MicropilesInputs = {
   customTubeE:        9,
   steelGrade:         551,
   execution:          'wt-below-no-casing-no-mud',
+  casingLength:       0,
   corrosionEnv:       'natural-undisturbed',
   designLifeYears:    50,                    // estándar EHE/CTE
-  connection:         'no-loss',
+  connection:         'flush',
   application:        'new',
   duration:           'long',
   crManualOverride:   false,                  // auto por defecto (Guía 3.6.1)
@@ -1459,6 +1514,7 @@ export const micropilesDefaults: MicropilesInputs = {
   baseShear:          0,
   soilModulusTop:     9000,
   soilModulusEmbed:   500000,
+  qc:                 0,
 };
 
 /**
@@ -1525,7 +1581,7 @@ export interface SlopeInputs {
   // Método y malla de búsqueda (limitado por PySlope: Bishop / Fellenius).
   method: 'bishop' | 'fellenius';
   slices: number;           // nº de dovelas (10–200) — def. 25
-  iterations: number;       // nº de círculos de búsqueda — def. 1000
+  iterations: number;       // nº de círculos de cada malla de búsqueda — def. 1000
   // Situación de proyecto — fija los límites normativos de los checks.
   situation: 'persistent' | 'transient' | 'extraordinary';
   // Contexto normativo — selecciona qué comprobaciones/límites aplican (doc §4.2):

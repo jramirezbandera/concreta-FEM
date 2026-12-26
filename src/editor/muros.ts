@@ -296,13 +296,16 @@ export interface TramoEmpuje {
   p1: number;
 }
 
-/** El coeficiente horizontal de empuje: K₀, o Ka de Coulomb con δ por cos δ (trasdós vertical y terreno horizontal). */
+/** El empuje activo no baja de 0,25 veces la tensión efectiva vertical (DB SE-C 6.2.5(9)c). */
+export const KA_MINIMO = 0.25;
+
+/** El coeficiente horizontal de empuje: K₀, o Ka de Coulomb con δ por cos δ (trasdós vertical y terreno horizontal), con su mínimo. */
 export function coeficienteEmpuje(t: Pick<TerrenoEmpuje, "phi" | "coeficiente" | "delta">): number {
   const f = (t.phi * Math.PI) / 180;
   if (t.coeficiente === "reposo") return 1 - Math.sin(f);
   const d = ((t.delta ?? 0) * Math.PI) / 180;
   const raiz = Math.sqrt((Math.sin(f + d) * Math.sin(f)) / Math.cos(d));
-  return ((Math.cos(f) ** 2) / (Math.cos(d) * (1 + raiz) ** 2)) * Math.cos(d);
+  return Math.max(KA_MINIMO, ((Math.cos(f) ** 2) / (Math.cos(d) * (1 + raiz) ** 2)) * Math.cos(d));
 }
 
 /** Por qué no vale el terreno, o null. */

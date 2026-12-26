@@ -10,7 +10,7 @@ import { calcSteelBeam } from "../concreta/lib/calculations/steelBeams.ts";
 import { calcSteelColumn, type SteelColumnResult } from "../concreta/lib/calculations/steelColumns.ts";
 import { C1_MAXIMO } from "../acero/c1.ts";
 import { areaCortanteY, E_ACERO, G_ACERO, GAMMA_M0, GAMMA_M1, limiteElastico, tensionTorsion, type PerfilAcero, type PerfilTraccion } from "../acero/perfil.ts";
-import { entradaColumna, type OrigenColumna } from "../comprobar/pilaresAcero.ts";
+import { abolladuraAlmas, entradaColumna, type OrigenColumna } from "../comprobar/pilaresAcero.ts";
 import { C2_CARGA, entradaViga, type OrigenFlecha, type OrigenVigaAcero } from "../comprobar/vigasAcero.ts";
 import { Desarrollo, type TablaJustificacion } from "./desarrollo.ts";
 
@@ -98,6 +98,23 @@ class Pieza {
   }
 
   /** Área de cortante y resistencia, en el canto («z») o en el ancho («y»). Deja `VRd`. */
+  /** La abolladura por cortante de las almas esbeltas (CE Anejo 25 §5.2). Deja `VbRd` y devuelve η, con `V` ya dado. */
+  abolladura(eje: "y" | "z", comparar = true): number {
+    const { d, s } = this;
+    const [h, tf, tw] = eje === "z" ? [s.h, s.tf, s.tw] : [s.b, s.tw, s.tf];
+    const almas = s.kind === "I" ? 1 : 2;
+    d.bloque("El alma, que es esbelta", { nota: "Tan delgada, se abolla en diagonal antes de plastificar a cortante. Sin rigidizadores." });
+    d.paso("hw1", "h_{w}", `${h} - 2*${tf}`, "mm", { que: "Alto del alma" });
+    d.dato("tw1", "t_{w}", tw, "mm", { que: "Su espesor" });
+    d.paso("ep", "ε", "sqrt(235/fy)");
+    d.paso("esb", "h_{w}/t_{w}", "hw1/tw1", "", { que: `Pasa de 72·ε = ${(72 * d.valor("ep")).toFixed(1).replace(".", ",")}`, articulo: `${A}(6.22)` });
+    d.paso("lw", "λ̄_{w}", "esb/(86.4*ep)", "", { articulo: "CE Anejo 25 (5.5)" });
+    d.paso("cw", "χ_{w}", "min(1, 0.83/lw)", "", { articulo: "CE Anejo 25, tabla 5.1" });
+    this.gM1();
+    d.paso("VbRd", "V_{b,Rd}", `${almas === 2 ? "2*" : ""}cw*fy*hw1*tw1/(sqrt(3)*gM1)/1000`, "kN", { que: almas === 2 ? "Las dos almas" : "Lo que aguanta", articulo: "CE Anejo 25 §5.2", modulo: abolladuraAlmas(s, d.valor("fy"))[eje === "z" ? 0 : 1]! });
+    return comparar ? d.paso("u", "η", "V/VbRd", "", uso) : 0;
+  }
+
   cortante(eje: "y" | "z", modulo?: number): void {
     const { d, s } = this;
     const [h, b, tf, tw, r] = [`h`, "b", "tf", "tw", "r"];
@@ -302,6 +319,14 @@ function columna(id: string, o: OrigenColumna): DesarrolloAcero | null {
       x.cortante(eje);
       return { d, u: d.paso("u", "η", "V/VRd", "", uso), ...de([eje === "z" ? 2 : 1]) };
     }
+    case "abolladura-z":
+    case "abolladura-y": {
+      const eje = id === "abolladura-z" ? "z" : "y";
+      d.bloque("Solicitación").dato("V", `V_{${eje},Ed}`, Math.abs(eje === "z" ? Vz : Vy), "kN");
+      x.perfil();
+      const u = x.abolladura(eje);
+      return { d, u, ...de([eje === "z" ? 2 : 1]) };
+    }
     case "torsion":
       return { ...x.torsion(T), ...de([3]) };
   }
@@ -315,7 +340,8 @@ function resultante(d: Desarrollo, m: SteelColumnResult): void {
 
 function vuelcoColumna(x: Pieza, o: OrigenColumna, m: SteelColumnResult): void {
   x.d.bloque("Vuelco");
-  x.vuelco(o.Lz, 1, false, { Mcr: m.Mcr, lambda: m.lambda_LT, chi: m.chi_LT, alfa: m.detalle!.alpha_LT, MbRd: m.Mb_Rd }, false);
+  // Con β > 1 (una ménsula, un pilar traslacional) el vuelco también va con la longitud de pandeo
+  x.vuelco(Math.max(1, o.betaZ) * o.Lz, 1, false, { Mcr: m.Mcr, lambda: m.lambda_LT, chi: m.chi_LT, alfa: m.detalle!.alpha_LT, MbRd: m.Mb_Rd }, false);
 }
 
 /** Las dos ecuaciones de la flexocompresión (CE Anejo 22 §6.3.3, método 2 del anejo B). */
@@ -394,20 +420,30 @@ function seccionViga(id: string, o: Extract<OrigenVigaAcero, { que: "seccion" }>
     x.cortante("z", m.Vc_Rd);
     return { d, u: d.paso("u", "η", "V/VRd", "", uso), ...de([2]) };
   }
+  if (id === "shear-buckling") return { d, u: x.abolladura("z"), ...de([2]) };
   if (id !== "interaction") return null;
   x.flexion("y", clase, m.Mc_Rd);
   d.bloque("Cortante");
   x.cortante("z", m.Vc_Rd);
-  d.paso("v", "V_{Ed}/V_{c,Rd}", "V/VRd");
-  if (!(m.VEd_interaction / m.Vc_Rd > 0.5)) {
+  const esbelta = m.Vb_Rd !== null && m.Vb_Rd < m.Vc_Rd;
+  if (esbelta) {
+    x.abolladura("z", false);
+    d.paso("VR", "V_{Rd}", "min(VRd, VbRd)", "kN", { que: "El menor de los dos", articulo: "CE Anejo 25 §7.1" });
+  }
+  const VR = esbelta ? "VR" : "VRd";
+  d.paso("v", `V_{Ed}/${esbelta ? "V_{Rd}" : "V_{c,Rd}"}`, `V/${VR}`);
+  if (!(m.VEd_interaction / (esbelta ? m.Vb_Rd! : m.Vc_Rd) > 0.5)) {
     d.bloque("Flexión con ese cortante", { nota: "El cortante no pasa de la mitad de lo que aguanta la sección: no le quita nada a la flexión (CE Anejo 22 §6.2.8(2))." });
     d.paso("Mv", "M_{V,Rd}", "MRdy", "kN·m", { modulo: m.Mv_Rd });
     return { d, u: d.paso("u", "η", "My/Mv", "", uso), ...de([2, 4]) };
   }
   d.bloque("Flexión con ese cortante", { nota: "El cortante pasa de la mitad de lo que aguanta la sección: el alma, ocupada con él, rinde menos a flexión." });
-  d.paso("rho", "ρ", "(2*V/VRd - 1)^2", "", { articulo: `${A}§6.2.8(3)`, modulo: m.rho });
-  const global = () => d.paso("Mv", "M_{V,Rd}", "(1 - rho)*MRdy", "kN·m", { articulo: `${A}§6.2.8(3)`, modulo: m.Mv_Rd });
-  if (s.kind === "CHS" || (s.kind !== "I" && clase > 2)) global();
+  d.paso("rho", "ρ", `min(1, (2*V/${VR} - 1)^2)`, "", { articulo: `${A}§6.2.8(3)`, modulo: m.rho });
+  if (s.kind === "CHS") d.paso("Mv", "M_{V,Rd}", "(1 - rho)*MRdy", "kN·m", { articulo: `${A}§6.2.8(3)`, modulo: m.Mv_Rd });
+  else if (s.kind !== "I" && clase > 2) {
+    d.paso("Mf", "M_{f,Rd}", `(${s.b} - 2*${s.tw})*${s.tf}*(${s.h} - ${s.tf})*fy/gM0/10^6`, "kN·m", { que: "Lo que aguantan las alas solas, con el alma entera para el cortante", articulo: "CE Anejo 25 §7.1(1)" });
+    d.paso("Mv", "M_{V,Rd}", "max((1 - rho)*MRdy, min(MRdy, Mf))", "kN·m", { articulo: `${A}§6.2.8(3)`, modulo: m.Mv_Rd });
+  }
   else {
     if (!d.tiene("tf")) d.dato("tf", "t_{f}", s.tf, "mm");
     if (!d.tiene("tw")) d.dato("tw", "t_{w}", s.tw, "mm");

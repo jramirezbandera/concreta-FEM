@@ -15,6 +15,7 @@ import { juntasPlanta } from "./aparejo.ts";
 import { inclinacionFisico, planoDeLosa } from "../../compilador/inclinacion.ts";
 import { sinSembrar } from "../../compilador/vientoForjados.ts";
 import { seccionDePano } from "../../compilador/vigueta.ts";
+import { fichaDeChapa } from "../../secciones/chapas.ts";
 import { idAbaco, nerviosLosa, resolverAbacos } from "../../compilador/abacos.ts";
 import { idHueco } from "../../editor/muros.ts";
 import { tramosBorde } from "../../compilador/bordes.ts";
@@ -284,7 +285,7 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   const P: Primitiva[] = [];
   const usados = new Set<Estilo>();
   const est = (e: Estilo): Estilo => {
-    const r = o.atenuado ? (["pano-viguetas", "vigueta", "barra", "apoyo-lineal", "banda", "hueco-aspa", "abaco-borde", "forjado-pendiente", "escalera-peldano", "escalera-subida", "fabrica-junta", "fabrica-junta-fina"].includes(e) ? "atenuado-linea" : "atenuado") : e;
+    const r = o.atenuado ? (["pano-viguetas", "chapa-nervio", "vigueta", "barra", "apoyo-lineal", "banda", "hueco-aspa", "abaco-borde", "forjado-pendiente", "escalera-peldano", "escalera-subida", "fabrica-junta", "fabrica-junta-fina"].includes(e) ? "atenuado-linea" : "atenuado") : e;
     usados.add(r);
     return r;
   };
@@ -312,6 +313,13 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
       texto(p, conSigno(c.z), 55, { ...resto, clase: "cota", ancla: "medio", fondo: true, giro: c.giro, alternativas: c.sitios.slice(1), objeto: x.id });
     }
     return flecha;
+  };
+  /** El símbolo de la dirección de un forjado con el rótulo en g, en su sitio más despejado: en cruz (una losa) o en una sola (un unidireccional). */
+  const direccion = (x: Losa | PanoUnidireccional, anillos: Vec2[][], g: Vec2, grados: number, obstaculos: readonly Vec2[][], cruz: boolean): void => {
+    if (o.atenuado) return;
+    const r = 1.2; // medio rótulo, m, aproximado: sólo para no ponerse debajo
+    const sitio = sitioDespejado(anillos, [...anillos.map((a) => [...a, a[0]!]), ...obstaculos, [[g[0] - r, g[1]], [g[0] + r, g[1]]] as Vec2[]]);
+    if (sitio) for (const t of simboloDireccion(sitio.p, grados, x.contorno, sitio.d, cruz)) P.push({ tipo: "linea", puntos: t, estilo: est("forjado-direccion"), objeto: x.id });
   };
   for (const l of pl.enPlanta(f.losas)) {
     const anillos = [l.contorno as Vec2[], ...((l.huecos ?? []) as Vec2[][])];
@@ -348,24 +356,28 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
     // en el sitio más despejado: lejos de los bordes, las vigas, los ábacos y el rótulo
     const g = rotuloForjado(anillos, ejesVigas);
     const flecha = pendiente(l, anillos, g);
-    if (!o.atenuado) {
-      const r = 1.2; // medio rótulo, m, aproximado: sólo para no ponerse debajo
-      const obstaculos = [...anillos.map((a) => [...a, a[0]!]), ...ejesVigas, ...((l.reticular?.abacos ?? []) as Vec2[][]).map((a) => [...a, a[0]!]), [[g[0] - r, g[1]], [g[0] + r, g[1]]] as Vec2[], ...flecha];
-      const sitio = sitioDespejado(anillos, obstaculos);
-      if (sitio) for (const t of simboloDireccion(sitio.p, l.eje1 ?? 0, l.contorno, sitio.d)) P.push({ tipo: "linea", puntos: t, estilo: est("forjado-direccion"), objeto: l.id });
-    }
+    direccion(l, anillos, g, l.eje1 ?? 0, [...ejesVigas, ...((l.reticular?.abacos ?? []) as Vec2[][]).map((a) => [...a, a[0]!]), ...flecha], true);
     texto(g, etiquetaLosa(l, inc?.plano(l.id)?.pendiente), 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
   }
   for (const p of pl.enPlanta(f.panos)) {
     const anillos = [p.contorno as Vec2[], ...((p.huecos ?? []) as Vec2[][])];
     P.push({ tipo: "poligono", anillos, estilo: est("pano"), objeto: p.id });
-    // Unas rectas en la dirección de las viguetas, separadas lo bastante para verse (≥ 1/12 del paño)
     const d: Vec2 = [Math.cos((p.direccion * Math.PI) / 180), Math.sin((p.direccion * Math.PI) / 180)];
-    const [x0, y0, x1, y1] = cajaDe(p.contorno);
-    const paso = Math.max(p.intereje, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 12 / p.intereje) * p.intereje);
-    for (const [a, b] of rayado(anillos, d, paso)) P.push({ tipo: "linea", puntos: [a, b], estilo: est("pano-viguetas"), objeto: p.id });
+    const ficha = p.chapa ? fichaDeChapa(p.chapa) : undefined;
+    if (ficha && ficha.paso > 0) {
+      // De chapa: una recta por nervio, en su sitio (el primero, a medio paso del borde, como en el 3D)
+      const paso = ficha.paso / 1000;
+      if (!o.atenuado) for (const [a, b] of rayado(anillos, d, paso, paso / 2)) P.push({ tipo: "linea", puntos: [a, b], estilo: est("chapa-nervio"), objeto: p.id });
+    } else {
+      // Unas rectas en la dirección de las viguetas, separadas lo bastante para verse (≥ 1/12 del paño)
+      const [x0, y0, x1, y1] = cajaDe(p.contorno);
+      const paso = Math.max(p.intereje, Math.ceil(Math.hypot(x1 - x0, y1 - y0) / 12 / p.intereje) * p.intereje);
+      for (const [a, b] of rayado(anillos, d, paso)) P.push({ tipo: "linea", puntos: [a, b], estilo: est("pano-viguetas"), objeto: p.id });
+    }
     const g = rotuloForjado(anillos, ejesVigas);
-    pendiente(p, anillos, g);
+    const flecha = pendiente(p, anillos, g);
+    // La flecha de su dirección: la de las viguetas o la de los nervios de la chapa
+    direccion(p, anillos, g, p.direccion, [...ejesVigas, ...flecha], false);
     texto(g, etiquetaPano(p, seccionDePano(f, p), inc?.plano(p.id)?.pendiente), 60, { negrita: true, ancla: "medio", fondo: true, tamano: 13 });
   }
 
@@ -523,12 +535,15 @@ export function fondoModelo(pl: PlantaFisica, o: OpcionesFondo): { primitivas: P
   };
   entrada("losa", "Losa maciza (su nombre o el id y el canto, cm)");
   entrada("losa-reticular", "Forjado reticular, zona aligerada (su nombre o el id y canto+capa/intereje, cm)");
-  entrada("forjado-direccion", "Direcciones de armado de la losa, en cruz: el eje 1 (X) y su perpendicular (Y); en un reticular, las de los nervios");
+  const deLosa = "Direcciones de armado de la losa, en cruz: el eje 1 (X) y su perpendicular (Y); en un reticular, las de los nervios";
+  const dePano = "Dirección de un unidireccional: la de sus viguetas o la de los nervios de su chapa";
+  entrada("forjado-direccion", !pl.enPlanta(f.panos).length ? deLosa : pl.enPlanta(f.losas).length ? `${deLosa}. Con una sola flecha, la dirección de un unidireccional` : dePano);
   entrada("forjado-pendiente", "Hacia dónde sube un forjado inclinado; en sus bordes, la cota de su cara superior (m)");
   entrada("nervio", "Ejes de los nervios del reticular, por su punto de paso");
   entrada("abaco", "Ábaco macizo");
   entrada("hueco-aspa", "Hueco de losa (con aspa)");
-  entrada("pano", "Paño unidireccional; las rayas, en la dirección de sus viguetas");
+  entrada("pano", usados.has("pano-viguetas") ? "Forjado unidireccional; las rayas, en la dirección de sus viguetas" : "Forjado unidireccional");
+  entrada("chapa-nervio", "Nervios de la chapa, al paso de su ficha");
   entrada("faldon", "Faldón de una cubierta de barras y su pendiente; la flecha, hacia donde sube");
   entrada("escalera", "Escalera, con sus peldaños (tabicas × alto / huella, cm); la flecha, hacia donde sube");
   entrada("fachada", "Fachada que recoge el viento, con las marcas hacia fuera");
@@ -727,8 +742,11 @@ function sitioDespejado(anillos: readonly (readonly Vec2[])[], obstaculos: reado
   return mejor;
 }
 
-/** Las dos direcciones de armado de una losa, en cruz (una flecha doble en el eje 1 y otra en su perpendicular): toda losa se arma en las dos, maciza o reticular. */
-function simboloDireccion(c: Vec2, grados: number, contorno: readonly Vec2[], holgura: number): Vec2[][] {
+/**
+ * La dirección de un forjado: una flecha doble según `grados`. Con `cruz`, otra en su perpendicular: toda
+ * losa se arma en las dos, maciza o reticular; un unidireccional trabaja sólo en la suya.
+ */
+function simboloDireccion(c: Vec2, grados: number, contorno: readonly Vec2[], holgura: number, cruz: boolean): Vec2[][] {
   const [x0, y0, x1, y1] = cajaDe(contorno);
   const l = Math.min(Math.max(0.6, Math.min(2.5, Math.min(x1 - x0, y1 - y0) / 4)) / 2, Math.max(0.3, 0.85 * holgura));
   const flecha = (g: number): Vec2[][] => {
@@ -744,7 +762,7 @@ function simboloDireccion(c: Vec2, grados: number, contorno: readonly Vec2[], ho
     ];
     return [[a, b], punta(b, 1), punta(a, -1)];
   };
-  return [...flecha(grados), ...flecha(grados + 90)];
+  return cruz ? [...flecha(grados), ...flecha(grados + 90)] : flecha(grados);
 }
 
 /**
@@ -1220,7 +1238,7 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
         const sobre = g.losa ? losas.get(g.losa) : g.pano ? panos.get(g.pano) : g.faldon ? faldones.get(g.faldon) : undefined;
         const anillos: Vec2[][] | null = g.zona ? [g.zona as Vec2[]] : sobre ? [sobre.contorno as Vec2[], ...((sobre.huecos ?? []) as Vec2[][])] : null;
         if (!anillos) {
-          notas.push(`${g.id}: carga de superficie sin zona, losa ni paño que se pueda dibujar.`);
+          notas.push(`${g.id}: carga de superficie sin zona ni forjado que se pueda dibujar.`);
           return;
         }
         poner({ tipo: "poligono", anillos, estilo: "carga-superficie", objeto: g.id });
@@ -1294,7 +1312,7 @@ export function vistaCargas(f: ModeloFisico, planta: string, caso: string, d: Da
   };
   entrada("zona-viento-presion", "Zona del faldón con presión del viento: su letra en el anejo D del DB SE-AE y la presión con el coeficiente de 10 m²; cada pieza lleva la de su área");
   entrada("zona-viento-succion", "Zona del faldón con succión (negativa: tira hacia fuera)");
-  entrada("carga-superficie", "Carga de superficie (kN/m²), sobre su zona, su losa o su paño; la de una escalera, la de sus datos. Las que ocupan lo mismo se rotulan con su suma; las que se solapan en parte se suman donde se pisan");
+  entrada("carga-superficie", "Carga de superficie (kN/m²), sobre su zona, su forjado o su faldón; la de una escalera, la de sus datos. Las que ocupan lo mismo se rotulan con su suma; las que se solapan en parte se suman donde se pisan");
   entrada("carga-lineal", "Carga lineal (kN/m)");
   entrada("carga-puntual", "Carga puntual (kN): círculo con punto si va hacia abajo, con aspa si va hacia arriba, flecha si es horizontal. Su momento (kN·m): Mz, un arco en su sentido (antihorario, positivo); (Mx, My), una flecha de doble punta (regla de la mano derecha)");
   entrada("carga-pieza", "Carga en una viga, un pilar que llega a la planta o un muro (kN/m o kN/m²)");

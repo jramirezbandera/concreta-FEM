@@ -6,7 +6,9 @@
  *
  * - El eje del zuncho va por el eje de los pilares del lado (los que llegan a la planta y cuya huella
  *   pisa la banda de un zuncho enrasado); sin pilares, enrasado por fuera (b/2 hacia dentro del
- *   borde dibujado). Un lado libre sólo en parte sigue la recta de lo que ya lo ata. Los pilares que
+ *   borde dibujado). También va enrasado si todos los pilares del lado tienen su cara de fuera en el borde
+ *   y son más anchos que él (una fachada con la cara fija, 2026-12-26): por su eje, el forjado asomaba por
+ *   fuera de la viga. Un lado libre sólo en parte sigue la recta de lo que ya lo ata. Los pilares que
  *   tocan el borde por fuera con su cara (la losa dibujada hasta ellos: la cubierta baja de un
  *   escalón, puerta de MA §10.4) también cuentan: el eje va por el suyo, fuera de la losa.
  * - La losa no se toca (fase TB, 2026-10-28, a petición del usuario: el borde dibujado es donde se
@@ -46,6 +48,9 @@ export interface PropuestaVigasBorde {
   vigas: VigaBorde[];
   avisos: string[];
 }
+
+/** Un pilar está enrasado con el borde si su cara de fuera queda a esta distancia de él, m. */
+const CARA_EN_BORDE = 0.01;
 
 const r6 = (v: number) => Math.round(v * 1e6) / 1e6 + 0;
 const p6 = (q: Vec2): Vec2 => [r6(q[0]), r6(q[1])];
@@ -135,7 +140,7 @@ export function proponerVigasBorde(m: ModeloFisico, losaId: string, b: number, h
     ts.forEach((t, i) => {
       if (clase[i] !== "entero") return;
       const ni = dentro[i]!;
-      const en: { id: string; d: number }[] = [];
+      const en: { id: string; d: number; /** Con la cara de fuera en el borde. */ enBorde: boolean }[] = [];
       for (const p of pilares) {
         // Su huella pisa la banda de un zuncho enrasado, a lo largo del lado (o hasta b más allá de sus extremos)
         const ss = p.huella.map((q) => (q[0] - t.A[0]) * t.u[0] + (q[1] - t.A[1]) * t.u[1]);
@@ -148,11 +153,17 @@ export function proponerVigasBorde(m: ModeloFisico, losaId: string, b: number, h
         // zuncho va por su eje, fuera de la losa, y la losa llega a su cara (LV)
         const fuera = dc < -eps || Math.max(...ds) <= 0;
         if (fuera && !(Math.abs(Math.max(...ds)) <= eps && Math.min(...ds) < -eps)) continue;
-        en.push({ id: p.id, d: dc });
+        en.push({ id: p.id, d: dc, enBorde: Math.abs(Math.min(...ds)) <= CARA_EN_BORDE });
       }
       if (en.length) {
         const ds = en.map((x) => x.d);
         const d = ds.reduce((s, x) => s + x, 0) / ds.length;
+        if (d > b / 2 + 1e-9 && en.every((x) => x.enBorde && x.d >= b / 2 - 1e-9)) {
+          delta[i] = b / 2;
+          regla[i] = "enrasada";
+          suyos[i] = en.map((x) => x.id).sort();
+          return;
+        }
         if (Math.max(...ds) - Math.min(...ds) > eps)
           avisos.push(`Los pilares ${en.map((x) => x.id).join(", ")} del lado de (${r6(t.A[0])}, ${r6(t.A[1])}) a (${r6(t.B[0])}, ${r6(t.B[1])}) no están alineados (de ${r6(Math.min(...ds))} a ${r6(Math.max(...ds))} m del borde): el eje va a la media, ${r6(d)} m.`);
         // Por dentro, al eje (nunca fuera de la losa por un pilar que la pisa); por fuera, a su eje
@@ -299,17 +310,6 @@ export function proponerVigasBorde(m: ModeloFisico, losaId: string, b: number, h
   return { losa: losaId, seccion, nueva: !igual, vigas, avisos };
 }
 
-/** La operación que aplica la propuesta: la sección (si es nueva) y las vigas. La losa no se toca. */
-export function operacionVigasBorde(m: ModeloFisico, p: PropuestaVigasBorde): Operacion | null {
-  const l = (m.losas ?? []).find((x) => x.id === p.losa);
-  if (!l || !p.vigas.length) return null;
-  const ops: Operacion[] = [];
-  if (p.nueva) ops.push({ op: "crear", coleccion: "secciones", objeto: p.seccion as never });
-  for (const v of p.vigas) ops.push({ op: "crear", coleccion: "vigas", objeto: { id: v.id, planta: l.planta, puntos: v.puntos, seccion: p.seccion.id } as never });
-  return { op: "lote", operaciones: ops };
-}
-
-/** Lo más lejos del borde de un forjado que puede ir el eje de una de sus vigas de borde, además de su medio ancho, m. */
 /** Hasta dónde sigue un zuncho de un hueco para llegar a la viga o al muro que tiene cerca, m. */
 export const ALCANCE_ZUNCHO = 1;
 
@@ -348,6 +348,17 @@ export function zunchosHastaSuApoyo(m: ModeloFisico, p: PropuestaVigasBorde): Pr
   return { ...p, vigas: p.vigas.map((v) => ({ ...v, puntos: [seguir(v.puntos[1], v.puntos[0]), seguir(v.puntos[0], v.puntos[1])] })) };
 }
 
+/** La operación que aplica la propuesta: la sección (si es nueva) y las vigas. La losa no se toca. */
+export function operacionVigasBorde(m: ModeloFisico, p: PropuestaVigasBorde): Operacion | null {
+  const l = (m.losas ?? []).find((x) => x.id === p.losa);
+  if (!l || !p.vigas.length) return null;
+  const ops: Operacion[] = [];
+  if (p.nueva) ops.push({ op: "crear", coleccion: "secciones", objeto: p.seccion as never });
+  for (const v of p.vigas) ops.push({ op: "crear", coleccion: "vigas", objeto: { id: v.id, planta: l.planta, puntos: v.puntos, seccion: p.seccion.id } as never });
+  return { op: "lote", operaciones: ops };
+}
+
+/** Lo más lejos del borde de un forjado que puede ir el eje de una de sus vigas de borde, además de su medio ancho, m. */
 const HOLGURA_BORDE = 0.25;
 
 /**

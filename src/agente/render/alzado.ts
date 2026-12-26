@@ -704,13 +704,13 @@ export function vistaAlzado(f: ModeloFisico, plano: PlanoAlzado, d: DatosVista, 
   entrada("escalera-alzado", "Escalera, con sus peldaños");
   entrada("escalera-cortada", "Escalera cortada por el plano");
   entrada("losa-cortada", "Losa cortada, con su espesor");
-  entrada("pano-cortado", "Paño unidireccional cortado, con el canto de sus viguetas");
+  entrada("pano-cortado", "Forjado unidireccional cortado, con el canto de sus viguetas");
   entrada("eje-pilar", "Pilar, por el eje de su sección");
   entrada("eje-viga", "Viga paralela al plano, en la cota de su planta; si lo cruza, un cuadrado");
   entrada("muro-alambrico", "Muro paralelo al plano, su contorno; si lo cruza, su eje");
   entrada("fabrica-alambrico", "Muro de ladrillo o de bloque, su contorno; si lo cruza, su eje");
   entrada("losa-alambrico", "Losa cortada, en la cota de su planta");
-  entrada("pano-alambrico", "Paño unidireccional cortado, en la cota de su planta");
+  entrada("pano-alambrico", "Forjado unidireccional cortado, en la cota de su planta");
   entrada("barra-analitica", "Barra del modelo analítico: su tramo flexible");
   entrada("zona-rigida", "Zona rígida u offset de una barra, del nudo al tramo flexible");
   entrada("articulacion", "Momento liberado en el extremo del tramo flexible");

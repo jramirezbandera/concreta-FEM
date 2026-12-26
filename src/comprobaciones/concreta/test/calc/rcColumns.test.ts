@@ -4,7 +4,7 @@
 //   fck=25, fyk=500, Nd=500kN, MEdy=30kNm, MEdz=10kNm, L=3.5m, beta=1
 
 import { describe, it, expect } from 'vitest';
-import { calcRCColumn, calcNM, cantoCurvatura, computeAxis, type BarGroup, type PRDiagram } from '../../lib/calculations/rcColumns.ts';
+import { calcRCColumn, calcNM, cantoCurvatura, computeAxis, type BarGroup, type PRDiagram, ejeIntermedia } from '../../lib/calculations/rcColumns.ts';
 import { rcColumnDefaults } from '../../data/defaults.ts';
 import { getConcrete, getFyd, Es } from '../../data/materials.ts';
 import { getBarArea } from '../../data/rebar.ts';
@@ -92,11 +92,12 @@ describe('RC Columns — FTUX defaults', () => {
     expect(r.lapLength).toBeGreaterThan(0);
   });
 
-  it('checks array has 18 entries', () => {
+  it('checks array has 19 entries', () => {
     // 2026-09-25: +1 por el diámetro mínimo Ø12 del CE §9.5.2(1)
     // (long-bar-diam-min); as-min (0,002·Ac, Eurocódigo) sigue.
+    // 2026-12-25: +1 por la nota de que el cortante no se comprueba.
     const r = calcRCColumn(inp());
-    expect(r.checks).toHaveLength(18);
+    expect(r.checks).toHaveLength(19);
   });
 
   it('result has all required fields', () => {
@@ -972,5 +973,64 @@ describe('2.º orden: c según el momento de 1.er orden (§5.8.8.2(4))', () => {
     const b = calcRCColumn({ ...circ, cCurvatura: 8 });
     expect(a.e2_y).toBeGreaterThan(0);
     expect(b.e2_y / a.e2_y).toBeCloseTo(1.25, 12);
+  });
+});
+
+describe('barras intermedias más gruesas que las de esquina (auditoría 2026-12-25)', () => {
+  const p = { ...rcColumnDefaults, b: 400, h: 400, cornerBarDiam: 12, nBarsX: 2, barDiamX: 25, stirrupDiam: 8 };
+  it('se cuentan en su posición real: a cover + Øcerco + Ø/2', () => {
+    expect(ejeIntermedia(p, 25)).toBe(30 + 8 + 12.5);
+    // Con todo a la distancia de la esquina, d sería 6,5 mm mayor en 4Ø25.
+    const real = calcRCColumn(p).MRdy;
+    const alineada = calcRCColumn({ ...p, cover: 30 - 6.5 }).MRdy;
+    expect(real).toBeLessThan(alineada);
+  });
+  it('las más finas o iguales conservan la capa de la esquina', () => {
+    expect(ejeIntermedia({ ...p, cornerBarDiam: 16 }, 12)).toBe(30 + 8 + 8);
+  });
+});
+
+describe('barras intermedias sujetas (CE Anejo 19 §9.5.3(6); auditoría 2026-12-25)', () => {
+  const fila = (o: Partial<typeof rcColumnDefaults>) =>
+    calcRCColumn({ ...rcColumnDefaults, ...o }).checks.find((c) => c.id === 'bar-restraint');
+  it('500×500 con una intermedia por cara: a más de 150 mm de la esquina, incumple', () => {
+    const f = fila({ b: 500, h: 500, cornerBarDiam: 20, nBarsX: 1, nBarsY: 1, barDiamX: 16, barDiamY: 16, stirrupDiam: 8 })!;
+    expect(f.value).toBe('202 mm'); // (500 − 2·48)/2
+    expect(f.status).toBe('fail');
+  });
+  it('con horquillas declaradas cumple', () => {
+    expect(fila({ b: 500, h: 500, nBarsX: 1, horquillas: true })!.status).toBe('ok');
+  });
+  it('con varias por cara cuenta la más alejada de las dos esquinas', () => {
+    // 4 intermedias en 600: la 2.ª y la 3.ª quedan a 2/5 del ancho entre esquinas.
+    expect(fila({ b: 600, h: 600, nBarsX: 4 })!.value).toBe(`${((2 * (600 - 2 * 44)) / 5).toFixed(0)} mm`);
+    expect(fila({ b: 300, h: 300, nBarsX: 1 })!.status).toBe('ok');
+  });
+  it('sin intermedias, o en el circular, no hay nada que sujetar', () => {
+    expect(fila({ b: 600, h: 600 })).toBeUndefined();
+    expect(fila({ sectionType: 'circular' })).toBeUndefined();
+  });
+});
+
+describe('separación con el árido y notas del pilar (auditoría 2026-12-25)', () => {
+  const de = (o: Partial<typeof rcColumnDefaults>) => calcRCColumn({ ...rcColumnDefaults, ...o }).checks;
+  it('la separación libre mínima es dg + 5 mm con árido de 20 mm', () => {
+    // 300 − 72 − 32 − 7·12 = 112 mm en 8 huecos: 14 mm; con 5, 22,7 mm.
+    const f = de({ nBarsX: 5, barDiamX: 12 }).find((c) => c.id === 'bar-spacing-x')!;
+    expect(f.limit).toBe('≥ 25 mm');
+    expect(f.status).toBe('fail');
+    expect(de({ nBarsX: 5, barDiamX: 12, aggSize: 12 }).find((c) => c.id === 'bar-spacing-x')!.status).toBe('ok');
+  });
+  it('dice que no comprueba el fuego', () => {
+    expect(de({}).find((c) => c.id === 'scope-cortante')!.description).toMatch(/fuego/);
+  });
+  it('dice que no comprueba el cortante, y que por encima de 4:1 es un muro', () => {
+    const ids = (o: Partial<typeof rcColumnDefaults>) => de(o).map((c) => c.id);
+    expect(ids({})).toContain('scope-cortante');
+    expect(ids({ sectionType: 'circular' })).toContain('scope-cortante');
+    expect(ids({ b: 250, h: 1000 })).not.toContain('scope-muro');
+    expect(ids({ b: 250, h: 1050 })).toContain('scope-muro');
+    expect(ids({ fck: 20 })).toContain('scope-existente');
+    expect(ids({ cover: 20 })).toContain('cover-min');
   });
 });

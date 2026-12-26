@@ -135,6 +135,11 @@ export interface TimberColumnResult {
 }
 
 function toStatus(util: number): CheckStatus {
+  // Un aprovechamiento negativo no existe: demanda y capacidad son magnitudes.
+  // Sale de un dato con el signo cambiado (un cortante o un momento negativo
+  // guardado o llegado por enlace) y, sin esto, «−549 %» caía en «cumple».
+  // NaN también incumple (ninguna comparación lo deja pasar).
+  if (!(util >= 0)) return 'fail';
   if (util < WARN_UTIL) return 'ok';
   if (util < 1.0) return 'warn';
   return 'fail';

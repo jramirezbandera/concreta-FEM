@@ -112,7 +112,7 @@ const cargaObra = (g: GeometriaChapa) => ((1.35 * g.pp + 1.5 * CARGA_EJECUCION) 
 const momentoObra = (g: GeometriaChapa) => (g.ficha.modulo * 1000 * (g.b / 1000) * g.fyp) / GAMMAS_CHAPA.chapa / 1e6;
 
 /** La sección de arriba junto a los apoyos: su acero (mm² en la franja), su canto útil y su momento, con los nervios comprimidos. */
-export function negativoChapa(g: GeometriaChapa, a: ArmadoChapaObra, lugar: "apoyos" | "centro"): { As: number; d: number; MRd: number; diametro: number } {
+export function negativoChapa(g: GeometriaChapa, a: ArmadoChapaObra, lugar: "apoyos" | "centro"): { As: number; d: number; MRd: number; diametro: number; ejes: number } {
   const n = lugar === "apoyos" ? a.negativos : undefined;
   const As = ((areaCada(a.malla) + areaCada(n)) * g.b) / 1000;
   // Las barras, debajo de la malla
@@ -121,7 +121,7 @@ export function negativoChapa(g: GeometriaChapa, a: ArmadoChapaObra, lugar: "apo
   const fcd = (0.85 * g.fck) / GAMMAS_CHAPA.hormigon;
   // (sin contar más acero del que equilibra una fibra neutra a 0,45·d)
   const x = Math.min((As * a.fyk) / GAMMAS_CHAPA.barras / (fcd * bw), 0.45 * d);
-  return { As, d, MRd: Math.max(0, (fcd * bw * x * (d - x / 2)) / 1e6), diametro: Math.max(a.malla.diametro, n?.diametro ?? 0) };
+  return { As, d, MRd: Math.max(0, (fcd * bw * x * (d - x / 2)) / 1e6), diametro: Math.max(a.malla.diametro, n?.diametro ?? 0), ejes: 1 / (1 / a.malla.separacion + (n ? 1 / n.separacion : 0)) };
 }
 
 /** E·I de la losa mixta fisurada, N·mm², con una fluencia φ: el hormigón de encima de la chapa y la chapa entera. */
@@ -213,7 +213,7 @@ export function comprobarChapa(d: DemandasChapa, a: ArmadoChapaObra): Comprobaci
   if (d.negativo.centro) anotar("malla/bending", "malla", makeCheckQty("bending", "", d.negativo.centro.valor, negativoChapa(g, a, "centro").MRd, "moment", "CE Anejo 30 §9.7.2(7)"), "Malla en el centro del vano, donde tracciona por arriba: MEd ≤ MRd", d.negativo.centro);
   if (d.cortanteNegativo) anotar("cortante/apoyos", "negativos", makeCheckQty("shear", "", d.cortanteNegativo.valor, vrdcCara(ap, nerviosChapa(g), g.fck), "force", "CE Anejo 30 §9.7.5 · Anejo 19 §6.2.2"), "Cortante junto a los apoyos, donde tracciona por arriba: VEd ≤ VRd,c", d.cortanteNegativo);
   if (d.cpNegativo) {
-    const wk = fisuraSuperior({ bf: g.b, hf: g.hc, bw: nerviosChapa(g), h: g.h, fck: g.fck }, a.recubrimiento, ap.As, ap.d, ap.diametro, d.cpNegativo.valor);
+    const wk = fisuraSuperior({ bf: g.b, hf: g.hc, bw: nerviosChapa(g), h: g.h, fck: g.fck }, a.recubrimiento, ap.As, ap.d, ap.diametro, d.cpNegativo.valor, ap.ejes);
     const lim = wkMax[a.exposicion] ?? 0.3;
     anotar("negativos/cracking", "negativos", makeCheck("cracking", "", wk, lim, `wk = ${dec(wk, 3)} mm`, `wmax = ${dec(lim, 2)} mm`, "CE Anejo 30 §9.8.1 · Anejo 19 §7.3.4"), "Fisuración sobre los apoyos", d.cpNegativo);
   }

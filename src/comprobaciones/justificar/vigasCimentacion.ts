@@ -6,7 +6,7 @@ import { armadoViga, textoBarras, type ArmadoVanoViga, type BarrasCara, type Dat
 import { getConcrete, getFyd } from "../concreta/data/materials.ts";
 import { getBarArea } from "../concreta/data/rebar.ts";
 import { beamMNCapacity } from "../concreta/lib/calculations/rcBeamMN.ts";
-import { comoViga, datosAtado, vanoDe, type DemandasVigaCimentacion, type FilaAtado } from "../vigasAtado.ts";
+import { comoViga, datosAtado, flexionConSismo, vanoDe, type DemandasVigaCimentacion, type FilaAtado } from "../vigasAtado.ts";
 import type { FilaViga } from "../comprobar/vigas.ts";
 import { Desarrollo, NoCuadra } from "./desarrollo.ts";
 import { bloqueAgotamiento } from "./seccionAgotada.ts";
@@ -53,7 +53,7 @@ export function desarrolloVigaCimentacion(D: DemandasVigaCimentacion, b: number,
     return { d, u: d.paso("u", "η", "N/NR", "", uso) };
   }
   const superior = f.id.includes("sup-");
-  const e = superior ? (D.centradora?.superiorSismo ?? D.flexionSismo?.superior) : (D.centradora?.inferiorSismo ?? D.flexionSismo?.inferior);
+  const e = flexionConSismo(D, superior ? "superior" : "inferior");
   if (!e) return null;
   const [tira, otra] = superior ? [a.superior, a.inferior] : [a.inferior, a.superior];
   d.bloque("Flexión con esa tracción");

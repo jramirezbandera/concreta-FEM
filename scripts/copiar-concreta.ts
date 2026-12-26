@@ -28,8 +28,8 @@ const MANIFIESTO = "manifiesto.json";
 const LEEME = "LEEME.md";
 
 const REPOSITORIO = "https://github.com/wh0am1-dev/concreta";
-/** El commit fijado (CO-d): release 261209.0, 2026-12-09 (antes, 6fdc7e7: release 261113.0, 2026-11-13). */
-const COMMIT = "ab59423932e2fbc52e43ad5ae0bb1667248776c1";
+/** El commit fijado (CO-d): release 261226.0, 2026-12-26 (antes, ab59423: 261209.0, 2026-12-09; y 6fdc7e7: 261113.0, 2026-11-13). */
+const COMMIT = "e881f4d133e02fc54766778e95a95980a3db4315";
 
 /** Los módulos y sus pruebas, por tramos de CO. Las rutas, las de Concreta. */
 const ENTRADAS: readonly string[] = [
@@ -137,26 +137,26 @@ const parche = (nombre: string) => readFileSync(join(RAIZ, "scripts", "parches-c
 /**
  * Parches mínimos: sustituir `de` (una sola vez) por `a` en `fichero`.
  *
- * - **Zapatas, por velocidad (2026-12-06):** el punzonamiento de `calcIsolatedFooting` integra las esquinas
- *   redondeadas de 80 perímetros con 256 puntos cada una (`areaComun`, `tramo`): con el sismo, el 93 % del
- *   tiempo de proponer las zapatas. La media altura del contorno y el coseno de cada punto sólo dependen de la
- *   geometría del pilar y de a, no de las cargas, y se repiten de una llamada a otra: se guardan
- *   (`puntosTramo`), con las mismas cuentas en el mismo orden, así que el módulo da los mismos bits.
+ * - **Zapatas, por velocidad (2026-12-06; rehechos el 2026-12-26 con la ley lineal de la 261226.0):** el
+ *   punzonamiento de `calcIsolatedFooting` integra la presión dentro de 80 perímetros por ley, con 512 puntos
+ *   en las esquinas redondeadas de cada uno (`reaccionDentro`). Los puntos no dependen de las cargas y se
+ *   guardan (`puntosTramo`); y una cota cerrada de cada perímetro (`cotaDentro`) deja sin integrar los que no
+ *   pueden ser el crítico. Las mismas cuentas en el mismo orden, así que el módulo da los mismos bits.
  * - **Los γ de los materiales (CO-e, SM-1, 2026-12-22):** el módulo de pilares y `calcRcShear` llevan 1,5 y 1,15
  *   fijos. `gammaC` y `gammaS`, opcionales, los cambian (1,3 y 1,0 en la situación sísmica); sin ellos, los
  *   mismos bits. Por subir a Concreta.
- * - **Más de las zapatas, por velocidad (2026-12-23):** el perímetro crítico se acota antes de integrar y el
- *   flector de la cara superior sólo se integra si hay despegue, con los mismos bits; y `soloTerreno`,
- *   opcional, no calcula el armado cuando sólo se va a leer el terreno.
+ * - **Más de las zapatas, por velocidad (2026-12-23):** el flector de la cara superior sólo se integra si hay
+ *   despegue, con los mismos bits; y `soloTerreno`, opcional, no calcula el armado cuando sólo se va a leer el
+ *   terreno.
  * - **La bisección de los pilares, por velocidad (2026-12-23):** `computeAxis` integra la sección en 80
  *   bisecciones de 240 tiras; ahora la hace `src/comprobaciones/seccionNM.ts`, con los mismos bits
  *   (`docs/fem3d/optimizacion.md`).
  */
 export const PARCHES: readonly { fichero: string; motivo: string; de: string; a: string; corrige?: true }[] = [
   { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: los puntos de las esquinas del perímetro de punzonamiento, guardados (`puntosTramo`); mismos bits", de: parche("zapata-puntos.de.txt"), a: parche("zapata-puntos.a.txt") },
-  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: `tramo` toma los puntos guardados y, si el bloque de presiones abarca el contorno en y, su suma; mismos bits", de: parche("zapata-tramo.de.txt"), a: parche("zapata-tramo.a.txt") },
-  // A3-8 (auditoría 3): el único parche que cambia un resultado (`corrige`); por subir a Concreta
-  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "corrección: la cuantía del punzonamiento, √(ρx·ρy) y no la media de las dos (CE A19 §6.4.4(1)); con las dos parrillas iguales, mismos bits", de: parche("zapata-rho.de.txt"), a: parche("zapata-rho.a.txt"), corrige: true },
+  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: la integral de la ley lineal en un rectángulo (`integraRect`), sin crear arrays; mismos bits", de: parche("zapata-integra.de.txt"), a: parche("zapata-integra.a.txt") },
+  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: la presión en una vertical del perímetro, con su media altura dada (`altoCon`); mismos bits", de: parche("zapata-alto.de.txt"), a: parche("zapata-alto.a.txt") },
+  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: `tramo` toma los puntos guardados; mismos bits", de: parche("zapata-tramo.de.txt"), a: parche("zapata-tramo.a.txt") },
   ...[
     { fichero: "src/data/defaults.ts", de: "  circBarDiam?: number;\n}\n", a: "  circBarDiam?: number;\n  /** Coeficientes parciales de los materiales. Ausentes ⇒ 1,5 y 1,15; 1,3 y 1,0 en situación accidental (CE Anejo 19 tabla A19.2.1). */\n  gammaC?: number;\n  gammaS?: number;\n}\n" },
     { fichero: "src/lib/calculations/rcColumns.ts", de: "import { getConcrete, getFyd, Es } from '../../data/materials.ts';\n", a: "import { getConcrete, getFyd, Es } from '../../data/materials.ts';\nimport { GAMMA_C, GAMMA_S } from '../../data/factors.ts';\n" },
@@ -168,11 +168,11 @@ export const PARCHES: readonly { fichero: string; motivo: string; de: string; a:
   ].map((x) => ({ ...x, motivo: "entrada opcional: los γ de los materiales (CO-e, SM-1), para la situación sísmica; sin ellos, los mismos bits" })),
   // Por velocidad (2026-12-23, `docs/fem3d/optimizacion.md`)
   { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: el flector que tracciona la cara superior, sólo donde el terreno no puede con el peso; mismos bits", de: parche("zapata-flector.de.txt"), a: parche("zapata-flector.a.txt") },
-  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: una cota del aprovechamiento de cada perímetro de punzonamiento (`cotaArea`)", de: parche("zapata-perimetro.de.txt"), a: parche("zapata-perimetro.a.txt") },
+  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: una cota de lo que descuenta el terreno en cada perímetro de punzonamiento (`cotaDentro`)", de: parche("zapata-perimetro.de.txt"), a: parche("zapata-perimetro.a.txt") },
   { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: el perímetro crítico, integrando sólo los que pueden serlo; mismos bits", de: parche("zapata-critico.de.txt"), a: parche("zapata-critico.a.txt") },
-  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "velocidad: dónde se guardan las cotas", de: "export function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFootingResult {\n", a: "const cotasPunz = new Float64Array(80);\n\nexport function calcIsolatedFooting(inp: IsolatedFootingInputs): IsolatedFootingResult {\n" },
   { fichero: "src/data/defaults.ts", motivo: "entrada opcional, por velocidad: sólo lo del terreno (sin el punzonamiento ni la armadura superior, cuyas filas entonces no valen); sin ella, los mismos bits", de: "  phi_sup_y:          number;  // mm\n  s_sup_y:            number;  // mm\n}\n", a: "  phi_sup_y:          number;  // mm\n  s_sup_y:            number;  // mm\n  /** Sólo se van a leer la presión, la excentricidad, el vuelco, el deslizamiento y las vigas: ni el punzonamiento ni la armadura superior se calculan, y sus filas no valen. */\n  soloTerreno?:       boolean;\n}\n" },
   { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "entrada opcional: la armadura superior no se calcula con `soloTerreno`", de: "  const plano = planoPresiones(V_sup,", a: "  const plano = inp.soloTerreno ? null : planoPresiones(V_sup," },
+  { fichero: "src/lib/calculations/isolatedFooting.ts", motivo: "entrada opcional: las leyes de presión del armado no se calculan con `soloTerreno`", de: "plano: planoPresiones(V, My / V, Mx / V, B, L), q: W_tot / (B * L),", a: "plano: inp.soloTerreno ? null : planoPresiones(V, My / V, Mx / V, B, L), q: W_tot / (B * L)," },
   { fichero: "src/lib/calculations/rcColumns.ts", motivo: "velocidad: la bisección del axil (`computeAxis`), con las integraciones justas (`src/comprobaciones/seccionNM.ts`); mismos bits", de: parche("pilar-axil.de.txt"), a: parche("pilar-axil.a.txt") },
   { fichero: "src/lib/calculations/rcColumns.ts", motivo: "velocidad: la importación de `seccionNM`", de: "/** One rebar layer of the fiber model.", a: "import { seccionNM } from '../../../seccionNM.ts';\n\n/** One rebar layer of the fiber model." },
 ];

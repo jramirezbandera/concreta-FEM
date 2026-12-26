@@ -213,7 +213,10 @@ export interface TimberBeamResult {
   sigma_m_fi: number;       // N/mm²
   tau_fi: number;           // N/mm²
   kfi: number;              // 1.25 aserrada / 1.15 glulam (EN 1995-1-2 §2.3)
-  kcrit_fi: number;         // LTB en fuego (1.0 si arriostrada / 3 caras)
+  kcrit_fi: number;         // LTB en fuego (1.0 si arriostrada o sin vuelco posible)
+  /** El vuelco en incendio se comprueba (false: sin fuego, o tablero que arriostra
+   *  declarado en biapoyada). */
+  fireLtbChecked: boolean;
   fm_k_fi: number;          // N/mm² = kfi·fm_k (γM,fi = 1.0)
   fv_k_fi: number;          // N/mm² = kfi·fv_k
   // Results
@@ -237,6 +240,11 @@ function cargasElu(inp: TimberBeamInputs, soloPermanente: boolean): { w: number;
 }
 
 function toStatus(util: number): CheckStatus {
+  // Un aprovechamiento negativo no existe: demanda y capacidad son magnitudes.
+  // Sale de un dato con el signo cambiado (un cortante o un momento negativo
+  // guardado o llegado por enlace) y, sin esto, «−549 %» caía en «cumple».
+  // NaN también incumple (ninguna comparación lo deja pasar).
+  if (!(util >= 0)) return 'fail';
   if (util < WARN_UTIL) return 'ok';
   if (util < 1.0) return 'warn';
   return 'fail';
@@ -301,7 +309,7 @@ function invalidResult(error: string): TimberBeamResult {
     permGoverns: false,
     fireActive: false, t_fire: 0, betaN: 0, dchar: 0, def: 0,
     b_ef: 0, h_ef: 0, MEd_fi: 0, VEd_fi: 0,
-    sigma_m_fi: 0, tau_fi: 0, kfi: 0, kcrit_fi: 1, fm_k_fi: 0, fv_k_fi: 0,
+    sigma_m_fi: 0, tau_fi: 0, kfi: 0, kcrit_fi: 1, fireLtbChecked: false, fm_k_fi: 0, fv_k_fi: 0,
     checks: [],
   };
 }
@@ -550,13 +558,19 @@ export function calcTimberBeam(inp: TimberBeamInputs): TimberBeamResult {
   const tau_fi     = (fireActive && A_fi_ef > 0)  ? 1.5 * VEd_fi * 1e3 / A_fi_ef : 0;
 
   // LTB en situación de incendio (fix auditoría #111): la sección residual es
-  // muy esbelta (R60 con defaults: 40×345, h/b≈8.6). Con 3 caras expuestas se
-  // presume tablero superior que arriostra el borde comprimido (kcrit,fi=1);
-  // con 4 caras expuestas no hay arriostramiento y §6.3.3 aplica con la
-  // geometría residual.
+  // muy esbelta (R60 con defaults: 40×345, h/b≈8.6) y §6.3.3 aplica con la
+  // geometría residual. Hasta el 2026-12-20, con 3 caras expuestas se suponía
+  // que el tablero arriostraba el borde comprimido y no se comprobaba; pero que
+  // la cara superior no se queme no dice que el tablero y sus fijaciones sigan
+  // arriostrando durante la R exigida (auditoría 2026-12, hallazgo 05). Ahora
+  // se exime sólo si el usuario lo declara, y sólo en biapoyada: en ménsula y
+  // con empotramientos el borde comprimido es el inferior junto al apoyo, y un
+  // tablero encima no lo sujeta.
   // Con sección residual apaisada (h_ef ≤ b_ef) tampoco hay vuelco: kcrit,fi = 1.
+  const fireLtbBraced = inp.exposedFaces !== 4 && inp.fireTopBraced === true && bc === 'ss';
+  const fireLtbChecked = fireActive && !fireLtbBraced;
   let kcrit_fi = 1.0;
-  if (fireActive && inp.exposedFaces === 4 && b_ef > 0 && h_ef > b_ef) {
+  if (fireLtbChecked && b_ef > 0 && h_ef > b_ef) {
     const sigma_m_crit_fi = 0.78 * b_ef * b_ef * E0_05_Nmm2 / (h_ef * Lef);
     const lambda_rel_fi = Math.sqrt(fm_k_fi / sigma_m_crit_fi);
     kcrit_fi = lambda_rel_fi <= 0.75 ? 1.0
@@ -713,15 +727,28 @@ export function calcTimberBeam(inp: TimberBeamInputs): TimberBeamResult {
         'fire',
       ));
 
-      // LTB en fuego — solo con 4 caras expuestas (sin tablero que arriostre);
-      // la sección residual es muy esbelta (fix auditoría #111)
-      if (inp.exposedFaces === 4) {
+      // LTB en fuego — salvo tablero que arriostra declarado en biapoyada; la
+      // sección residual es muy esbelta (fix auditoría #111, hallazgo 05 de 2026-12)
+      if (fireLtbChecked) {
         const fm_fi_eff = kcrit_fi * fm_k_fi;
+        const porQue = inp.exposedFaces === 4
+          ? '4 caras, sin arriostrar'
+          : inp.fireTopBraced && bc !== 'ss'
+            ? 'el tablero no sujeta el borde inferior, comprimido junto al empotramiento'
+            : '3 caras, sin arriostramiento acreditado en incendio';
         checks.push(mkCheckQ(
           'fire-ltb',
           `Incendio — Pandeo lateral σm,fi ≤ kcrit,fi·kfi·fm,k (kcrit,fi=${dec(kcrit_fi, 2)}, sección residual ${dec(b_ef, 0)}×${dec(h_ef, 0)} mm)`,
           sigma_m_fi, fm_fi_eff, 'stress',
-          'EN 1995-1-2 §4.2.2 + EN 1995-1-1 §6.3.3 — LTB de la sección residual (4 caras, sin arriostrar)',
+          `EN 1995-1-2 §4.2.2 + EN 1995-1-1 §6.3.3 — LTB de la sección residual (${porQue})`,
+          'fire',
+        ));
+      } else {
+        checks.push(mkNeutral(
+          'fire-ltb-braced',
+          'Incendio — Pandeo lateral: no aplica, el tablero arriostra el borde comprimido durante el incendio (declarado; justificar sus fijaciones para la R exigida)',
+          'DECLARADO',
+          'EN 1995-1-1 §6.3.3 / DB SI Anejo E',
           'fire',
         ));
       }
@@ -778,7 +805,7 @@ export function calcTimberBeam(inp: TimberBeamInputs): TimberBeamResult {
     b_ef, h_ef,
     MEd_fi, VEd_fi,
     sigma_m_fi, tau_fi,
-    kfi, kcrit_fi, fm_k_fi, fv_k_fi,
+    kfi, kcrit_fi, fireLtbChecked, fm_k_fi, fv_k_fi,
     checks,
   };
 }

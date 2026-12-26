@@ -100,7 +100,8 @@ describe("CO2-p: una sola barra por cara", () => {
     const v = d.vanos[0]!;
     const una = proponerVano(d, v, undefined, { usuario: { ...UNA, inferior: { n: 1, diametro: 20 }, fijas: ["inferior"] } });
     expect(una.armado).toMatchObject({ inferior: { n: 1, diametro: 20 }, superior: { n: 1 }, cercos: { ramas: 1 } });
-    const D2 = { n: 2, diametro: 12 };
+    // (2Ø12 no caben ya: quedan a 24 mm y piden 25, los del árido más 5)
+    const D2 = { n: 2, diametro: 10 };
     const dos = proponerVano(d, v, undefined, { usuario: { inferior: D2, superior: D2, cercos: { diametro: 6, separacion: 150 }, fijas: ["inferior", "superior"] } });
     expect(dos.armado).toMatchObject({ inferior: D2, superior: D2 });
     expect(ramasDe(dos.armado!.cercos)).toBe(2);

@@ -4,7 +4,7 @@
  *
  * El módulo de deformación se escribe en MPa (en el fichero, kN/m²). Puro: sin IO.
  */
-import { CORROSIONES, erroresCapas, erroresMicropilotesObra, INYECCIONES, PERFORACIONES, VIDAS, type CapaTerreno, type MicropilotesObra } from "../comprobaciones/armadoEncepados.ts";
+import { CORROSIONES, erroresCapas, erroresMicropilotesObra, INYECCIONES, PERFORACIONES, UNIONES, VIDAS, type CapaTerreno, type MicropilotesObra } from "../comprobaciones/armadoEncepados.ts";
 import type { DatosTerreno, ObraProyecto } from "../agente/obra.ts";
 
 export interface BorradorCapa {
@@ -16,6 +16,8 @@ export interface BorradorCapa {
   /** La resistencia sin drenaje (cohesiva, kPa) o el coeficiente de uniformidad (granular): cada uno, el suyo. */
   su: string;
   cu: string;
+  /** Ángulo de rozamiento de una granular, grados. */
+  fi: string;
   /** MPa. */
   E: string;
 }
@@ -34,6 +36,8 @@ export interface BorradorMicropilotes {
   lechada: string;
   inyeccion: string;
   ejecucion: string;
+  /** m con camisa perdida desde la cabeza. */
+  camisa: string;
   corrosion: string;
   vida: string;
   union: string;
@@ -43,13 +47,13 @@ const texto = (v: number | undefined): string => (v === undefined ? "" : String(
 const leer = (t: string): number | undefined => (t.trim() === "" ? undefined : Number(t.trim().replace(",", ".")));
 
 export const claveTubo = (t: { de: number; e: number }): string => `${t.de}x${t.e}`;
-export const CAPA_NUEVA: BorradorCapa = { nombre: "", tipo: "granular", espesor: "", rflim: "", nspt: "", su: "", cu: "", E: "" };
+export const CAPA_NUEVA: BorradorCapa = { nombre: "", tipo: "granular", espesor: "", rflim: "", nspt: "", su: "", cu: "", fi: "", E: "" };
 
 export const NOMBRES_MICROPILOTES = {
   inyeccion: { IU: "Única (IU)", IR: "Repetitiva (IR)", IRS: "Repetitiva y selectiva (IRS)" } satisfies Record<(typeof INYECCIONES)[number], string>,
   ejecucion: { "sin-revestir": "Sin revestir", lodos: "Con lodos", "revestimiento-recuperable": "Con revestimiento recuperable", "camisa-perdida": "Con camisa perdida" } satisfies Record<(typeof PERFORACIONES)[number], string>,
   corrosion: { natural: "Natural, sin agresividad", contaminado: "Contaminado o industrial", agresivo: "Natural agresivo", relleno: "Relleno, sin agresividad", "relleno-agresivo": "Relleno agresivo" } satisfies Record<(typeof CORROSIONES)[number], string>,
-  union: { "sin-perdida": "Sin pérdida de sección", otra: "Con pérdida de sección" },
+  union: { "a-tope": "Machihembradas a tope", "sin-perdida": "Con manguito o ensanche, sin pérdida", otra: "Otras" } satisfies Record<(typeof UNIONES)[number], string>,
 } as const;
 
 export function borradorMicropilotes(o: ObraProyecto | undefined): BorradorMicropilotes {
@@ -57,7 +61,7 @@ export function borradorMicropilotes(o: ObraProyecto | undefined): BorradorMicro
   const t = o?.terreno;
   return {
     modo: m?.tope ? "tope" : "capas",
-    capas: (t?.capas ?? []).map((c) => ({ nombre: c.nombre ?? "", tipo: c.tipo, espesor: texto(c.espesor), rflim: texto(c.rflim), nspt: texto(c.nspt), su: texto(c.su), cu: texto(c.cu), E: texto(c.E === undefined ? undefined : c.E / 1000) })),
+    capas: (t?.capas ?? []).map((c) => ({ nombre: c.nombre ?? "", tipo: c.tipo, espesor: texto(c.espesor), rflim: texto(c.rflim), nspt: texto(c.nspt), su: texto(c.su), cu: texto(c.cu), fi: texto(c.fi), E: texto(c.E === undefined ? undefined : c.E / 1000) })),
     cota: texto(t?.cota),
     nivelFreatico: texto(t?.nivelFreatico),
     tope: { compresion: texto(m?.tope?.compresion), traccion: texto(m?.tope?.traccion), horizontal: texto(m?.tope?.horizontal) },
@@ -67,6 +71,7 @@ export function borradorMicropilotes(o: ObraProyecto | undefined): BorradorMicro
     lechada: texto(m?.lechada),
     inyeccion: m?.inyeccion ?? "",
     ejecucion: m?.ejecucion ?? "",
+    camisa: texto(m?.camisa),
     corrosion: m?.corrosion ?? "",
     vida: m?.vida === undefined ? "" : String(m.vida),
     union: m?.union ?? "",
@@ -74,7 +79,7 @@ export function borradorMicropilotes(o: ObraProyecto | undefined): BorradorMicro
 }
 
 /** Una capa sin nada escrito no cuenta (la que se acaba de añadir). */
-const vacia = (c: BorradorCapa) => [c.nombre, c.espesor, c.rflim, c.nspt, c.su, c.cu, c.E].every((x) => x.trim() === "");
+const vacia = (c: BorradorCapa) => [c.nombre, c.espesor, c.rflim, c.nspt, c.su, c.cu, c.fi, c.E].every((x) => x.trim() === "");
 
 /** Lo que se dibuja mientras se escribe: las capas con lo que ya valga. */
 export const capasDibujadas = (b: BorradorMicropilotes): Partial<CapaTerreno>[] =>
@@ -93,10 +98,10 @@ export const capasDibujadas = (b: BorradorMicropilotes): Partial<CapaTerreno>[] 
     return r;
   });
 
-const CAMPOS_CAPA = { espesor: "el espesor", rflim: "el fuste límite", nspt: "el NSPT", su: "la resistencia sin drenaje", cu: "el coeficiente de uniformidad", E: "el módulo de deformación" } as const;
+const CAMPOS_CAPA = { espesor: "el espesor", rflim: "el fuste límite", nspt: "el NSPT", su: "la resistencia sin drenaje", cu: "el coeficiente de uniformidad", fi: "el ángulo de rozamiento", E: "el módulo de deformación" } as const;
 /** Los mensajes del dato, sin el nombre de sus campos en el fichero. */
 const enPalabras = (s: string) => {
-  const t = s.replace(/ \((rflim|su|cu|de|e)\)/g, "").replace(/ \((de|e), entre/g, " (entre");
+  const t = s.replace(/ \((rflim|su|cu|fi|de|e)\)/g, "").replace(/ \((de|e), entre/g, " (entre");
   return `${t[0]!.toUpperCase()}${t.slice(1)}.`;
 };
 
@@ -111,7 +116,7 @@ export function leerMicropilotes(b: BorradorMicropilotes, terreno: DatosTerreno 
   for (const [i, c] of escritas.entries()) {
     const r: Partial<CapaTerreno> = { tipo: c.tipo };
     for (const k of Object.keys(CAMPOS_CAPA) as (keyof typeof CAMPOS_CAPA)[]) {
-      if ((k === "su" && c.tipo !== "cohesivo") || (k === "cu" && c.tipo !== "granular")) continue;
+      if ((k === "su" && c.tipo !== "cohesivo") || ((k === "cu" || k === "fi") && c.tipo !== "granular")) continue;
       const v = leer(c[k]);
       if (v === undefined) continue;
       if (!Number.isFinite(v)) return no(`Capa ${i + 1}: ${CAMPOS_CAPA[k]}, «${c[k]}», no es un número.`);
@@ -135,7 +140,8 @@ export function leerMicropilotes(b: BorradorMicropilotes, terreno: DatosTerreno 
     else delete t[k];
   }
   const m: MicropilotesObra = {};
-  for (const [k, que] of [["perforacion", "El diámetro de perforación"], ["acero", "El límite elástico del tubo"], ["lechada", "La resistencia de la lechada"]] as const) {
+  for (const [k, que] of [["perforacion", "El diámetro de perforación"], ["acero", "El límite elástico del tubo"], ["lechada", "La resistencia de la lechada"], ["camisa", "La longitud de la camisa"]] as const) {
+    if (k === "camisa" && b.ejecucion !== "camisa-perdida") continue;
     const v = leer(b[k]);
     if (v !== undefined && !Number.isFinite(v)) return no(`${que}: «${b[k]}» no es un número.`);
     if (v !== undefined) m[k] = v;

@@ -72,7 +72,7 @@ export function entradaViga(p: PerfilAcero, L: number, MEd: number, VEd: number,
 }
 
 /** Las filas del módulo de vigas que son de la sección (las demás dependen de su viga de un vano). */
-const DE_SECCION = new Set(["classification", "bending", "shear", "interaction"]);
+const DE_SECCION = new Set(["classification", "bending", "shear", "shear-buckling", "interaction"]);
 
 export interface VuelcoComprobado {
   /** kN·m: el momento crítico, la resistencia a vuelco y el momento que comprime el ala. */
@@ -212,7 +212,7 @@ export function comprobarVanoAcero(d: DemandasViga, v: DemandasVano, vuelco: Vue
         const esfuerzos = d.axilSinValor || !axil ? [0, ...e.esfuerzos.slice(1)] : e.esfuerzos;
         // La flexión en su plano, su cortante y su vuelco son de las filas de la viga; el pandeo, sólo con axil. La
         // esbeltez límite es una recomendación para las piezas comprimidas (pilares y barras), no para una viga
-        const solo = (id: string) => !["class", "MyRd", "LTB", "cortante-z", "torsion", "sy", "sz"].includes(id) && (axil || !["NRd", "Nby", "Nbz"].includes(id));
+        const solo = (id: string) => !["class", "MyRd", "LTB", "cortante-z", "abolladura-z", "torsion", "sy", "sz"].includes(id) && (axil || !["NRd", "Nby", "Nbz"].includes(id));
         comprobarDemandaAcero(col, p, L, lateral > 0 ? lateral : 1e-3, bY, bZ, { comb: e.comb, esfuerzos, ...(e.pesimos ? { pesimos: true as const } : {}) }, "centro", { solo });
         for (const f of col.filas.values()) anotar(f.fila, z.zona, e, `axil/${f.id}`);
         col.filas.clear();

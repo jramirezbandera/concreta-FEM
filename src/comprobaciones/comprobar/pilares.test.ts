@@ -170,6 +170,8 @@ describe("CO1: comprobar un pilar con un armado dado", () => {
               exactas = [Math.max(exactas[0], uy, uz), Math.max(exactas[1], uy + uz)];
               continue;
             }
+            // Las notas y los mínimos que ya mira el programa por su cuenta (el recubrimiento, las barras sujetas)
+            if (/^(scope-|cover-min$|bar-restraint)/.test(f.id)) continue;
             // La zona densificada es de los extremos
             if (nombre === "centro" && f.id === "stirrup-densification") continue;
             // Las informativas del módulo (NaN, nunca fallan) no tienen máximo

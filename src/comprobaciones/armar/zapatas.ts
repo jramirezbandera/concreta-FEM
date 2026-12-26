@@ -11,8 +11,9 @@
  *     de menos acero; sin parrilla superior.
  *  2. Mientras falle una fila, sube un puesto lo que la arregla (su `grupo`): el lado si es del terreno
  *     (presión, vuelco, deslizamiento), el canto si es el punzonamiento, el cortante o una sección
- *     sobrearmada, la parrilla de su dirección si es la flexión, la biela y tirante, el anclaje o una
- *     regla de armado; y pone la parrilla superior si la pide el despegue. Lo del terreno va primero.
+ *     sobrearmada, la parrilla de su dirección si es la flexión, la biela y tirante o una regla de
+ *     armado; y pone la parrilla superior si la pide el despegue. Lo del terreno va primero, y el anclaje
+ *     de las barras, al final: con otra parrilla o, si ninguna basta, con más vuelo.
  *  3. Al final, se intenta bajar cada cosa un puesto, mientras siga cumpliendo: lo propuesto cumple, y
  *     con cualquiera de sus puestos uno menos, no.
  *
@@ -191,7 +192,29 @@ export function buscarZapata(D: DemandasZapata, previa: Zapata | undefined, d: D
       c = probar(e, true);
       continue;
     }
-    const g = PRIORIDAD.find((x) => c.filas.some((f) => f.estado === "fail" && f.grupo === x))!;
+    const g = PRIORIDAD.find((x) => c.filas.some((f) => f.estado === "fail" && f.grupo === x && !f.id.startsWith("anclaje-")));
+    if (!g) {
+      // Sólo falla el anclaje de las barras en el vuelo: la primera parrilla con la que quepan (menos tensión
+      // o una barra más fina) y, si no hay, más vuelo en su dirección
+      const dir = c.filas.find((f) => f.estado === "fail")!.id === "anclaje-y" ? "y" : "x";
+      const k = dir === "x" ? "ix" : "iy";
+      const cabe = (j: number) => {
+        const x = probar({ ...e, [k]: j }, true);
+        return impide(x).length || x.filas.some((f) => f.estado === "fail" && f.id !== `anclaje-${dir === "x" ? "y" : "x"}`) ? null : x;
+      };
+      let otra: ComprobacionZapata | null = null;
+      for (let j = e[k] + 1; j < T[k].length && !otra; j++) if ((otra = cabe(j))) e[k] = j;
+      if (otra) {
+        c = otra;
+        continue;
+      }
+      const l = dir === "x" ? "bx" : "by";
+      const o = (suelta ? [{ ...e, [l]: e[l] + 1 }, { ...e, bx: e.bx + 1, by: e.by + 1 }] : [{ ...e, bx: e.bx + 1, by: e.by + 1 }]).find(admisible);
+      if (!o || vuelta > 2000) return { zapata: null, comprobacion: c, probados, motivo: sin("las barras no se pueden anclar en el vuelo de ninguna zapata de la tabla") };
+      Object.assign(e, o);
+      c = probar(e, true);
+      continue;
+    }
     if (vuelta > 2000) return { zapata: null, comprobacion: c, probados, motivo: sin(sinPropuesta(g, d)) };
     if (g === "planta") {
       // Centrada: los dos lados a la vez. Rectangular: el mejor de subir B o subir L

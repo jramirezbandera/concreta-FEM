@@ -41,15 +41,15 @@ describe('Viga centradora — oráculo UPM, ejemplo 2', () => {
   });
 
   it('presión de cálculo σt1d = 1797·6 / (2,25·3·5,075) = 314,75 kN/m²', () => {
-    expect(r.sigma_Ed_uniform).toBeCloseTo(314.75, 1);
+    expect(r.sigma_Ed_max).toBeCloseTo(314.75, 1);
   });
 
   it('cortante de la viga V1d = 327,53 kN', () => {
-    expect(r.vigaX!.Vd).toBeCloseTo(327.53, 1);
+    expect(r.vigaX!.VdVano).toBeCloseTo(327.53, 1);
   });
 
   it('flector en la cara de la zapata M1d = 1293,75 kNm, tracción arriba', () => {
-    expect(r.vigaX!.Md).toBeCloseTo(1293.75, 0);
+    expect(r.vigaX!.MdCara).toBeCloseTo(1293.75, 0);
     expect(r.vigaX!.traccion).toBe('superior');
     expect(r.vigaX!.dCara).toBeCloseTo(2.25 - 0.2, 6);
   });
@@ -177,8 +177,8 @@ describe('Medianera con viga centradora', () => {
   });
 
   it('esfuerzos de la viga en la cara interior de la zapata', () => {
-    expect(r.vigaX!.Vd).toBeCloseTo(65.93, 1);
-    expect(r.vigaX!.Md).toBeCloseTo(224.2, 0);
+    expect(r.vigaX!.VdVano).toBeCloseTo(65.93, 1);
+    expect(r.vigaX!.MdCara).toBeCloseTo(224.2, 0);
     // Sus esfuerzos van en vigaX, no como filas de comprobación.
     expect(r.checks.some((c) => c.id.startsWith('viga-'))).toBe(false);
   });
@@ -212,7 +212,7 @@ describe('Medianera con viga centradora', () => {
     const a = r.a_punch / 1000, d = r.d_avg / 1000;
     const A = 0.16 + a * 0.4 + 2 * a * 0.4 + (Math.PI * a * a) / 2;
     const u = 0.4 + 2 * 0.4 + Math.PI * a;
-    const vEd = (1.4 * (r.R_elu - r.sigma_Ed_uniform * A)) / (u * d) / 1000;
+    const vEd = (1.4 * (r.R_elu - r.sigma_Ed_max * A)) / (u * d) / 1000;
     expect(r.vEd_punch).toBeCloseTo(vEd, 6);
     const u0 = Math.min(400 + 3 * r.d_avg, 400 + 2 * 400);
     expect(fila(r, 'punzonamiento-max')!.valueNum).toBeCloseTo((1.4 * r.R_elu * 1000) / (u0 * r.d_avg), 2);
@@ -248,7 +248,7 @@ describe('Zapata de esquina', () => {
     expect(r.isRigid).toBe(false);
     expect(fila(r, 'flexion-x')!.neutral).toBeFalsy();
     expect(fila(r, 'flexion-y')!.neutral).toBeFalsy();
-    expect(r.MEd_x).toBeCloseTo(r.sigma_Ed_uniform * 1.4 * 1.4 / 2, 3);
+    expect(r.MEd_x).toBeCloseTo(r.sigma_Ed_max * 1.4 * 1.4 / 2, 3);
     expect(r.Td_x).toBeGreaterThan(0);
     expect(r.Td_y).toBeGreaterThan(0);
   });
@@ -331,5 +331,58 @@ describe('Ley de presiones de servicio expuesta (planoSls)', () => {
 
   it('vuelco: sin plano', () => {
     expect(calcIsolatedFooting({ ...base, My: 2000 }).planoSls).toBeNull();
+  });
+});
+
+// ── Los dos sentidos del cortante ────────────────────────────────────────────
+describe('Medianera sin viga: el armado prueba los dos sentidos de Hx (auditoría 261223.1)', () => {
+  const med = {
+    ...base, tipo: 'medianera' as const, B: 1.6, L: 1.6, h: 0.5, Df: 0.9, bc: 0.3, hc: 0.4,
+    N: 400, My: 250, sigma_adm: 250, phi_x: 16, s_x: 200, phi_y: 16, s_y: 150,
+  };
+
+  it('manda el que lleva la resultante hacia el vuelo interior, igual que un My mayor', () => {
+    // My = 250 y Hx·h = 60·0,5 = 30: el sentido malo equivale a My = 280 sin Hx.
+    const r = calcIsolatedFooting({ ...med, Hx: 60 });
+    const eq = calcIsolatedFooting({ ...med, My: 280 });
+    expect(r.MEd_x).toBeCloseTo(eq.MEd_x, 6);
+    expect(r.VEd_x).toBeCloseTo(eq.VEd_x, 6);
+    // Antes cumplía todo (cortante al 98 %) y sin cortante no.
+    expect(fila(r, 'flexion-x')!.status).toBe('fail');
+    expect(fila(r, 'cortante-x')!.status).toBe('fail');
+    expect(fila(r, 'punzonamiento')!.status).toBe('fail');
+  });
+
+  it('un cortante nunca alivia el armado', () => {
+    const r0 = calcIsolatedFooting(med);
+    const r = calcIsolatedFooting({ ...med, Hx: 60 });
+    expect(r.As_req_x).toBeGreaterThan(r0.As_req_x);
+  });
+});
+
+// ── Esfuerzos máximos de la viga centradora ──────────────────────────────────
+describe('Viga centradora: Md y Vd máximos, no los de la cara de la zapata (auditoría 261223.1)', () => {
+  const v = { ...base, tipo: 'medianera' as const, vigaX: true, L: 1.6, h: 0.5, Df: 0.8, bc: 0.3, hc: 0.3, sigma_adm: 250 };
+
+  it('Md donde se anula el cortante, dentro de la zapata — oráculo manual', () => {
+    // N = 300·1,35 = 405; e = 1,10; R = 405·3,5/2,4 = 590,6; r = 236,25 kN/m;
+    // u0 = 405/236,25 = 1,714 m → Md = 405·(1,714 − 0,15) − 236,25·1,714²/2 = 286,4.
+    const r = calcIsolatedFooting({ ...v, B: 2.5, luzX: 3.5, N: 300 }).vigaX!;
+    expect(r.Md).toBeCloseTo(286.4, 0);
+    expect(r.traccion).toBe('superior');
+    expect(r.MdCara).toBeCloseTo(213, 0);
+    expect(r.MdContrario).toBe(0);
+    // Vd en la cara del pilar: 405 − 236,25·0,30 = 334,1; entre zapatas, 185,6.
+    expect(r.Vd).toBeCloseTo(334.1, 1);
+    expect(r.VdVano).toBeCloseTo(185.6, 1);
+  });
+
+  it('con un momento de pilar grande la viga tracciona abajo en la cara del pilar', () => {
+    const r = calcIsolatedFooting({ ...v, B: 2, luzX: 5, N: 300, My: 150 }).vigaX!;
+    // P = 405, e = 0,85, R = (405 − 202,5/5)/(1 − 0,85/5) = 439,2; r = 219,6.
+    // En la cara, u = 0,30: 405·0,15 − 219,6·0,045 − 202,5 = −151,6.
+    expect(r.MdContrario + r.Md).toBeGreaterThan(151);
+    expect(Math.max(r.Md, r.MdContrario)).toBeCloseTo(151.6, 0);
+    expect(r.traccion).toBe('inferior');
   });
 });

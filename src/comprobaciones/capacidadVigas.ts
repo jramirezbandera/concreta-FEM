@@ -32,7 +32,7 @@
  */
 import { getConcrete, getFyd } from "./concreta/data/materials.ts";
 import { getBarArea } from "./concreta/data/rebar.ts";
-import { calcRcShear, type SectionInputs } from "./concreta/lib/calculations/rcBeams.ts";
+import { calcRcShear, conComprimidaSujeta, type SectionInputs } from "./concreta/lib/calculations/rcBeams.ts";
 import { solveAtULU } from "./concreta/lib/calculations/rcBeamsSection.ts";
 import { ramasDe, type CercosViga } from "./armado.ts";
 import { ANCLAJE_CON_PATILLA, type BarraDespiece, type DatosDespiece, type DespiecePortico } from "./despieceVigas.ts";
@@ -196,7 +196,7 @@ export function capacidadPortico(p: Portico, d: DespiecePortico, datos: DatosDes
           stirrupSpacing: c?.separacion ?? 0,
           bondClass: "good",
         };
-        const m = solveAtULU(inp, mat).M_kNm;
+        const m = solveAtULU(conComprimidaSujeta(inp), mat).M_kNm;
         return Number.isFinite(m) && m > 0 ? m : 0;
       };
       M.push({ x, max: mrd(s.inf, s.oInf || 12, s.sup, s.oSup), min: -mrd(s.sup, s.oSup || 12, s.inf, s.oInf) });

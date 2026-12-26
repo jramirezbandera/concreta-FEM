@@ -1,5 +1,5 @@
 /**
- * «Cubierta ligera» (fase VC, `docs/fem3d/viento-cubiertas.md` §11): las dos herramientas de una cubierta de madera o de
+ * «Paños» (fase VC, `docs/fem3d/viento-cubiertas.md` §11): las dos herramientas de una cubierta de madera o de
  * acero sin forjado, Faldón y Fachada, en una sola plantilla y como dos pasos. Dice cuándo hacen falta y qué recoge cada
  * una, con su dibujo: sueltas en la barra, no se entendía que eran lo mismo ni que un edificio con forjados no las usa.
  */
@@ -32,7 +32,7 @@ export function PlantillaCubierta({ paso, ir, modelo: m, editar }: Props) {
   const e = estadoCubierta(m) ?? { faldones: { hay: 0, faltan: 0 }, fachadas: { hay: 0, faltan: 0 } };
   return (
     <>
-      <p className="nota">Para una cubierta de madera o de acero sin forjado: qué barras recogen lo que cae en ella. No añade piezas a la estructura. Donde hay un forjado, también inclinado, no hace falta: ya recoge él sus cargas y su viento.</p>
+      <p className="nota">Las superficies que recogen la teja, la nieve y el viento y los pasan a las barras, en una cubierta de madera o de acero sin forjado: las de la cubierta (faldones) y las de las paredes (fachadas). No añaden piezas a la estructura. Donde hay un forjado, también inclinado, no hace falta: ya recoge él sus cargas y su viento.</p>
       <Esquema paso={paso} />
       <div className="px-3.5 pb-1 pt-1">
         <Grupo rol="radiogroup" etiqueta="Paso" className="seg">

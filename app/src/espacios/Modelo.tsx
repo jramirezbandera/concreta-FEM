@@ -678,7 +678,7 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           />
           </GrupoBarra>
           <Separador />
-          <GrupoBarra nombre={cubierta || enCubierta ? "Forjados y cubierta" : "Forjados"}>
+          <GrupoBarra nombre={cubierta || enCubierta ? "Forjados y paños" : "Forjados"}>
           <Herramienta icono={IcLosa} nombre="Forjado" activa={foto.herramienta === "forjado"} onClick={() => elegirHerramienta("forjado")} title="Forjado: un clic dentro de un recuadro cerrado, o un polígono. Esc vuelve a Elegir" />
           <Herramienta icono={IcHueco} nombre="Hueco" activa={foto.herramienta === "hueco"} onClick={() => elegirHerramienta("hueco")} title="Hueco: un rectángulo o un polígono; en un muro, dos clics por su eje. Esc vuelve a Elegir" />
           <Herramienta icono={IcAbacos} nombre="Ábaco" activa={foto.herramienta === "abaco"} onClick={() => elegirHerramienta("abaco")} title="Ábaco: un clic en un pilar de un reticular, o un rectángulo. Esc vuelve a Elegir" />
@@ -688,11 +688,10 @@ export function EspacioModelo({ espacio }: { espacio: "modelo" | "cargas" }) {
           {(cubierta || enCubierta) && (
             <Herramienta
               icono={IcCubierta}
-              nombre="Cubierta ligera"
-              corto="Cubierta"
+              nombre="Paños"
               activa={enCubierta}
               onClick={() => elegirHerramienta(enCubierta ? foto.herramienta : cubierta && !cubierta.faldones.faltan && cubierta.fachadas.faltan ? "fachada" : "faldon")}
-              title="Cubierta ligera: qué barras de una cubierta sin forjado recogen la teja, la nieve y el viento. Esc vuelve a Elegir"
+              title="Paños: los faldones y las fachadas de una cubierta sin forjado, que pasan a sus barras la teja, la nieve y el viento. Esc vuelve a Elegir"
             />
           )}
           </GrupoBarra>

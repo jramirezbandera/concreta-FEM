@@ -14,7 +14,8 @@
  * - Paño: sus viguetas, las del compilador (C4-a), con su sección y la cara superior en c, y macizo
  *   del canto de la vigueta lo que no cae en la banda de un intereje de ninguna (junto a una viga
  *   o un muro paralelos, donde el compilador no pone vigueta, o el sobrante del ancho). Sin
- *   compilar, una placa del canto de la vigueta (y una nota). De chapa colaborante, siempre la placa.
+ *   compilar, una placa del canto de la vigueta (y una nota). De chapa colaborante, la losa con su cara
+ *   de abajo grecada en la dirección de los nervios (`lineaChapa`), que se pinta de acero.
  * - Viga: su sección a lo largo de cada tramo, con la cara superior en c y los tramos rectos unidos
  *   a inglete, también los de dos vigas que acaban en el mismo punto. Las rectangulares de hormigón
  *   van enteras bajo una losa (es la losa la que se recorta por su huella: una viga plana se ve
@@ -62,11 +63,12 @@ import { desnivelesVigasFisico, vigasBajoForjado } from "../compilador/desnivele
 import { dibujoRampa } from "../compilador/dibujoRampa.ts";
 import { cotaPlano, inclinacionFisico, type InclinacionFisico } from "../compilador/inclinacion.ts";
 import type { Mapeo } from "../compilador/mapeo.ts";
+import { fichaDeChapa, lineaChapa } from "../secciones/chapas.ts";
 import { puntoEnRegion, trozosSegmento } from "../compilador/poligonos.ts";
 import { distanciaARegion } from "../compilador/topologia.ts";
 import { volumenesEscalera } from "../compilador/plantaEscalera.ts";
 import { ejeSeccion, type PilarFijo } from "../compilador/puntoFijo.ts";
-import type { Material, ModeloFisico, Seccion, Vec2, Viga } from "../compilador/fisico.ts";
+import type { FichaChapa, Material, ModeloFisico, Seccion, Vec2, Viga } from "../compilador/fisico.ts";
 import type { ModeloAnalitico } from "../motor/modelo.ts";
 
 export type Vec3 = [number, number, number];
@@ -74,6 +76,8 @@ export type Vec3 = [number, number, number];
 /** Cara plana y convexa, con sus vértices en sentido antihorario visto desde fuera. */
 export interface Cara {
   p: Vec3[];
+  /** La chapa de un forjado colaborante: se pinta de acero, sea cual sea el color de su forjado. */
+  chapa?: true;
 }
 
 export const TIPOS_SOLIDO = ["pilar", "viga", "barra", "losa", "pano", "muro", "escalera", "apoyo", "zapata"] as const;
@@ -123,7 +127,7 @@ export interface Solido {
   /** Índice en `objetos` y planta de cada triángulo. */
   objeto: Uint32Array;
   planta: Uint16Array;
-  /** 1 en los triángulos de un casetón perdido (de su losa), que se pintan con su color. */
+  /** 1 en los triángulos de un casetón perdido (de su losa) y 2 en los de la chapa de un forjado colaborante, que se pintan con su color. */
   caseton: Uint8Array;
   /** Las aristas (dos extremos), con su objeto y su planta. */
   aristas: Float32Array;
@@ -370,6 +374,35 @@ export function prismas(cols: readonly Columna[], d: Vec2, iv: (f: Franja, col: 
     previa = actual;
   }
   if (previa) lateral(previa.col.xb, previa, null);
+}
+
+/**
+ * Una losa de z0 a z1 sobre chapa nervada, con los nervios según `d`: la placa de su canto, en columnas a través
+ * de los nervios cortadas en los quiebros de la chapa, con la cara de abajo llevada a su línea. El primer nervio,
+ * a medio paso del borde.
+ */
+function losaDeChapa(region: readonly (readonly Vec2[])[], d: Vec2, ficha: FichaChapa, z0: number, z1: number, caras: Cara[]): void {
+  // x, a través de los nervios
+  const e: Vec2 = [-d[1], d[0]];
+  const xs = region[0]!.map((q) => q[0] * e[0] + q[1] * e[1]);
+  const x0 = Math.min(...xs);
+  const linea = lineaChapa(ficha, 1000 * (Math.max(...xs) - x0)).map(([x, z]): Vec2 => [x0 + x / 1000, z / 1000]);
+  const alto = (x: number): number => {
+    let [i, j] = [0, linea.length - 1];
+    while (j - i > 1) {
+      const m = (i + j) >> 1;
+      if (linea[m]![0] <= x) i = m;
+      else j = m;
+    }
+    const [a, b] = [linea[i]!, linea[j]!];
+    return b[0] - a[0] > EPS ? a[1] + ((b[1] - a[1]) * Math.min(1, Math.max(0, (x - a[0]) / (b[0] - a[0])))) : a[1];
+  };
+  const placa: Cara[] = [];
+  prismas(descomponer(region, [], e, linea.map((q) => q[0])), e, () => [[z0, z1]], placa);
+  for (const { p } of placa) {
+    const chapa = p.every((q) => q[2] === z0);
+    caras.push({ p: p.map((q): Vec3 => (q[2] === z0 ? [q[0], q[1], z0 + alto(q[0] * e[0] + q[1] * e[1])] : q)), ...(chapa ? { chapa: true as const } : {}) });
+  }
 }
 
 // ─── Secciones ──────────────────────────────────────────────────────────────────────────────────
@@ -1177,10 +1210,12 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
     // UN: la capa de hormigón sobre unas viguetas metálicas
     const capa = p.capa ?? 0;
     const ids = compilado?.mapeo.panos?.[p.id];
-    // UN4: una losa sobre chapa colaborante, como placa de todo su canto (sus barras son franjas de cálculo)
+    // UN4: una losa sobre chapa colaborante (sus barras son franjas de cálculo)
     if (p.chapa) {
-      const d = cosSen(p.direccion);
-      prismas(descomponer([p.contorno as Vec2[], ...((p.huecos ?? []) as Vec2[][])], [], d), d, () => [[zc - fs.h, zc]], caras);
+      const region = [p.contorno as Vec2[], ...((p.huecos ?? []) as Vec2[][])];
+      const ficha = o.casetones === false ? undefined : fichaDeChapa(p.chapa);
+      if (ficha) losaDeChapa(region, cosSen(p.direccion), ficha, zc - fs.h, zc, caras);
+      else prismas(descomponer(region, [], cosSen(p.direccion)), cosSen(p.direccion), () => [[zc - fs.h, zc]], caras);
     } else if (ids && compilado) {
       const S = fs.poligono.map(([x, u]) => [x, u - fs.h / 2] as Vec2);
       const nudos = compilado.modelo.nudos;
@@ -1239,7 +1274,7 @@ export function piezasSolido(f: ModeloFisico, compilado?: CompiladoSolido | null
     }
     piezas.push({ id: p.id, tipo: "pano", planta: k, material: matSec(p.seccion!), seccion: p.seccion!, caras });
   }
-  if (sinViguetas) notas.push("Sin compilar, los paños unidireccionales se dibujan como placas del canto de su vigueta: sus viguetas las sitúa el compilador.");
+  if (sinViguetas) notas.push("Sin compilar, los forjados unidireccionales se dibujan como placas del canto de su vigueta: sus viguetas las sitúa el compilador.");
 
   // Muros: por tramos de planta, sin huecos y menos la losa de la cabeza
   for (const m of porId(f.muros)) {
@@ -1941,7 +1976,7 @@ export function solidoDePiezas(f: ModeloFisico, origen: [number, number, number]
       indice.set(p.id, k);
       objetos.push({ id: p.id, tipo: p.tipo, material: p.material, seccion: p.seccion });
     }
-    for (const [ci, { p: q }] of [...p.caras, ...(p.casetones ?? [])].entries()) {
+    for (const [ci, { p: q, chapa }] of [...p.caras, ...(p.casetones ?? [])].entries()) {
       for (const v of q)
         for (let a = 0; a < 3; a++) {
           if (v[a]! < caja[a]!) caja[a] = v[a]!;
@@ -1951,7 +1986,7 @@ export function solidoDePiezas(f: ModeloFisico, origen: [number, number, number]
         for (const [j, v] of [q[0]!, q[i]!, q[i + 1]!].entries()) for (let a = 0; a < 3; a++) tri[9 * t + 3 * j + a] = v[a]! - origen[a]!;
         obj[t] = k;
         pl[t] = p.planta;
-        cas[t] = ci < p.caras.length ? 0 : 1;
+        cas[t] = chapa ? 2 : ci < p.caras.length ? 0 : 1;
         t++;
       }
     }

@@ -183,8 +183,8 @@ export const GRUPO_FILA: Record<string, GrupoEncepado> = {
   "min-ratio": "malla",
   "face-spacing": "malla",
 };
-/** Las que no se toman: las del micropilote son de aquí, y las informativas del módulo, también. */
-const FUERA = new Set(["pile-react-max", "pile-react-tension", "plate-info", "secondary-info"]);
+/** Las que no se toman: las del micropilote, con el tirante de arriba si tira, son de aquí, y las informativas del módulo, también. */
+const FUERA = new Set(["pile-react-max", "pile-react-tension", "plate-info", "secondary-info", "scope-cargas", "top-tie"]);
 /** Lo que depende del axil del pilar; lo demás, de la mayor reacción. */
 const DEL_AXIL = new Set(["node-column"]);
 
@@ -278,6 +278,7 @@ export type OrigenMicropilote =
   | { que: "traccion"; R: Reaccion; cap: Capacidad }
   | { que: "horizontal"; V: number; tope: number }
   | { que: "horizontal-tubo"; h: NonNullable<ReturnType<typeof horizontalMicropilote>> }
+  | { que: "horizontal-terreno"; h: NonNullable<ReturnType<typeof horizontalMicropilote>> }
   | { que: "horizontal-poca"; V: number };
 
 /** El micropilote frente a su reacción (a compresión y a tracción) y la fuerza horizontal en su cabeza, que va en la cota z: también la de los encepados corridos. */
@@ -320,6 +321,14 @@ export function comprobarMicropilotes(R: ReaccionesMicropilotes, z: number, cx: 
         const a = arriba.reduce((m, h) => (h.V > m.V ? h : m));
         pendientes.push({ motivo: `la fuerza horizontal en la cabeza de un micropilote (${dec(a.V)} kN, ${a.comb}) pasa del 10 % de su vertical y no se puede comprobar: falta ${conTope ? "lo que resiste a fuerza horizontal (obra.micropilotes.tope.horizontal)" : "el módulo de deformación de las capas (E en obra.terreno.capas)"}` });
       } else poner({ id: "horizontal", descripcion: "Fuerza horizontal en la cabeza de un micropilote: no pasa del 10 % de su vertical, no hay que comprobarla", articulo: "DB SE-C 5.3.1(4)", valor: `${dec(peorH.V)} kN`, u: 0, estado: "neutral", comb: peorH.comb, informativa: true, grupo: "micropilote" }, { que: "horizontal-poca", V: peorH.V });
+      // Y el terreno junto a la cabeza (Broms): no depende del axil, manda la mayor de las que hay que comprobar
+      if (!sin && arriba.length) {
+        const a = arriba.reduce((m, h) => (h.V > m.V ? h : m));
+        const h = horizontalMicropilote(O, cx.micropilote!.tubo!, cx.micropilote!.longitud!, z, a.Nmax, a.V)!;
+        const t = h.terreno;
+        if ("Rhd" in t) poner({ id: "horizontal-terreno", descripcion: `Rotura horizontal del terreno junto a la cabeza (${O.capas![t.capa]!.nombre ?? `capa ${t.capa + 1}`}, con la cabeza libre)`, articulo: "Guía de Fomento 2005, 3.5 (Broms, FH = 2)", valor: `${dec(a.V)} kN`, limite: `${dec(t.Rhd)} kN`, u: t.Rhd > 0 ? a.V / t.Rhd : Infinity, comb: a.comb, grupo: "micropilote" }, { que: "horizontal-terreno", h });
+        else poner({ id: "horizontal-terreno", descripcion: `Rotura horizontal del terreno junto a la cabeza: sin comprobar, falta ${t.falta}`, articulo: "Guía de Fomento 2005, 3.5", valor: `${dec(a.V)} kN`, u: 0, estado: "neutral", comb: a.comb, informativa: true, grupo: "micropilote" });
+      }
     }
   }
   return cap;
@@ -363,7 +372,7 @@ export function comprobarEncepado(D: DemandasZapata, e: EncepadoCompleto, cx: Co
     if (!resultado.valid) return { ...vacia(`el encepado no vale: ${resultado.error ?? ""}`), ...comun };
     for (const c of resultado.checks) {
       if (FUERA.has(c.id)) continue;
-      const delTirante = /^(tie-|bar-spacing)/.test(c.id);
+      const delTirante = /^(tie-|bar-s(pacing|ingle))/.test(c.id);
       const grupo = delTirante ? "inferior" : c.id === "face-spacing" ? grupoHueco(e) : (GRUPO_FILA[c.id] ?? "canto");
       const comb = DEL_AXIL.has(c.id) || (c.id === "stirrups-v" && e.n > 2) ? R.axil.comb : /^(strut-|tie-steel(-3p|-x|-y)?$|anchorage)/.test(c.id) ? R.maxima.comb : undefined;
       filas.push(filaDe(c, grupo, comb));

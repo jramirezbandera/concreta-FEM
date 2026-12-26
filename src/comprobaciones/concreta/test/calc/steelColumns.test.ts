@@ -688,6 +688,34 @@ describe('Ménsula — pandeo lateral con 2·Lz', () => {
   });
 });
 
+// ─── El vuelco lo decide β_z, no el nombre del apoyo (auditoría 2026-12-25) ──
+describe('Vuelco con condiciones personalizadas', () => {
+  const caso = (bcType: 'fc' | 'custom', size: number, tipo: 'IPE' | 'HEB', L: number, N: number, M: number) =>
+    calcSteelColumn(inp({
+      sectionType: tipo, size, Ly: L, Lz: L, beta_y: 2, beta_z: 2, bcType, Ned: N, My_Ed: M, Mz_Ed: 0,
+    }));
+
+  it.each([
+    ['IPE', 300, 2700, 30],
+    ['HEB', 200, 3500, 100],
+  ] as const)('%s %i con β = 2 da lo mismo escrito como ménsula o personalizado', (tipo, size, L, N) => {
+    const men = caso('fc', size, tipo, L, N, 90);
+    const per = caso('custom', size, tipo, L, N, 90);
+    expect(per.detalle!.L_LT).toBe(2 * L);
+    expect(per.utilization).toBeCloseTo(men.utilization, 10);
+  });
+
+  it('con β_z entre 1 y 2 crece con β_z, y con β_z ≤ 1 se queda en Lz', () => {
+    const con = (beta_z: number) => calcSteelColumn(inp({ bcType: 'custom', beta_z })).detalle!.L_LT;
+    expect(con(1.5)).toBeCloseTo(1.5 * 3500, 6);
+    expect(con(0.5)).toBe(3500);
+  });
+
+  it('el resultado dice que el cortante no se comprueba', () => {
+    expect(calcSteelColumn(inp()).checks.find((c) => c.id === 'scope-note')!.description).toContain('cortante');
+  });
+});
+
 // ─── Tubo circular: cada ecuación con el k de su plano (2026-09-27) ─────────
 describe('Tubo circular con Lk,y ≠ Lk,z', () => {
   const tubo = { sectionType: 'CHS' as const, chs_D: 168.3, chs_t: 8, Ned: 300, My_Ed: 0, Mz_Ed: 20 };
@@ -806,4 +834,10 @@ describe('Clase 3 — factores de interacción elásticos (tabla A22.B.1)', () =
     expect(r.detalle!.elastica).toBe(false);
     expect(r.detalle!.kyz).toBeCloseTo(0.6 * r.detalle!.kzz, 9);
   });
+});
+
+it('un tubo circular con t ≥ D/2 no es un tubo: no se calcula', () => {
+  const r = calcSteelColumn({ ...steelColumnDefaults, sectionType: 'CHS', chs_D: 100, chs_t: 60 });
+  expect(r.valid).toBe(false);
+  expect(r.error).toMatch(/no válidas/);
 });

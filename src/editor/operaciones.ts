@@ -86,7 +86,7 @@ const NOMBRES: Record<Coleccion, string> = {
   apoyosLineales: "apoyo lineal",
   bandas: "banda",
   muros: "muro",
-  panos: "paño",
+  panos: "forjado",
   faldones: "faldón",
   fachadas: "fachada",
   escaleras: "escalera",

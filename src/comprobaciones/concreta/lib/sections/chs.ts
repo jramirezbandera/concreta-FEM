@@ -62,9 +62,10 @@ export class CHSAdapter implements ColumnBeamSection {
     if (!(D > 0) || !(t > 0) || !(D > 2 * t)) {
       // Caller is expected to guard against invalid inputs; we still produce
       // a harmless zero-valued section rather than throw, so calc layers can
-      // surface a proper validation error.
-      D = Math.max(D, 0);
-      t = Math.max(t, 0);
+      // surface a proper validation error. Con t ≥ D/2 salía un macizo calculado
+      // como si nada (auditoría 2026-12-25): ahora es nula, como el rectangular.
+      D = 0;
+      t = 0;
     }
     this.D = D;
     this.t = t;

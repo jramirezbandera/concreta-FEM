@@ -59,8 +59,20 @@ const conTildes = (t: string): string =>
     .replace(/>=/g, "≥")
     .replace(/<=/g, "≤");
 
+/**
+ * El fichero, la CLI y los mensajes del compilador llaman «paño» a un forjado unidireccional (`panos`). En la app,
+ * los paños son los de una cubierta (faldones y fachadas), y ése es un forjado; los de la malla, recuadros.
+ */
+const sinPanos = (t: string): string =>
+  t
+    .replace(/esquinas de los paños/g, "esquinas de los recuadros")
+    .replace(/rejilla por paño/g, "rejilla por tramo")
+    .replace(/losas (ni|o|y) paños unidireccionales/g, "losas $1 forjados unidireccionales")
+    .replace(/(?:las )?losas (?:ni|o|y) (?:los )?paños/g, (x) => (x.startsWith("las ") ? "los forjados" : "forjados"))
+    .replace(/(?<![«\p{L}])(p|P)año(s?)(?!\p{L}| entre refuerzos)/gu, (_, p: string, s: string) => `${p === "P" ? "F" : "f"}orjado${s}`);
+
 export function textoApp(t: string): string {
-  let r = conTildes(t);
+  let r = sinPanos(conTildes(t));
   for (const [a, b] of ORDENES) r = r.replace(a, b);
   // Dónde va en el fichero: «(armado.zapatas)»
   r = r.replace(/\s*\(`?(armado|obra)(\.[\w<>-]+)+`?\)/g, "");

@@ -158,13 +158,17 @@ export function seccionesVigueta(g: GeometriaVigueta, a: ArmadoViguetasObra, luz
   const separacion: CheckRow = { id: "bar-spacing", description: "Separación entre barras, repartidas en la capa", value: `s = ${s.toFixed(0)} mm`, limit: `smin = ${min} mm`, utilization: s > 0 ? min / s : Infinity, status: s >= min ? "ok" : "fail", article: "CE Anejo 19 §8.2" };
   // §7.3.4: Øeq = Σn·Ø² / Σn·Ø
   const eq = barras.reduce((t, b) => t + b.n * b.diametro ** 2, 0) / barras.reduce((t, b) => t + b.n * b.diametro, 0);
-  const wk = fisuraSuperior(g, a.recubrimiento, As, sup.apoyo.d, eq, Number(esfuerzos.apoyo_M_G ?? 0));
+  // Entre ellas va la malla de la capa: no cuentan como barras separadas (7.14)
+  const wk = fisuraSuperior(g, a.recubrimiento + (a.cercos?.diametro ?? 0), As, sup.apoyo.d, eq, Number(esfuerzos.apoyo_M_G ?? 0), 0);
   const checks = sup.apoyo.checks.map((f) => (f.id.startsWith("bar-spacing") ? separacion : f.id === "cracking" ? makeCheck("cracking", f.description, wk, sup.apoyo.wkLim, `wk = ${dec(wk, 3)} mm`, `wmax = ${dec(sup.apoyo.wkLim, 2)} mm`, f.article) : f));
   return { res: { ...res, apoyo: { ...sup.apoyo, wk, checks } }, sinSuperior, llamadas: 2 };
 }
 
-/** El ancho de fisura de la cara de arriba, con las cuentas del módulo (CE A19 §7.3.4) y el nervio como ancho. M, kN·m. */
-export function fisuraSuperior(g: GeometriaVigueta, recubrimiento: number, As: number, d: number, diametro: number, M: number): number {
+/**
+ * El ancho de fisura de la cara de arriba, con las cuentas del módulo (CE A19 §7.3.4) y el nervio como ancho.
+ * M, kN·m; `c`, el recubrimiento de las barras; `ejes`, lo que las separa: a más de 5·(c + Ø/2), la (7.14).
+ */
+export function fisuraSuperior(g: GeometriaVigueta, c: number, As: number, d: number, diametro: number, M: number, ejes: number): number {
   const mat = getConcrete(g.fck);
   const n = Es / (mat.Ecm * 1000);
   const x = (-n * As + Math.sqrt((n * As) ** 2 + 2 * g.bw * n * As * d)) / g.bw;
@@ -172,8 +176,11 @@ export function fisuraSuperior(g: GeometriaVigueta, recubrimiento: number, As: n
   const sigma = (M * 1e6 * (d - x) * n) / I;
   const rho = As / Math.min(2.5 * (g.h - d) * g.bw, ((g.h - x) / 3) * g.bw, (g.h / 2) * g.bw);
   const deformacion = Math.max((sigma - 0.4 * (mat.fctm / rho) * (1 + n * rho)) / Es, (0.6 * sigma) / Es, 0);
-  return (3.4 * recubrimiento + 0.425 * 0.8 * 0.5 * (diametro / rho)) * deformacion;
+  return (barrasSeparadas(ejes, c, diametro) ? 1.3 * (g.h - x) : 3.4 * c + 0.425 * 0.8 * 0.5 * (diametro / rho)) * deformacion;
 }
+
+/** Barras tan separadas que la fisura ya no la fijan ellas (CE A19 §7.3.4(3)), mm. */
+export const barrasSeparadas = (ejes: number, c: number, diametro: number): boolean => ejes > 5 * (c + diametro / 2);
 
 /**
  * Lo que `crackedDeflectionFactor` de Concreta (CE A19 §7.4.3), con una sección en T: cuánto más flecha una

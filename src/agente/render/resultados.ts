@@ -792,7 +792,7 @@ export function vistaCampo(r: ResultadosRender, planta: string, campo: Campo, co
     }
   }
   const paños = pl.enPlanta(pl.f.panos);
-  if (paños.length) notas.push(`Los paños (${paños.map((p) => p.id).join(", ")}) no tienen láminas: sus viguetas, con «fem consultar pieza».`);
+  if (paños.length) notas.push(`Los forjados unidireccionales (${paños.map((p) => p.id).join(", ")}) no tienen láminas: sus viguetas, con «fem consultar pieza».`);
   if (campo === "sigma") {
     if (laminas.length && !deCimentacion.size) notas.push("La planta no tiene losas de cimentación: la tensión en el terreno sólo la tienen ellas.");
     else if (sinMapa) notas.push(`${sinMapa} láminas sin mapa (gris): las de las losas que no son de cimentación.`);

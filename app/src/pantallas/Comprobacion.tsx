@@ -1571,6 +1571,9 @@ export function ModoComprobacion({
   const conQueJustificar = useMemo<ConQueJustificar>(() => (f.cargando || proponiendose ? null : { de: tipo, ...(armado ? { armado } : {}), datos: datosObra, obraZapatas }), [f.cargando, proponiendose, tipo, armado, datosObra, obraZapatas]);
   const fichaLlegada = f.datos && elegida && f.datos.clave === elegida.clave ? f.datos : null;
   const ficha = useMemo(() => fichaLlegada && fichaConCaras(fichaLlegada), [fichaLlegada]);
+  // Mientras llega, la de la pieza de antes (del mismo tipo)
+  const deAntes = !fichaLlegada && elegida && f.cargando && f.datos && d?.partes.some((p) => p.clave === f.datos!.clave) ? f.datos : null;
+  const fichaAnterior = useMemo(() => deAntes && fichaConCaras(deAntes), [deAntes]);
 
   // §8.13: el pórtico de la viga elegida, para su despiece. No depende del armado: se pide una vez por viga
   const pp = usePedido(proyecto.cliente, activo && tipo === "vigas" && elegida && !sinPortico(elegida) ? { tipo: "portico", viga: elegida.pieza, datos: datosObra } : null);
@@ -1583,9 +1586,6 @@ export function ModoComprobacion({
   );
   const esfuerzos = (tipo === "vigas" || tipo === "pilares") && elegida ? (pe.datos ?? null) : null;
   const [escrito, setEscrito] = useState<{ clave: string; armado: Record<string, unknown> | undefined } | null>(null);
-  // Mientras llega, la de la pieza de antes (del mismo tipo)
-  const deAntes = !fichaLlegada && elegida && f.cargando && f.datos && d?.partes.some((p) => p.clave === f.datos!.clave) ? f.datos : null;
-  const fichaAnterior = useMemo(() => deAntes && fichaConCaras(deAntes), [deAntes]);
   const [activoFicha, setActivoFicha] = useState<string | null>(null);
   /** Las rutas de la barra pinchada en las secciones de un vano: el banco lleva a su campo. */
   const [irARutas, setIrARutas] = useState<string[] | null>(null);

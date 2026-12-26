@@ -107,6 +107,8 @@ export function cultural(): J {
         ...[2.5, 9.5].map((y, i) => ({ tipo: "puntual", id: `CM-altavoces-${i + 1}`, caso: "CM", planta: "CUB", x: D, y, F: [0, 0, -4], M: [0, 3, 0] })),
       ],
       acciones: {
+        // Lucena, en el sur de la provincia: el norte de Córdoba está en otra zona
+        nieve: { zonaInvernal: 6 },
         emplazamiento: { ine: "14038", municipio: "Lucena", altitud: 487 },
         viento: { zona: "A", aspereza: "IV" },
         sismo: { terreno: "III", mu: 2, importancia: "especial", escaleras: true },

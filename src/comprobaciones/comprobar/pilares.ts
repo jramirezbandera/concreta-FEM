@@ -40,7 +40,7 @@
  *
  * Unidades del armado: mm y MPa, las del módulo.
  */
-import { buildColumnInteraction, calcRCColumn, type CheckRow, type CheckStatus, type InteractionPoint } from "../concreta/lib/calculations/rcColumns.ts";
+import { buildColumnInteraction, calcRCColumn, ejeIntermedia, type CheckRow, type CheckStatus, type InteractionPoint } from "../concreta/lib/calculations/rcColumns.ts";
 import { calcRcShear } from "../concreta/lib/calculations/rcBeams.ts";
 import { makeCheck, toStatus } from "../concreta/lib/calculations/types.ts";
 import { getConcrete } from "../concreta/data/materials.ts";
@@ -129,6 +129,8 @@ export function entradaModulo(e: EntradaPilar, a: ArmadoPilar, g?: Gammas): RCCo
     barDiamY: a.caraH?.diametro ?? 0,
     stirrupDiam: a.cercos.diametro,
     stirrupSpacing: a.cercos.separacion,
+    // Las intermedias, sujetas: los cercos interiores son de aquí (`interiores.ts`)
+    horquillas: true,
     fck: e.fck,
     fyk: a.fyk,
     Nd: e.Nd,
@@ -153,11 +155,14 @@ export function seccionPilarEsviada(geo: Pick<GeometriaPilar, "b" | "h" | "fck">
   const [nB, oB, nH, oH, esq] = [a.caraB?.n ?? 0, a.caraB?.diametro ?? 0, a.caraH?.n ?? 0, a.caraH?.diametro ?? 0, a.esquinas ?? 0];
   const dPrima = a.recubrimiento + a.cercos.diametro + esq / 2;
   const [v, w] = [h / 2 - dPrima, b / 2 - dPrima];
+  // Las intermedias apoyan en el cerco: las más gruesas que las de esquina, más adentro
+  const eje = (o: number) => ejeIntermedia({ cover: a.recubrimiento, stirrupDiam: a.cercos.diametro, cornerBarDiam: esq }, o);
+  const [vB, wH] = [h / 2 - eje(oB), b / 2 - eje(oH)];
   const barras: { v: number; w: number; area: number }[] = [];
   for (const s of [-1, 1]) {
     for (const t of [-1, 1]) barras.push({ v: s * v, w: t * w, area: getBarArea(esq) });
-    for (let i = 1; i <= nB; i++) barras.push({ v: s * v, w: -w + (2 * w * i) / (nB + 1), area: getBarArea(oB) });
-    for (let i = 1; i <= nH; i++) barras.push({ v: -v + (2 * v * i) / (nH + 1), w: s * w, area: getBarArea(oH) });
+    for (let i = 1; i <= nB; i++) barras.push({ v: s * vB, w: -w + (2 * w * i) / (nB + 1), area: getBarArea(oB) });
+    for (let i = 1; i <= nH; i++) barras.push({ v: -v + (2 * v * i) / (nH + 1), w: s * wH, area: getBarArea(oH) });
   }
   const mat = getConcrete(fck);
   const { fcd, fyd } = resistencias(fck, a.fyk, g);
@@ -179,12 +184,19 @@ function usoEsviado(sup: SuperficieEsviada, Nc: number, My: number, Mz: number):
   return { u: MRd !== null && MRd > 1e-9 ? M / MRd : Infinity, M, MRd: MRd ?? 0 };
 }
 
+/** Las del módulo que no se toman: lo que dice que no mira (aquí va aparte) y los cercos interiores, que son de `interiores.ts`. */
+const AJENA = /^(scope-|cover-min$|bar-restraint$)/;
+export function moduloSinNotas(inp: RCColumnInputs): ReturnType<typeof calcRCColumn> {
+  const r = calcRCColumn(inp);
+  return r.valid ? { ...r, checks: r.checks.filter((f) => !AJENA.test(f.id)) } : r;
+}
+
 /**
  * Una llamada al módulo, con su fila `biaxial-check` (rectangular) cambiada por la de la sección exacta,
  * sobre los mismos momentos totales, con sus excentricidades. Si la sección se aplasta, la del módulo.
  */
 export function moduloPilar(e: EntradaPilar, a: ArmadoPilar, g?: Gammas): ReturnType<typeof calcRCColumn> {
-  const r = calcRCColumn(entradaModulo(e, a, g));
+  const r = moduloSinNotas(entradaModulo(e, a, g));
   if (!r.valid || e.sectionType !== "rectangular") return r;
   const k = r.checks.findIndex((f) => f.id === "biaxial-check");
   if (k < 0 || !Number.isFinite(r.checks[k]!.utilization)) return r;
@@ -764,7 +776,7 @@ export function comprobarTramo(t: DemandasTramo, a: ArmadoPilar, betaUno = true,
       if (conReglas.has(extremo) || !ext.demandas.length) continue;
       const aSec: ArmadoPilar = { ...total, cercos: cercosEnPilar(total, extremo) };
       // Como la de la envolvente N–M, no cuenta en `llamadas` (las de las demandas)
-      const r = calcRCColumn(entradaModulo({ ...geo, L: t.longitudLibre, beta: 1, Nd: ND_MINIMO, MEdy: 0, MEdz: 0 }, aSec));
+      const r = moduloSinNotas(entradaModulo({ ...geo, L: t.longitudLibre, beta: 1, Nd: ND_MINIMO, MEdy: 0, MEdz: 0 }, aSec));
       if (!r.valid) continue;
       anotar(conZonaDensa(r.checks).filter((f) => deCercos(f) && (extremo !== "centro" || f.id !== "stirrup-densification")), ext.demandas[0]!, extremo);
     }

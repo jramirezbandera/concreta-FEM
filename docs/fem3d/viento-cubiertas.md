@@ -252,20 +252,22 @@ Pedido por el usuario al ver VC3: que se sepa por qué se ha puesto cada cosa, q
 
 **No hace:** explicar así el sismo ni la nieve, que siguen con sus resúmenes.
 
-## 11. «Cubierta ligera»: una sola herramienta, y sólo donde hace falta (2026-12-23)
+## 11. «Paños»: una sola herramienta, y sólo donde hace falta (2026-12-23)
+
+Se llamó «Cubierta ligera» hasta el 2026-12-26, cuando el usuario pidió llamarla «Paños», el nombre que ya se usa en su oficio para esas superficies. En la app, «paño» es sólo eso; un forjado unidireccional, que en el fichero sigue en `panos`, se llama forjado (`sinPanos`, en `src/visor/textos.ts`, lo cambia en los mensajes del compilador).
 
 De la prueba de uso: «Faldón» y «Fachada» salían sueltas en la barra, también en un edificio de hormigón donde no hay nada que hacer con ellas. No se entendía si había que dibujar la fachada del edificio. El cálculo no cambia.
 
 - **Cuándo sale** (`estadoCubierta`, `src/editor/fachadas.ts`): si en las barras se ve una vertiente, o si el modelo ya tiene faldones o fachadas. Con todas las plantas de forjado, también inclinado o de viguetas, no está en la barra, y el navegador no lista «Faldones» ni «Fachadas» a cero. Las tablas siguen todas.
 - **Una herramienta con dos pasos** (`app/src/dibujo/PlantillaCubierta.tsx`): 1, los faldones; 2, las fachadas. Un dibujo en sección marca lo que recoge cada uno, y el texto dice que no añaden piezas a la estructura. Abre en el paso que falta.
 - **La plantilla de «Barra»** dice que la herramienta aparece con dos pares dibujados.
-- **Los avisos** mandan a «Cubierta ligera». El de una planta sin diafragma propone primero el diafragma rígido, que es lo que falta casi siempre en un edificio con forjados.
+- **Los avisos** mandan a «Paños». El de una planta sin diafragma propone primero el diafragma rígido, que es lo que falta casi siempre en un edificio con forjados.
 - **Sin resolver:** una cubierta ligera de vigas horizontales (sin pares inclinados dibujados con «Barra») no se ve sola; sus faldones se escriben en la tabla.
 - **Validación:** `app/src/test/cubiertaLigera.test.tsx` (ninguno de los ejemplos la enseña; una de pares, sí, hasta que no falta nada) y a mano en la app.
 
 ## 12. Los forjados inclinados, con el viento de cubierta (2026-12-24)
 
-De la prueba de uso con la casa de madera: «Cubierta ligera» no sale porque sus faldones son forjados de viguetas, no barras sueltas. Al mirarlo se vio que esos faldones no llevaban el viento perpendicular, ni presión ni succión: sólo el empuje horizontal de la planta, contado hasta la cumbrera. La app no lo decía. El usuario decidió añadirlo.
+De la prueba de uso con la casa de madera: «Paños» no sale porque sus faldones son forjados de viguetas, no barras sueltas. Al mirarlo se vio que esos faldones no llevaban el viento perpendicular, ni presión ni succión: sólo el empuje horizontal de la planta, contado hasta la cumbrera. La app no lo decía. El usuario decidió añadirlo.
 
 - **Sin dibujar nada:** las losas y los paños inclinados que hacen de cubierta reciben la presión por zonas de las mismas tablas (D.5 a un agua, D.6 a dos, D.7 a cuatro), con los aleros y los casos de succión y de presión de §8.
 - **Cuáles** (`src/compilador/vientoForjados.ts`): con 5° de pendiente o más, sin otro forjado o faldón encima que tape la mitad, y que no sean rampas. Por debajo de 5° la cubierta es plana y la norma admite no contar la succión (DB SE-AE, 3.3.4); si el forjado es ligero, se pone a mano.

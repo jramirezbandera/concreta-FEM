@@ -88,6 +88,9 @@ def fisura(c, cara, Ms):
     hcef = min(2.5 * (h - d), (h - x) / 3, h / 2)
     rho = As / (g["bw"] * hcef)
     srmax = 3.4 * cl + 0.425 * 0.8 * 0.5 * diam / rho
+    # Barras de una losa más separadas que 5·(c + Ø/2): la ecuación (7.14)
+    if c["tipo"] == "maciza" and c["inferior" if cara == 0 else "superior"][1] > 5 * (cl + diam / 2):
+        srmax = 1.3 * (h - x)
     eps = max((ss - 0.4 * fctm / rho * (1 + ae * rho)) / ES, 0.6 * ss / ES)
     return {"wk": srmax * eps, "sigmaS": ss, "x": x}
 

@@ -1,0 +1,2 @@
+      const g = fuera >= a ? 0 : Math.sqrt(a * a - fuera * fuera);
+      const y0 = Math.max(-L / 2, caraYneg - g), y1 = Math.min(L / 2, caraYpos + g);

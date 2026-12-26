@@ -176,7 +176,7 @@ export function desarrolloCombinada(z: CombinadaCompleta, datos: DatosZapata, f:
         d.bloque("Lo que aguanta la armadura");
         d.dato("w", "w", o.w, "m", { que: "Ancho de la banda: el pilar y medio canto a cada lado, lo que quepa" });
         d.paso("As", "A_{s}", `${metro(z.inferior.y)}*w`, "mm²", { que: `${texto(z.inferior.y)} en ese ancho` });
-        d.paso("TR", "T_{Rd}", "As*fyd/1000", "kN", { articulo: `${A}§6.5` });
+        d.paso("TR", "T_{Rd}", "As*min(fyd, 400)/1000", "kN", { que: "En un tirante el acero no pasa de 400 N/mm², para que no fisure", articulo: `${A}§6.5 · EHE-08 40.2` });
         return { d, u: d.paso("u", "η", "T/TR", "", uso), ...de([{ j: o.j, nombre: "Td", unidad: "kN" }], `bajo ${p.pilar}`) };
       }
       d.dato("v", "v", vuelo, "m", { que: "Vuelo, de la cara del pilar al borde: más de dos cantos" });

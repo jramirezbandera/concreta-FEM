@@ -3,10 +3,10 @@
 
 import { describe, expect, it } from 'vitest';
 import { calcPunching, K_MAX_CS } from '../../lib/calculations/punching.ts';
-import { areaCargada, perimetroADistancia, distanciaDePerimetro, filasDeCercos } from '../../lib/calculations/punchingGeometria.ts';
+import { areaCargada, perimetroADistancia, distanciaDePerimetro, filasDeCercos, filasQueMandan, numeroDeFilas, puntoEnPerimetro, uoutEfCruz, separacionEnBanda } from '../../lib/calculations/punchingGeometria.ts';
 import { getUPN } from '../../data/steelProfiles.ts';
 import { getBarArea } from '../../data/rebar.ts';
-import { punchingDefaults } from '../../data/defaults.ts';
+import { punchingDefaults, type PunchingInputs, type PunchingSwLayout } from '../../data/defaults.ts';
 import { formatQuantity } from '../../lib/units/format.ts';
 
 const base = { ...punchingDefaults };
@@ -224,7 +224,7 @@ describe('k factor', () => {
   });
 
   it('d=800 → k=1.5', () => {
-    const r = calcPunching({ ...base, d: 800, VEd: 2000 });
+    const r = calcPunching({ ...base, d: 800, h: 850, VEd: 2000 });
     expect(r.k).toBeCloseTo(1.5, 4);
   });
 
@@ -286,13 +286,31 @@ describe('rhoLMin', () => {
     expect(calcPunching(base).rhoLMin).toBeCloseTo(0.00207, 5);
   });
 
-  it('sin canto total que supere a d (estado anterior al campo), la fila queda pendiente', () => {
-    const r = calcPunching({ ...base, d: 400, h: 250 });
-    const row = r.checks.find((c) => c.id === 'punz-rho-min')!;
-    expect(row.status).toBe('neutral');
-    expect(row.limit).toMatch(/falta el canto total h/);
-    expect(r.rhoLMin).toBe(0);
-    expect(r.rhoLClamped).toBe(false);
+  it('canto útil igual o mayor que el canto total: geometría imposible, no se calcula', () => {
+    // Auditoría 2026-12, hallazgo 04: h = 250 con d = 300 daba «cumple» al 90 %.
+    for (const d of [250, 300, 400]) {
+      const r = calcPunching({ ...base, VEd: 500, cx: 300, cy: 300, fck: 25, hasShearReinf: false, d, h: 250 });
+      expect(r.valid).toBe(false);
+      expect(r.error).toMatch(/menor que el canto total h = 250 mm/);
+      expect(r.checks).toEqual([]);
+    }
+    // El de control: d < h calcula, y con d = 200 incumple (153 %).
+    const ok = calcPunching({ ...base, VEd: 500, cx: 300, cy: 300, fck: 25, hasShearReinf: false, d: 200, h: 250 });
+    expect(ok.error).toBeUndefined();
+    expect(ok.valid).toBe(false);
+    expect(ok.checks.find((c) => c.id === 'punz-rho-min')!.status).not.toBe('neutral');
+  });
+
+  it('estado de antes del campo h (recibe h = 250 por defecto): si su d no cabe, se pide el canto', () => {
+    const { h: _h, ...antiguo } = base;
+    const r = calcPunching({ ...punchingDefaults, ...antiguo, d: 260 });
+    expect(r.valid).toBe(false);
+    expect(r.error).toMatch(/canto total h/);
+  });
+
+  it('cruceta: la misma regla, antes de delegar en el punzonamiento de la placa', () => {
+    const r = calcPunching({ ...base, mode: 'pilar-cruceta', d: 300, h: 300, VEd: 800 });
+    expect(r.error).toMatch(/menor que el canto total/);
   });
 });
 
@@ -522,6 +540,17 @@ describe('invalid inputs', () => {
   it('hasShearReinf + swDiam=0 → invalid', () => {
     expect(calcPunching({ ...base, hasShearReinf: true, swDiam: 0, swLegs: 2, sr: 100, fywk: 500 }).valid).toBe(false);
   });
+  it('hasShearReinf + fywk ≤ 0 o NaN → invalid (daba un Asw,min negativo, que «cumplía»)', () => {
+    for (const fywk of [0, -500, NaN]) {
+      for (const swLayout of ['cruz', 'radial'] as const) {
+        const r = calcPunching({ ...base, hasShearReinf: true, swLayout, swDiam: 8, swLegs: 2, sr: 100, fywk });
+        expect(r.valid).toBe(false);
+        expect(r.error).toMatch(/fywk/);
+      }
+    }
+    // Sin cercos el campo no se usa: no puede invalidar.
+    expect(calcPunching({ ...base, hasShearReinf: false, fywk: 0 }).error).toBeUndefined();
+  });
 });
 
 // ── Cruceta mode delegation (eng-review Approach B) ───────────────────────────
@@ -561,8 +590,11 @@ describe('Auditoría #132: β=1.15 interior con transferencia de momento', () =>
 
 describe('Auditoría #133: degateo de vRd,c con cercos', () => {
   // vEd > vRd,c pero vRd,cs cubre: antes valid=false (INCUMPLE falso)
+  // Radial con 4 ramas por cara: con 2, las 8 ramas de cada perímetro quedan a
+  // más de 1,5·d (§9.4.3(1)); y en cruz el uout,ef no llega nunca (Guía CE
+  // §6.3.8). En los dos casos el resultado incumpliría por la disposición.
   const withStirrups = calcPunching({
-    ...base, VEd: 400, hasShearReinf: true, swDiam: 8, swLegs: 2, sr: 100,
+    ...base, VEd: 400, hasShearReinf: true, swLayout: 'radial', swDiam: 8, swLegs: 4, sr: 100,
   });
 
   it('vRd,c en warn (informativo), no fail', () => {
@@ -605,7 +637,7 @@ describe('Auditoría #136: ρl real en la fórmula (sin suelo en ρmin)', () => 
 
 describe('Auditoría #137: fy de UPN por espesor en cruceta', () => {
   it('UPN400 (tf=18): MRd con fy=265 exacto del catálogo (fix #137)', () => {
-    const r = calcPunching({ ...base, mode: 'pilar-cruceta', upnSize: 400, d: 400, VEd: 800 });
+    const r = calcPunching({ ...base, mode: 'pilar-cruceta', upnSize: 400, d: 400, h: 450, VEd: 800 });
     expect(r.cruceta).toBeDefined();
     const upn = getUPN(400)!;
     const W = (r.cruceta!.upnClass <= 2 ? upn.Wpl_y : upn.Wel_y) * 1000;
@@ -613,7 +645,7 @@ describe('Auditoría #137: fy de UPN por espesor en cruceta', () => {
   });
 
   it('UPN160 (tf=10.5): fy nominal intacto', () => {
-    const r = calcPunching({ ...base, mode: 'pilar-cruceta', upnSize: 160, d: 400, VEd: 800 });
+    const r = calcPunching({ ...base, mode: 'pilar-cruceta', upnSize: 160, d: 400, h: 450, VEd: 800 });
     const upn = getUPN(160)!;
     const W = (r.cruceta!.upnClass <= 2 ? upn.Wpl_y : upn.Wel_y) * 1000;
     expect(r.cruceta!.MRd).toBeCloseTo(W * 275 / 1.05 / 1e6, 3);
@@ -659,7 +691,7 @@ describe('perímetros de la misma forma (§6.4.2(7))', () => {
     }
   });
   it('uout: la distancia a la que el perímetro mide βVEd/(vRd,c·d)', () => {
-    const inp = { ...base, cx: 450, cy: 450, d: 300, h: 250, fck: 30, VEd: 800 };
+    const inp = { ...base, cx: 450, cy: 450, d: 300, h: 350, fck: 30, VEd: 800 };
     const r = calcPunching(inp);
     const a = distanciaDePerimetro(areaCargada(inp), r.uout);
     expect(a).toBeCloseTo((r.uout - 1800) / (2 * Math.PI), 9);             // 753 mm
@@ -669,5 +701,245 @@ describe('perímetros de la misma forma (§6.4.2(7))', () => {
     expect(filasDeCercos(300, 150, 753)).toEqual([150, 300, 450]);          // 450 ≥ 753 − 450 = 303
     expect(filasDeCercos(250, 150, 923)).toEqual([125, 275, 425, 575]);     // 575 ≥ 548
     expect(filasDeCercos(300, 150, 500)).toEqual([150, 300]);               // mínimo 2
+  });
+});
+
+// ── Disposición de los cercos (CE Anejo 19 §9.4.3) ──────────────────────────
+// Las ramas de un perímetro (caras con losa × ramas por cara) repartidas a lo
+// largo de él: st = u(r)/n ≤ 1,5·d hasta 2·d de la cara y ≤ 2·d fuera, en cada
+// perímetro de cercos (los de `filasDeCercos`, los que dibuja el lienzo). Y una
+// rama ≥ 0,08·√fck/fywk · sr·st/1,5 (9.11, α = 90°), con la mayor st.
+describe('disposición radial de los cercos (§9.4.3)', () => {
+  // Interior 300 × 300, d = 200: u(r) = 1200 + 2π·r.
+  const conCercos = { ...base, VEd: 500, hasShearReinf: true, swLayout: 'radial' as PunchingSwLayout, swDiam: 8, swLegs: 2, sr: 150, fywk: 500 };
+  const filas = (inp: typeof conCercos) => {
+    const r = calcPunching(inp);
+    return filasDeCercos(inp.d, inp.sr, distanciaDePerimetro(areaCargada(inp), r.uout));
+  };
+  const fila = (inp: typeof conCercos, id: string) => calcPunching(inp).checks.find((c) => c.id === id);
+
+  it('los perímetros del caso: 100, 250, 400 (dentro de 2·d) y 550 mm (fuera)', () => {
+    expect(filas(conCercos)).toEqual([100, 250, 400, 550]);
+  });
+
+  it('2 ramas por cara: 8 por perímetro; en r = 400, st = (1200 + 800π)/8 = 464 mm > 1,5·d = 300: incumple', () => {
+    const st = fila(conCercos, 'punz-st-max')!;
+    // Dentro manda r = 400 (464,2/300 = 1,547); fuera, r = 550 da 582,0/400 = 1,455.
+    expect(st.utilization).toBeCloseTo((1200 + 800 * Math.PI) / 8 / 300, 9);
+    expect(st.status).toBe('fail');
+    expect(st.article).toBe('CE Anejo 19 §9.4.3(1)');
+    expect(st.description).toMatch(/8 ramas/);
+    expect(calcPunching(conCercos).valid).toBe(false);
+  });
+
+  it('5 ramas por cara: 20 por perímetro; st = 186 mm dentro y 233 mm fuera: cumple', () => {
+    const st = fila({ ...conCercos, swLegs: 5 }, 'punz-st-max')!;
+    // r = 400: 3713,3/20 = 185,7 ≤ 300 (0,619); r = 550: 4655,8/20 = 232,8 ≤ 400 (0,582).
+    expect(st.utilization).toBeCloseTo((1200 + 800 * Math.PI) / 20 / 300, 9);
+    expect(st.status).toBe('ok');
+  });
+
+  it('fuera de 2·d el límite es 2·d', () => {
+    // 4 ramas por cara (16) y sr = 160: perímetros a 100, 260 y 420 mm (420 ya fuera de 2·d).
+    const inp = { ...conCercos, swLegs: 4, sr: 160 };
+    expect(filas(inp)).toEqual([100, 260, 420]);
+    const st = fila(inp, 'punz-st-max')!;
+    // Dentro, r = 260: (1200 + 520π)/16 = 177,1/300 = 0,590; fuera, r = 420:
+    // (1200 + 840π)/16 = 239,9/400 = 0,600. Con 1,5·d en r = 420 saldría 0,800.
+    expect(st.utilization).toBeCloseTo((1200 + 840 * Math.PI) / 16 / 400, 9);
+    expect(st.description).toMatch(/fuera/);
+  });
+
+  it('Asw,min de una rama (9.11): 0,08·√25/500 · 150·582/1,5 = 46,6 mm² ≤ Ø8 (50,3): cumple; Ø6 (28,3) no', () => {
+    const stMax = (1200 + 1100 * Math.PI) / 8;
+    const minimo = (0.08 * Math.sqrt(25) * 150 * stMax) / (500 * 1.5);
+    const ok = fila(conCercos, 'punz-asw-min')!;
+    expect(ok.utilization).toBeCloseTo(minimo / getBarArea(8), 9);
+    expect(ok.status).toBe('ok');
+    const mal = fila({ ...conCercos, swDiam: 6 }, 'punz-asw-min')!;
+    expect(mal.utilization).toBeCloseTo(minimo / getBarArea(6), 9);
+    expect(mal.status).toBe('fail');
+  });
+
+  it('en borde, 3 caras: n = 3 × ramas y u(r) = cx + 2·cy + π·r', () => {
+    const inp = { ...conCercos, position: 'borde' as const, VEd: 300 };
+    const fs = filas(inp);
+    const dentro = fs.filter((r) => r <= 400);
+    const fuera = fs.filter((r) => r > 400);
+    const u = (r: number) => (900 + Math.PI * r) / 6;
+    const peor = Math.max(...dentro.map((r) => u(r) / 300), ...fuera.map((r) => u(r) / 400));
+    const st = fila(inp, 'punz-st-max')!;
+    expect(st.description).toMatch(/6 ramas/);
+    expect(st.utilization).toBeCloseTo(peor, 9);
+  });
+
+  it('con más de 60 filas también se comprueba la última (el tope es sólo del dibujo)', () => {
+    // sr = 10: la fila 60 queda a 690 mm y la última, bastante más afuera.
+    const inp = { ...conCercos, VEd: 900, swLegs: 4, sr: 10 };
+    const r = calcPunching(inp);
+    const aOut = distanciaDePerimetro(areaCargada(inp), r.uout);
+    const n = numeroDeFilas(inp.d, inp.sr, aOut);
+    expect(n).toBeGreaterThan(60);
+    expect(filas(inp)).toHaveLength(60);
+    const ultima = 100 + (n - 1) * 10;
+    expect(ultima).toBeGreaterThanOrEqual(aOut - 300 - 1e-6);
+    const st = fila(inp, 'punz-st-max')!;
+    expect(st.utilization).toBeCloseTo((1200 + 2 * Math.PI * ultima) / 16 / 400, 9);
+    const stMax = (1200 + 2 * Math.PI * ultima) / 16;
+    expect(fila(inp, 'punz-asw-min')!.utilization).toBeCloseTo((0.08 * 5 * 10 * stMax) / (500 * 1.5) / getBarArea(8), 9);
+  });
+
+  it('`filasQueMandan` da el mismo máximo que recorrer todas las filas', () => {
+    const area = areaCargada(conCercos);
+    for (const d of [150, 200, 333]) for (const sr of [7, 50, 75, 100, 150, 249]) for (const aOut of [0, 300, 701, 1500, 4000]) {
+      const n = numeroDeFilas(d, sr, aOut);
+      const todas = Array.from({ length: n }, (_, i) => 0.5 * d + i * sr);
+      const uso = (r: number) => perimetroADistancia(area, r) / (r <= 2 * d + 1e-9 ? 1.5 * d : 2 * d);
+      const mandan = filasQueMandan(d, sr, aOut);
+      expect(Math.max(...mandan.map(uso))).toBeCloseTo(Math.max(...todas.map(uso)), 9);
+      expect(mandan[mandan.length - 1]).toBeCloseTo(todas[n - 1], 9);
+    }
+  });
+
+  it('sin cercos, o con cruceta, no hay filas de disposición', () => {
+    expect(fila(base, 'punz-st-max')).toBeUndefined();
+    expect(fila(base, 'punz-asw-min')).toBeUndefined();
+  });
+
+  it('la nota de disposición ya no deja «a mano» la separación tangencial ni Asw,min', () => {
+    const note = fila({ ...conCercos, swLegs: 5 }, 'punz-layout-note')!;
+    expect(note.description).not.toMatch(/tangencial|Asw,min/);
+  });
+});
+
+// ── Cercos en cruz (CE Anejo 19 fig. A19.6.22 B; Guía CE fig. 6.3.2.e) ──────
+// Bandas del ancho de la cara, con las ramas a 40 mm de los cantos: 300 mm de
+// cara y 2 ramas → separación 220 mm. uout,ef: de cada banda, el ancho entre
+// ramas extremas más dos arcos de radio 1,5·d y 45° (75π mm con d = 200).
+describe('cercos en cruz', () => {
+  const cruz = { ...base, VEd: 500, hasShearReinf: true, swLayout: 'cruz' as PunchingSwLayout, swDiam: 8, swLegs: 2, sr: 150, fywk: 500 };
+  const fila = (inp: typeof cruz, id: string) => calcPunching(inp).checks.find((c) => c.id === id);
+  const arco = 75 * Math.PI;
+
+  it('separación dentro de la banda: (300 − 2·40)/(ramas − 1)', () => {
+    expect(separacionEnBanda(300, 2)).toBe(220);
+    expect(separacionEnBanda(300, 5)).toBe(55);
+    const st = fila(cruz, 'punz-st-max')!;
+    expect(st.utilization).toBeCloseTo(220 / 300, 9);
+    expect(st.status).toBe('ok');
+    expect(st.description).toMatch(/banda/);
+  });
+
+  it('banda de cara ancha con 2 ramas: 1000 − 80 = 920 mm > 1,5·d = 300: incumple', () => {
+    const st = fila({ ...cruz, cx: 1000, cy: 1000 }, 'punz-st-max')!;
+    expect(st.utilization).toBeCloseTo(920 / 300, 9);
+    expect(st.status).toBe('fail');
+  });
+
+  it('Asw,min (9.11) con la separación dentro de la banda: 0,08·√25/500 · 150·220/1,5 = 17,6 mm²', () => {
+    const asw = fila(cruz, 'punz-asw-min')!;
+    expect(asw.utilization).toBeCloseTo(17.6 / getBarArea(8), 9);
+    expect(asw.status).toBe('ok');
+  });
+
+  it('uout,ef interior: 4·220 + 8·75π = 2765 mm, el mismo por largas que sean las bandas', () => {
+    expect(uoutEfCruz(areaCargada(cruz), 200, 2)).toBeCloseTo(880 + 8 * arco, 9);
+    expect(uoutEfCruz(areaCargada({ ...cruz, position: 'borde' }), 200, 2)).toBeCloseTo(660 + 4 * arco, 9);
+    expect(uoutEfCruz(areaCargada({ ...cruz, position: 'esquina' }), 200, 2)).toBeCloseTo(440 + 2 * arco, 9);
+  });
+
+  it('VEd = 500: hace falta uout = β·VEd/(vRd,c·d) y el uout,ef no llega: incumple', () => {
+    const r = calcPunching(cruz);
+    const row = r.checks.find((c) => c.id === 'punz-uout-ef')!;
+    expect(row.utilization).toBeCloseTo(r.uout / (880 + 8 * arco), 9);
+    expect(row.status).toBe('fail');
+    expect(row.description).toMatch(/radial/);
+    expect(r.valid).toBe(false);
+  });
+
+  it('con bandas del ancho de la cara, la cruz no llega nunca cuando hacen falta cercos (uout > u1 > uout,ef)', () => {
+    for (const position of ['interior', 'borde', 'esquina'] as const) {
+      for (const VEd of [300, 400, 600]) {
+        const r = calcPunching({ ...cruz, position, VEd });
+        if (!(r.vEd > r.vRdc)) continue;
+        expect(r.checks.find((c) => c.id === 'punz-uout-ef')!.status).toBe('fail');
+      }
+    }
+  });
+
+  it('sin cercos necesarios (vEd ≤ vRd,c) no hay fila de uout,ef', () => {
+    const r = calcPunching({ ...cruz, VEd: 150 });
+    expect(r.vEd).toBeLessThanOrEqual(r.vRdc);
+    expect(r.checks.find((c) => c.id === 'punz-uout-ef')).toBeUndefined();
+  });
+
+  it('en radial no hay fila de uout,ef: cuenta el perímetro entero', () => {
+    expect(fila({ ...cruz, swLayout: 'radial' }, 'punz-uout-ef')).toBeUndefined();
+  });
+
+  it('un estado guardado sin swLayout se calcula en cruz', () => {
+    const { swLayout: _quitado, ...viejo } = cruz;
+    const r = calcPunching(viejo as typeof cruz);
+    expect(r.checks.find((c) => c.id === 'punz-uout-ef')).toBeDefined();
+  });
+});
+
+describe('puntoEnPerimetro (reparto de la disposición radial)', () => {
+  // Distancia de un punto al rectángulo |x| ≤ hx, |y| ≤ hy.
+  const aRect = (p: { x: number; y: number }, hx: number, hy: number) =>
+    Math.hypot(Math.max(0, Math.abs(p.x) - hx), Math.max(0, Math.abs(p.y) - hy));
+
+  it('todo punto del recorrido está a la distancia a de la cara, en las tres posiciones', () => {
+    for (const position of ['interior', 'borde', 'esquina'] as const) {
+      const area = areaCargada({ ...base, cx: 300, cy: 400, position });
+      const L = perimetroADistancia(area, 250);
+      for (let i = 0; i <= 40; i++) {
+        expect(aRect(puntoEnPerimetro(area, 250, (i * L) / 40), 150, 200)).toBeCloseTo(250, 6);
+      }
+    }
+  });
+
+  it('interior: empieza en la esquina superior izquierda del tramo de arriba y cierra el recorrido', () => {
+    const area = areaCargada({ ...base, cx: 300, cy: 400 });
+    const L = perimetroADistancia(area, 250);
+    const p0 = puntoEnPerimetro(area, 250, 0);
+    expect(p0.x).toBeCloseTo(-150, 9); expect(p0.y).toBeCloseTo(-450, 9);
+    const p1 = puntoEnPerimetro(area, 250, 300);
+    expect(p1.x).toBeCloseTo(150, 9); expect(p1.y).toBeCloseTo(-450, 9);
+    const pL = puntoEnPerimetro(area, 250, L);
+    expect(pL.x).toBeCloseTo(-150, 6); expect(pL.y).toBeCloseTo(-450, 6);
+  });
+
+  it('borde y esquina: de borde libre a borde libre', () => {
+    const borde = areaCargada({ ...base, cx: 300, cy: 400, position: 'borde' });
+    const a = puntoEnPerimetro(borde, 250, 0), b = puntoEnPerimetro(borde, 250, perimetroADistancia(borde, 250));
+    expect(a).toEqual({ x: -400, y: 200 }); expect(b.x).toBeCloseTo(400, 9); expect(b.y).toBeCloseTo(200, 9);
+    const esq = areaCargada({ ...base, cx: 300, cy: 400, position: 'esquina' });
+    const c = puntoEnPerimetro(esq, 250, perimetroADistancia(esq, 250));
+    expect(c.x).toBeCloseTo(150, 9); expect(c.y).toBeCloseTo(-450, 9);
+  });
+
+  it('circular: en la circunferencia de radio Ø/2 + a', () => {
+    const area = areaCargada({ ...base, cx: 400, isCircular: true });
+    const p = puntoEnPerimetro(area, 250, 1234);
+    expect(Math.hypot(p.x, p.y)).toBeCloseTo(450, 9);
+  });
+});
+
+describe('losa fina y avisos de alcance (auditoría 2026-12-25)', () => {
+  const cercos: PunchingInputs = {
+    ...punchingDefaults, h: 160, d: 130, VEd: 300, hasShearReinf: true, swLayout: 'radial', swLegs: 4, sr: 90,
+  };
+  it('con menos de 200 mm los cercos no cuentan y manda vRd,c (§9.3.2(1))', () => {
+    const r = calcPunching(cercos);
+    expect(r.vRdcs).toBeUndefined();
+    expect(r.checks.find((c) => c.id === 'punz-ved-vrdc')!.status).toBe('fail');
+    expect(r.checks.some((c) => c.id === 'scope-losa-fina' && c.neutral)).toBe(true);
+    expect(calcPunching({ ...cercos, h: 200 }).vRdcs).toBeGreaterThan(0);
+  });
+  it('avisa de los huecos a menos de 6d y, en pilares, de la armadura de integridad', () => {
+    const ids = (p: Partial<PunchingInputs>) => calcPunching({ ...punchingDefaults, ...p }).checks.map((c) => c.id);
+    expect(ids({})).toEqual(expect.arrayContaining(['scope-huecos', 'scope-integridad']));
+    expect(ids({ mode: 'carga-puntual' })).not.toContain('scope-integridad');
   });
 });

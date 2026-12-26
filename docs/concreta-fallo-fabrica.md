@@ -1,5 +1,7 @@
 # Encargo para una sesión en Concreta: el módulo de muros de fábrica no sigue el DB SE-F
 
+> **Hecho:** Concreta lo corrigió en su PR #88 (release 261226.0, 2026-12-26). Aquí no afecta: la fábrica se comprueba con cuentas propias.
+
 Para abrir una sesión de Claude Code en `D:\PROGRAMACION\Concreta EST\concreta-v2` y decirle:
 
 > Lee `D:\PROGRAMACION\Concreta FEM\docs\concreta-fallo-fabrica.md` y arréglalo.

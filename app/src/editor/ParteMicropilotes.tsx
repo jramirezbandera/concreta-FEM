@@ -37,7 +37,7 @@ function Terreno({ b }: { b: BorradorMicropilotes }) {
 export function ParteMicropilotes({ b, onCambio }: { b: BorradorMicropilotes; onCambio: (b: BorradorMicropilotes) => void }) {
   const poner = (c: Partial<BorradorMicropilotes>) => onCambio({ ...b, ...c });
   const capa = (i: number, c: Partial<BorradorCapa>) => poner({ capas: b.capas.map((x, j) => (j === i ? { ...x, ...c } : x)) });
-  const celda = (i: number, k: "espesor" | "rflim" | "nspt" | "su" | "cu" | "E", nombre: string, vacio = "") => (
+  const celda = (i: number, k: "espesor" | "rflim" | "nspt" | "su" | "fi" | "cu" | "E", nombre: string, vacio = "") => (
     <input className="sel w-full text-right tabular-nums" inputMode="decimal" aria-label={`${nombre} de la capa ${i + 1}`} value={b.capas[i]![k]} placeholder={vacio} onChange={(x) => capa(i, { [k]: x.target.value })} />
   );
   const campo = (id: string, valor: string, vacio: string, unidad: string, alCambiar: (v: string) => void) => (
@@ -108,6 +108,9 @@ export function ParteMicropilotes({ b, onCambio }: { b: BorradorMicropilotes; on
                   <th title="En una cohesiva, la resistencia al corte sin drenaje; en una granular, el coeficiente de uniformidad. Opcionales">
                     su · Cu<small>kPa · —</small>
                   </th>
+                  <th title="El ángulo de rozamiento de una granular: con él se comprueba que el terreno no rompe por la fuerza horizontal. Opcional">
+                    φ<small>°</small>
+                  </th>
                   <th title="El módulo de deformación: con él se comprueba la fuerza horizontal">
                     E<small>MPa</small>
                   </th>
@@ -130,6 +133,7 @@ export function ParteMicropilotes({ b, onCambio }: { b: BorradorMicropilotes; on
                     <td>{celda(i, "rflim", "Fuste límite")}</td>
                     <td>{celda(i, "nspt", "NSPT")}</td>
                     <td>{c.tipo === "cohesivo" ? celda(i, "su", "Resistencia sin drenaje", "su") : celda(i, "cu", "Coeficiente de uniformidad", "Cu")}</td>
+                    <td>{c.tipo === "granular" ? celda(i, "fi", "Ángulo de rozamiento") : null}</td>
                     <td>{celda(i, "E", "Módulo de deformación")}</td>
                     <td>
                       <button type="button" className="btn btn-q btn-sm" aria-label={`Quitar la capa ${i + 1}`} title="Quitar la capa" onClick={() => poner({ capas: b.capas.filter((_, j) => j !== i) })}>
@@ -140,7 +144,7 @@ export function ParteMicropilotes({ b, onCambio }: { b: BorradorMicropilotes; on
                 ))}
                 {!b.capas.length && (
                   <tr>
-                    <td colSpan={8} className="txt text-text-tertiary">
+                    <td colSpan={9} className="txt text-text-tertiary">
                       Sin capas: añádalas de arriba abajo, con los datos del estudio geotécnico.
                     </td>
                   </tr>
@@ -193,6 +197,14 @@ export function ParteMicropilotes({ b, onCambio }: { b: BorradorMicropilotes; on
             {campo("o-mic-lech", b.lechada, String(DATOS_MICROPILOTES.lechada), "MPa", (v) => poner({ lechada: v }))}
             <Etiqueta htmlFor="o-mic-ejec">Perforación</Etiqueta>
             {lista("o-mic-ejec", "ejecucion", `${NOMBRES_MICROPILOTES.ejecucion[DATOS_MICROPILOTES.ejecucion]} (por defecto)`, NOMBRES_MICROPILOTES.ejecucion)}
+            {b.ejecucion === "camisa-perdida" && (
+              <>
+                <Etiqueta htmlFor="o-mic-camisa" ayuda="Los metros con camisa desde la cabeza. En ellos el micropilote no roza con el terreno.">
+                  Longitud de la camisa
+                </Etiqueta>
+                {campo("o-mic-camisa", b.camisa, "sin dar", "m", (v) => poner({ camisa: v }))}
+              </>
+            )}
             <Etiqueta htmlFor="o-mic-corr" ayuda="Con la vida útil, el espesor de tubo que se pierde por corrosión.">
               Terreno frente al acero
             </Etiqueta>
@@ -206,7 +218,7 @@ export function ParteMicropilotes({ b, onCambio }: { b: BorradorMicropilotes; on
                 </option>
               ))}
             </select>
-            <Etiqueta htmlFor="o-mic-union">Uniones del tubo</Etiqueta>
+            <Etiqueta htmlFor="o-mic-union" ayuda="Entre los tramos del tubo. A tope, sin ensanchar los extremos, pasan toda la compresión pero sólo la mitad de la tracción.">Uniones del tubo</Etiqueta>
             {lista("o-mic-union", "union", `${NOMBRES_MICROPILOTES.union[DATOS_MICROPILOTES.union]} (por defecto)`, NOMBRES_MICROPILOTES.union)}
           </>
         )}

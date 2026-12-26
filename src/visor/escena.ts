@@ -389,7 +389,7 @@ export function objetoEn(e: Escena, q: Vec2, radio: number, admite?: (objeto: st
 }
 
 /** Lo que cubre un forjado entero: detrás del contorno de una zona de incendio. */
-const SUPERFICIES: ReadonlySet<Estilo> = new Set<Estilo>(["losa", "losa-reticular", "pano", "pano-viguetas", "vigueta", "nervio", "faldon", "forjado-direccion", "forjado-pendiente"]);
+const SUPERFICIES: ReadonlySet<Estilo> = new Set<Estilo>(["losa", "losa-reticular", "pano", "pano-viguetas", "chapa-nervio", "vigueta", "nervio", "faldon", "forjado-direccion", "forjado-pendiente"]);
 
 /** Las zonas de incendio con el rótulo o el contorno bajo q: primero las que lo contienen, después la más cercana. */
 function zonasEn(e: Escena, q: Vec2, radio: number, admite?: (objeto: string) => boolean): { objeto: string; rotulo: boolean }[] {

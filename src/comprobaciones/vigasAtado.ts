@@ -6,8 +6,10 @@
  *  - **Una centradora** (la que la zapata de un pilar de medianera o de esquina tiene en sus
  *    `centradoras`), el cortante y el momento con los que el módulo de zapatas equilibra la
  *    excentricidad de esa zapata (`calcIsolatedFooting`: ΔN = (R·e − M)/ℓ, constante entre zapatas, y
- *    M = ΔN·(ℓ − s) a la distancia s del pilar excéntrico: máximo en la cara interior de su zapata y nulo
- *    en el eje del pilar interior), en todas las combinaciones de ELU y en la ELS cuasipermanente.
+ *    M = ΔN·(ℓ − s) a la distancia s del pilar excéntrico, nulo en el eje del pilar interior), en todas
+ *    las combinaciones de ELU y en la ELS cuasipermanente. En la zona del arranque, los mayores de los
+ *    que tiene **dentro** de esa zapata (`dentroZapata.ts`): ahí está el flector máximo, donde se anula
+ *    el cortante, y el mayor cortante, en la cara del pilar.
  *  - **Todas** (las centradoras también atan), el axil de la NCSE-02 §4.3.2: tracción y compresión
  *    iguales a la carga sísmica horizontal transmitida en cada apoyo; aquí, la mayor fuerza horizontal
  *    de la base de sus dos pilares en las combinaciones sísmicas de ELU. Sin situación sísmica no hay
@@ -163,24 +165,27 @@ export function vanoDe(d: DemandasVigaCimentacion): DemandasVano | { motivo: str
   const zonas: DemandasZona[] = ZONAS.map((zona, k) => {
     const [s0, s1] = [desde + FRACCIONES[k]! * (hasta - desde), desde + FRACCIONES[k + 1]! * (hasta - desde)];
     if (!c) return { zona, desde: s0, hasta: s1, positivo: nulo(s0), negativo: nulo(s0), cortante: nulo(s0), torsion: nulo(s0), cpPositivo: d.conCp ? nulo(s0) : null, cpNegativo: d.conCp ? nulo(s0) : null };
-    const momento = (e: EsfuerzoCentradora | undefined, signo: 1 | -1): ExtremoViga => {
+    const momento = (e: EsfuerzoCentradora | undefined, signo: 1 | -1, dentro?: EsfuerzoCentradora): ExtremoViga => {
+      // En el arranque, el mayor de dentro de la zapata
+      if (k === 0 && dentro && dentro.Md > en(e, s0)) return { valor: signo * dentro.Md, s: s0, comb: dentro.comb, esfuerzos: [0, 0, dentro.Vd, 0, signo * dentro.Md, 0] };
       const M = signo * en(e, s0);
       return e ? { valor: M, s: s0, comb: e.comb, esfuerzos: [0, 0, e.Vd, 0, M, 0] } : nulo(s0);
     };
     // El cortante es el mismo en toda la viga; su cara traccionada, la de su combinación
     const V = c.Vd ?? 0;
+    const Vdentro = k === 0 && (c.dentro?.cortante?.Vd ?? 0) > V ? c.dentro!.cortante! : null;
     const arriba = (c.superior?.Vd ?? -1) >= (c.inferior?.Vd ?? -1);
-    const cortante: ExtremoViga = { valor: V, s: s0, comb: c.comb ?? "", esfuerzos: [0, 0, V, 0, arriba ? -en(c.superior, s0) : en(c.inferior, s0), 0] };
+    const cortante: ExtremoViga = Vdentro ? { valor: Vdentro.Vd, s: s0, comb: Vdentro.comb, esfuerzos: [0, 0, Vdentro.Vd, 0, -Vdentro.Md, 0] } : { valor: V, s: s0, comb: c.comb ?? "", esfuerzos: [0, 0, V, 0, arriba ? -en(c.superior, s0) : en(c.inferior, s0), 0] };
     return {
       zona,
       desde: s0,
       hasta: s1,
-      positivo: momento(c.inferior, 1),
-      negativo: momento(c.superior, -1),
+      positivo: momento(c.inferior, 1, c.dentro?.inferior),
+      negativo: momento(c.superior, -1, c.dentro?.superior),
       cortante,
       torsion: nulo(s0),
-      cpPositivo: d.conCp ? momento(c.cpInferior, 1) : null,
-      cpNegativo: d.conCp ? momento(c.cpSuperior, -1) : null,
+      cpPositivo: d.conCp ? momento(c.cpInferior, 1, c.dentro?.cpInferior) : null,
+      cpNegativo: d.conCp ? momento(c.cpSuperior, -1, c.dentro?.cpSuperior) : null,
     };
   });
   return { indice: 0, desde, hasta, apoyos: [d.de, d.a], torsionEquilibrio: false, zonas, empotramiento: [null, null], flecha: null };
@@ -191,6 +196,13 @@ export function comoViga(d: Pick<DemandasVigaCimentacion, "id">, b: number, h: n
   const seccion = { id: `${dec(b, 2)} × ${dec(h, 2)}`, forma: "rectangular", b, h, material: "hormigon" } as unknown as Seccion;
   const material = { id: `HA-${fck}`, tipo: "hormigon", fck } as Material;
   return { viga: d.id, seccion, material, axilSinValor: true, situaciones: [], combinaciones: 0, vanos: [] };
+}
+
+/** El mayor momento de las combinaciones sísmicas que tracciona una cara: en una centradora, también dentro de su zapata. */
+export function flexionConSismo(d: DemandasVigaCimentacion, cara: "superior" | "inferior"): EsfuerzoCentradora | undefined {
+  const k = `${cara}Sismo` as const;
+  const [fuera, dentro] = [d.centradora?.[k] ?? d.flexionSismo?.[cara], d.centradora?.dentro?.[k]];
+  return dentro && dentro.Md > (fuera?.Md ?? 0) ? dentro : fuera;
 }
 
 const GRUPO: Record<FilaViga["grupo"], GrupoAtado> = { inferior: "inferior", superior: "superior", superiorInicio: "superior", superiorFin: "superior", cercos: "cercos", cercosInicio: "cercos", cercosFin: "cercos", piel: "seccion", seccion: "seccion" };
@@ -243,13 +255,13 @@ export function comprobarVigaCimentacion(d: DemandasVigaCimentacion, b: number, 
     anotar({ id: "atado-compresion", description: "Axil de atado, compresión: NEd ≤ fcd·Ac + As·fyd (sin pandeo: contra el terreno)", value: dato, limit: `${dec(puro.NRdMax, 1)} kN`, utilization: uc, status: toStatus(uc), article: "NCSE-02 §4.3.2 · CE Anejo 19 §6.1" }, "seccion", d.axil.comb);
     // En una centradora, su flexión de las combinaciones sísmicas con esa tracción
     for (const [cara, texto, e, traccion, compresion, grupo] of [
-      ["sup", "cara superior", d.centradora?.superiorSismo ?? d.flexionSismo?.superior, a.superior, a.inferior, "superior"],
-      ["inf", "cara inferior", d.centradora?.inferiorSismo ?? d.flexionSismo?.inferior, a.inferior, a.superior, "inferior"],
+      ["sup", "cara superior", flexionConSismo(d, "superior"), a.superior, a.inferior, "superior"],
+      ["inf", "cara inferior", flexionConSismo(d, "inferior"), a.inferior, a.superior, "inferior"],
     ] as const) {
       if (!e || !(e.Md > 0)) continue;
       const x = mn(traccion, compresion, -N);
       const u = x.mode === "ok" && x.MRd > 0 ? e.Md / x.MRd : Infinity;
-      anotar({ id: `inicio/${cara}-flexotraccion-sismo`, description: `${d.modelo ? "Del cálculo" : `Cara de la zapata de ${d.de}`}, ${texto}: flexión sísmica con la tracción de atado, MEd ≤ MRd(N)`, value: `${dec(e.Md, 1)} kN·m (N = ${dec(N, 1)} kN)`, limit: `${dec(Math.max(0, x.MRd), 1)} kN·m`, utilization: u, status: toStatus(u), article: "NCSE-02 §4.3.2 · CE Anejo 19 §6.1" }, grupo, e.comb);
+      anotar({ id: `inicio/${cara}-flexotraccion-sismo`, description: `${d.modelo ? "Del cálculo" : `En la zapata de ${d.de}`}, ${texto}: flexión sísmica con la tracción de atado, MEd ≤ MRd(N)`, value: `${dec(e.Md, 1)} kN·m (N = ${dec(N, 1)} kN)`, limit: `${dec(Math.max(0, x.MRd), 1)} kN·m`, utilization: u, status: toStatus(u), article: "NCSE-02 §4.3.2 · CE Anejo 19 §6.1" }, grupo, e.comb);
     }
   } else
     anotar({ id: "atado-axil", description: "Axil de atado: no hay situación sísmica (sólo sus mínimos y, si es centradora, su flexión)", value: "—", limit: "—", utilization: 0, status: "neutral", neutral: true, article: "NCSE-02 §4.3.2" }, "seccion", undefined, true);

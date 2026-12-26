@@ -769,7 +769,9 @@ describe("CO3-k: la armadura mínima reducida de las losas de cimentación", () 
     const elu = filas.filter((f) => f.id.endsWith("/as-min-elu"));
     expect(elu.length).toBeGreaterThan(0);
     for (const f of elu) {
-      const flexion = filas.find((x) => x.id === `${f.armadura}/bending` && x.seccion === f.seccion && JSON.stringify(x.refuerzos) === JSON.stringify(f.refuerzos))!;
+      // La de su mismo grupo de estaciones: la anterior a ella en la lista
+      const flexion = filas.slice(0, filas.indexOf(f)).findLast((x) => x.id === `${f.armadura}/bending`)!;
+      expect([flexion.seccion, flexion.refuerzos]).toEqual([f.seccion, f.refuerzos]);
       expect(f.aprovechamiento).toBeCloseTo(FACTOR_MINIMA_REDUCIDA * flexion.aprovechamiento, 12);
       expect(f.aprovechamiento).toBeLessThanOrEqual(1 + 1e-9);
       expect([f.franja, f.s, f.comb]).toEqual([flexion.franja, flexion.s, flexion.comb]);
@@ -788,7 +790,9 @@ describe("CO3-k: la armadura mínima reducida de las losas de cimentación", () 
   });
 
   it("una base bajo el suelo no vale, y donde 1,2·MEd pasa de MRd falla la fila de ELU aunque la flexión cumpla", () => {
-    const { d } = montar({ cm: 12, q: 20 });
+    const { d: d0 } = montar({ cm: 12, q: 20 });
+    // Sin la ELS: aquí la fisura de la base pediría refuerzo en todas las estaciones y taparía lo que se mira
+    const d = { ...d0, direcciones: d0.direcciones.map((x) => ({ ...x, estaciones: x.estaciones.map((e) => ({ ...e, cpInferior: 0, cpSuperior: 0 })) })) as unknown as typeof d0.direcciones };
     const base = (b: BarrasForjado) => ({ "x-inf": b, "x-sup": b, "y-inf": b, "y-sup": b });
     // Ø12/250 (452 mm²/m) no llega al suelo de 540
     const corta = comprobarLosa(d, armadoLosa({ base: base({ diametro: 12, separacion: 250 }) }, REDUCIDA));

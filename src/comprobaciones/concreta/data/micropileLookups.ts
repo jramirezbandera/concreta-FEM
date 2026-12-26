@@ -26,7 +26,14 @@ export type CorrosionEnv =
 export type ApplicationType  = 'new' | 'existing';
 export type Duration         = 'short' | 'long';
 export type EffortType       = 'compression' | 'tension' | 'compression+tension';
-export type ConnectionType   = 'no-loss' | 'other';
+/** Unión entre tramos de la armadura tubular (Guía Fomento, Tablas 3.4 y 3.7). */
+export type ConnectionType =
+  | 'sleeve'      // manguitos exteriores de doble rosca
+  | 'upset'       // machihembrada, con ensanche de los extremos
+  | 'flush'       // machihembrada a tope, sin ensanchar
+  | 'designed'    // diseñada para no perder resistencia
+  | 'other'
+  | 'no-loss';    // «Sin pérdida» de obras guardadas: no dice de qué unión se trata
 /** Procedimiento de inyección (Guía Fomento §1.4 y §3.6.2): IU única global;
  *  IR / IRS repetitiva (y selectiva), sin o con registro de presiones. */
 export type InjectionProcedure = 'IU' | 'IR_IRS' | 'IR_IRS_registro';
@@ -61,8 +68,7 @@ export interface OptionDef<K extends string | number> {
 }
 
 export const EXECUTION_OPTIONS: OptionDef<ExecutionType>[] = [
-  { key: 'wt-above-no-casing-no-mud', label: 'NF sobre punta, sin revestir, sin lodos' },
-  { key: 'wt-below-no-casing-no-mud', label: 'NF bajo punta, sin revestir, sin lodos'   },
+  { key: 'wt-below-no-casing-no-mud', label: 'Sin revestir, sin lodos (Fe según el NF)' },
   { key: 'with-mud',                  label: 'Cualquier terreno, perforado con lodos'  },
   { key: 'casing-recoverable',        label: 'Revestimiento recuperable'                },
   { key: 'casing-lost',               label: 'Camisa perdida (tubería in situ)'         },
@@ -100,6 +106,36 @@ export const DESIGN_LIFE_OPTIONS: OptionDef<DesignLifeYears>[] = [
  * y 'irs-igu'=1.00 que no se corresponden con la guía oficial. Refactor
  * completo + bump de schema version a '2' para descartar localStorage previo.
  */
+/** Sin revestir y sin lodos: las dos filas de la Tabla 3.5 que separa el NF. */
+export const sinRevestirNiLodos = (e: ExecutionType): boolean =>
+  e === 'wt-above-no-casing-no-mud' || e === 'wt-below-no-casing-no-mud';
+
+/** Camisa perdida que se queda por encima de la punta (longitud desde la cabeza; 0 o sin dato = toda). */
+export const esCamisaParcial = (i: { execution: ExecutionType; casingLength?: number; topDepth: number; toeDepth: number }): boolean =>
+  i.execution === 'casing-lost' && (i.casingLength ?? 0) > 0 && i.topDepth + i.casingLength! < i.toeDepth - 1e-9;
+
+/** De dónde sale Fe, para escribirlo junto al valor. Vacío si lo da sin más la opción elegida. */
+export function notaFe(i: { execution: ExecutionType; casingLength?: number; topDepth: number; toeDepth: number; waterTableDepth: number }): string {
+  const parcial = esCamisaParcial(i);
+  if (!parcial && !sinRevestirNiLodos(i.execution)) return '';
+  return `${parcial ? 'sin revestir bajo la camisa, ' : ''}NF ${i.waterTableDepth < i.toeDepth ? 'sobre' : 'bajo'} la punta`;
+}
+
+/**
+ * Fe de la Tabla 3.5. Sin revestir y sin lodos lo decide el nivel freático
+ * introducido, no la opción guardada: por encima de la punta 1,50 y por debajo
+ * 1,30. Hasta el 2026-12-25 se elegía a mano y el ejemplo llevaba 1,30 con el NF
+ * a 7,5 m y la punta a 17 (auditoría de la 261223.1).
+ *
+ * Camisa perdida: el 1,00 es para el micropilote revestido entero. Si la camisa no
+ * llega a la punta, el resto se perfora de otra manera que no se declara, y se toma
+ * la fila sin revestir. La tabla no trata el caso; es la lectura prudente.
+ */
+export function feEjecucion(e: ExecutionType, waterTableDepth: number, toeDepth: number, camisaParcial = false): number {
+  if (!sinRevestirNiLodos(e) && !(e === 'casing-lost' && camisaParcial)) return FE_BY_EXECUTION[e];
+  return FE_BY_EXECUTION[waterTableDepth < toeDepth ? 'wt-above-no-casing-no-mud' : 'wt-below-no-casing-no-mud'];
+}
+
 export const FE_BY_EXECUTION: Record<ExecutionType, number> = {
   'wt-above-no-casing-no-mud': 1.50,
   'wt-below-no-casing-no-mud': 1.30,
@@ -156,20 +192,37 @@ export const FR_BY_DURATION: Record<Duration, number> = {
   long:  1.65,
 };
 
-/**
- * Factor por tipo de unión Fu,c (sin pérdida vs otros) — Guía Fomento §3.6.
- * Reduce la contribución del acero del tubo en el tope estructural.
- */
 /** Fu,f: minoración del módulo resistente a flexión por la unión de las
  *  armaduras, Guía Fomento A-4.1: «si no se dispusiera de ensayos específicos
  *  sobre las propias uniones a utilizar, se adoptará … 0,5». No depende del
  *  tipo de unión de la tabla 3.7, que es la de tracción (Fu,t). */
 export const FU_FLEXION = 0.5;
 
-export const FU_BY_CONNECTION: Record<ConnectionType, number> = {
-  'no-loss': 1.0,
-  'other':   0.5,
-};
+/**
+ * Uniones entre tramos de la armadura tubular: Fu,c en compresión (Guía Fomento,
+ * Tabla 3.4) y Fu,t en tracción (Tabla 3.7). La machihembrada a tope sin ensanchar
+ * transmite la compresión por contacto, pero en tracción es «resto de casos».
+ */
+export const CONNECTION_OPTIONS: Array<OptionDef<ConnectionType> & { fuC: number; fuT: number }> = [
+  { key: 'flush',    label: 'Machihembrada a tope, sin ensanchar', fuC: 1.0, fuT: 0.5 },
+  { key: 'upset',    label: 'Machihembrada con ensanche',          fuC: 1.0, fuT: 1.0 },
+  { key: 'sleeve',   label: 'Manguito exterior de doble rosca',    fuC: 1.0, fuT: 1.0 },
+  { key: 'designed', label: 'Diseñada sin pérdida de resistencia', fuC: 1.0, fuT: 1.0 },
+  { key: 'other',    label: 'Otra',                                fuC: 0.5, fuT: 0.5 },
+];
+
+/**
+ * El «sin pérdida» de las obras guardadas no dice de qué unión se trata: en
+ * compresión vale 1,0 en cualquier caso y en tracción se toma 0,5 hasta que se
+ * elija el tipo (auditoría de la 261223.1). Se rotula como lo que es, un dato sin
+ * indicar, y no se ofrece en una obra que no lo traiga.
+ */
+export const UNION_SIN_INDICAR: (typeof CONNECTION_OPTIONS)[number] =
+  { key: 'no-loss', label: 'Sin indicar: elija el tipo de unión', fuC: 1.0, fuT: 0.5 };
+
+/** La unión que se calcula y se rotula. */
+export const unionTubo = (c: ConnectionType) =>
+  c === 'no-loss' ? UNION_SIN_INDICAR : CONNECTION_OPTIONS.find((o) => o.key === c) ?? CONNECTION_OPTIONS[4];
 
 /**
  * Coeficiente μ del arranque por tracción en función del tipo de esfuerzo.

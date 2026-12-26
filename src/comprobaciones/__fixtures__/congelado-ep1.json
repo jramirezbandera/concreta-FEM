@@ -13,7 +13,7 @@
   "encepados": [
    {
     "pilar": "P1",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 250.82449986908333,
@@ -42,7 +42,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -52,37 +52,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.9310412355307547
+      "aprovechamiento": 0.9291805748996397
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.34198818119550145
+      "aprovechamiento": 0.3191441331089574
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -92,7 +92,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -102,7 +102,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -112,7 +112,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -123,7 +123,7 @@
    },
    {
     "pilar": "P2",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 250.82449986908347,
@@ -152,7 +152,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -162,37 +162,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.9310412355307552
+      "aprovechamiento": 0.9291805748996402
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.34198818119550156
+      "aprovechamiento": 0.31914413310895756
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -202,7 +202,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -212,7 +212,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -222,7 +222,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -233,7 +233,7 @@
    },
    {
     "pilar": "P3",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 250.82449986908327,
@@ -262,7 +262,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -272,37 +272,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.9310412355307545
+      "aprovechamiento": 0.9291805748996395
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.34198818119550134
+      "aprovechamiento": 0.31914413310895734
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -312,7 +312,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -322,7 +322,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -332,7 +332,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -343,7 +343,7 @@
    },
    {
     "pilar": "P4",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 254.10026196859909,
@@ -372,7 +372,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -382,37 +382,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.9432006122823473
+      "aprovechamiento": 0.9413156514669256
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.3464545388400986
+      "aprovechamiento": 0.32331214802004776
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -422,7 +422,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -432,7 +432,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -442,7 +442,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -453,7 +453,7 @@
    },
    {
     "pilar": "P5",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 254.10026196859914,
@@ -482,7 +482,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -492,37 +492,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.9432006122823475
+      "aprovechamiento": 0.9413156514669259
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.34645453884009875
+      "aprovechamiento": 0.3233121480200479
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -532,7 +532,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -542,7 +542,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -552,7 +552,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -563,7 +563,7 @@
    },
    {
     "pilar": "P6",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 254.10026196859897,
@@ -592,7 +592,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -602,37 +602,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.9432006122823469
+      "aprovechamiento": 0.941315651466925
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.34645453884009847
+      "aprovechamiento": 0.32331214802004765
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -642,7 +642,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -652,7 +652,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -662,7 +662,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -673,7 +673,7 @@
    },
    {
     "pilar": "P7",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 250.82449986908327,
@@ -702,7 +702,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -712,37 +712,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.9310412355307545
+      "aprovechamiento": 0.9291805748996395
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.34198818119550134
+      "aprovechamiento": 0.31914413310895734
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -752,7 +752,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -762,7 +762,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -772,7 +772,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -783,7 +783,7 @@
    },
    {
     "pilar": "P8",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 250.82449986908335,
@@ -812,7 +812,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -822,37 +822,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.9310412355307549
+      "aprovechamiento": 0.9291805748996398
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.34198818119550145
+      "aprovechamiento": 0.3191441331089574
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -862,7 +862,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -872,7 +872,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -882,7 +882,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -893,7 +893,7 @@
    },
    {
     "pilar": "P9",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 250.8244998690833,
@@ -922,7 +922,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -932,37 +932,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.9310412355307547
+      "aprovechamiento": 0.9291805748996397
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.34198818119550134
+      "aprovechamiento": 0.31914413310895734
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -972,7 +972,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -982,7 +982,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -992,7 +992,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -1038,6 +1038,11 @@
       "id": "horizontal",
       "estado": "ok",
       "aprovechamiento": 0.627915686695915
+     },
+     {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
      },
      {
       "id": "spacing",
@@ -1102,7 +1107,7 @@
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.42008609274272213
+      "aprovechamiento": 0.6001229896324602
      },
      {
       "id": "node-column",
@@ -1175,6 +1180,11 @@
       "aprovechamiento": 0.8390099398740618
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 0.7142857142857143
@@ -1237,7 +1247,7 @@
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.3943971788263207
+      "aprovechamiento": 0.5634245411804581
      },
      {
       "id": "node-column",
@@ -1310,6 +1320,11 @@
       "aprovechamiento": 0.6279156866960388
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 0.8333333333333334
@@ -1372,7 +1387,7 @@
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.42008609274272213
+      "aprovechamiento": 0.6001229896324602
      },
      {
       "id": "node-column",
@@ -1445,6 +1460,11 @@
       "aprovechamiento": 0.839009939873822
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 0.7142857142857143
@@ -1507,7 +1527,7 @@
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.39439717882632086
+      "aprovechamiento": 0.5634245411804584
      },
      {
       "id": "node-column",
@@ -1580,6 +1600,11 @@
       "aprovechamiento": 0.7798232464617391
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 0.8333333333333334
@@ -1642,7 +1667,7 @@
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.42008609274272213
+      "aprovechamiento": 0.6001229896324602
      },
      {
       "id": "node-column",
@@ -1715,6 +1740,11 @@
       "aprovechamiento": 0.8390099398740214
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 0.7142857142857143
@@ -1777,7 +1807,7 @@
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.39439717882632086
+      "aprovechamiento": 0.5634245411804584
      },
      {
       "id": "node-column",
@@ -1850,6 +1880,11 @@
       "aprovechamiento": 0.6279156866959565
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 0.8333333333333334
@@ -1912,7 +1947,7 @@
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.42008609274272213
+      "aprovechamiento": 0.6001229896324602
      },
      {
       "id": "node-column",
@@ -1985,6 +2020,11 @@
       "aprovechamiento": 0.8390099398739972
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 0.7142857142857143
@@ -2047,7 +2087,7 @@
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.3943971788263207
+      "aprovechamiento": 0.5634245411804581
      },
      {
       "id": "node-column",
@@ -2120,6 +2160,11 @@
       "aprovechamiento": 0.6279156866959069
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 0.8333333333333334
@@ -2182,7 +2227,7 @@
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.42008609274272213
+      "aprovechamiento": 0.6001229896324602
      },
      {
       "id": "node-column",
@@ -2592,7 +2637,7 @@
    },
    {
     "pilar": "P4",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 254.10026196859909,
@@ -2621,7 +2666,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -2631,37 +2676,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.6036483918607023
+      "aprovechamiento": 0.6024420169388324
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.3464545388400986
+      "aprovechamiento": 0.32331214802004776
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -2671,7 +2716,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -2681,7 +2726,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -2691,13 +2736,13 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      }
     ]
    },
    {
     "pilar": "P5",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 254.10026196859914,
@@ -2726,7 +2771,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -2736,37 +2781,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.6036483918607024
+      "aprovechamiento": 0.6024420169388325
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.34645453884009875
+      "aprovechamiento": 0.3233121480200479
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -2776,7 +2821,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -2786,7 +2831,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -2796,13 +2841,13 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      }
     ]
    },
    {
     "pilar": "P6",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 254.10026196859897,
@@ -2831,7 +2876,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -2841,37 +2886,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5484513702188164
+      "aprovechamiento": 0.5469907993889297
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.603648391860702
+      "aprovechamiento": 0.6024420169388321
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.34645453884009847
+      "aprovechamiento": 0.32331214802004765
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -2881,7 +2926,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -2891,7 +2936,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -2901,7 +2946,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      }
     ]
    }
@@ -2937,7 +2982,7 @@
   "encepados": [
    {
     "pilar": "P1",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 13.389852270205191,
@@ -2959,6 +3004,11 @@
       "aprovechamiento": 0.03932637505563469
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 1
@@ -2971,7 +3021,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -2981,37 +3031,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.05138556468070909
+      "aprovechamiento": 0.051274515019643495
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.019627029009286638
+      "aprovechamiento": 0.018315987227325678
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -3021,7 +3071,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -3031,7 +3081,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -3041,12 +3091,12 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "traccion-superior",
       "estado": "ok",
-      "aprovechamiento": 0.012653039655857195
+      "aprovechamiento": 0.012595786082753767
      },
      {
       "id": "traccion-cercos",
@@ -3062,7 +3112,7 @@
    },
    {
     "pilar": "P10",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 89.96868927832193,
@@ -3079,6 +3129,11 @@
       "aprovechamiento": 0.29425927114878014
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 1
@@ -3091,7 +3146,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -3101,37 +3156,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.34526832774974175
+      "aprovechamiento": 0.344522166235092
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.13187733805864163
+      "aprovechamiento": 0.12306822587936773
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -3141,7 +3196,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -3151,7 +3206,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -3161,7 +3216,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -3172,7 +3227,7 @@
    },
    {
     "pilar": "P11",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 120.66345912066667,
@@ -3201,7 +3256,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -3211,37 +3266,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.46306410691625177
+      "aprovechamiento": 0.46206337621602095
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.17687015246553614
+      "aprovechamiento": 0.16505562058939705
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -3251,7 +3306,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -3261,7 +3316,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -3271,7 +3326,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -3282,7 +3337,7 @@
    },
    {
     "pilar": "P12",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 89.38664198638921,
@@ -3311,7 +3366,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -3321,37 +3376,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.34303463404175416
+      "aprovechamiento": 0.34229329977636674
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.13102416515926918
+      "aprovechamiento": 0.12227204302763744
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -3361,7 +3416,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -3371,7 +3426,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -3381,7 +3436,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -3392,7 +3447,7 @@
    },
    {
     "pilar": "P13",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 108.46528573255961,
@@ -3421,7 +3476,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -3431,37 +3486,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.4162517885297492
+      "aprovechamiento": 0.41535222421978407
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.1589899026974768
+      "aprovechamiento": 0.14836973164419742
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -3471,7 +3526,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -3481,7 +3536,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -3491,7 +3546,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -3502,7 +3557,7 @@
    },
    {
     "pilar": "P14",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 47.24055200229156,
@@ -3531,7 +3586,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -3541,37 +3596,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.18129269774452517
+      "aprovechamiento": 0.18090090497620023
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.06924584871088214
+      "aprovechamiento": 0.06462038039143557
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -3581,7 +3636,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -3591,7 +3646,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -3601,7 +3656,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -3612,7 +3667,7 @@
    },
    {
     "pilar": "P15",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 58.378659287796786,
@@ -3641,7 +3696,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -3651,37 +3706,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.22403685360153638
+      "aprovechamiento": 0.22355268617410337
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.08557223905408254
+      "aprovechamiento": 0.0798562042572332
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -3691,7 +3746,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -3701,7 +3756,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -3711,7 +3766,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -3722,7 +3777,7 @@
    },
    {
     "pilar": "P16",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 76.5955750215898,
@@ -3751,7 +3806,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -3761,37 +3816,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.29394699770408234
+      "aprovechamiento": 0.2933117470326319
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.11227484385895291
+      "aprovechamiento": 0.1047751345910559
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -3801,7 +3856,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -3811,7 +3866,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -3821,7 +3876,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -3832,7 +3887,7 @@
    },
    {
     "pilar": "P17",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 94.00548102799955,
@@ -3861,7 +3916,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -3871,37 +3926,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.3607601210398878
+      "aprovechamiento": 0.3599804801151185
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.13779452274272314
+      "aprovechamiento": 0.1285901558181314
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -3911,7 +3966,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -3921,7 +3976,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -3931,7 +3986,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -3942,7 +3997,7 @@
    },
    {
     "pilar": "P18",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 61.324392525652634,
@@ -3971,7 +4026,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -3981,37 +4036,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.23534154634730903
+      "aprovechamiento": 0.2348329482785925
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.08989013521501837
+      "aprovechamiento": 0.0838856745807956
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -4021,7 +4076,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -4031,7 +4086,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -4041,7 +4096,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -4052,7 +4107,7 @@
    },
    {
     "pilar": "P19",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 62.16875562873445,
@@ -4081,7 +4136,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -4091,37 +4146,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.2385819162910433
+      "aprovechamiento": 0.23806631543883652
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.0911278142262674
+      "aprovechamiento": 0.08504067939333451
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -4131,7 +4186,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -4141,7 +4196,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -4151,7 +4206,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -4162,7 +4217,7 @@
    },
    {
     "pilar": "P2",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 106.72687289710235,
@@ -4191,7 +4246,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -4201,37 +4256,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.4095803687563633
+      "aprovechamiento": 0.408695222092857
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.15644171333264273
+      "aprovechamiento": 0.14599175564808387
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -4241,7 +4296,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -4251,7 +4306,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -4261,7 +4316,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -4272,7 +4327,7 @@
    },
    {
     "pilar": "P20",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 29.88101119055721,
@@ -4301,7 +4356,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -4311,37 +4366,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.11467285839097908
+      "aprovechamiento": 0.11442503816876555
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.0437999958198865
+      "aprovechamiento": 0.040874253745402565
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -4351,7 +4406,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -4361,7 +4416,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -4371,7 +4426,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -4382,7 +4437,7 @@
    },
    {
     "pilar": "P21",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 26.894695451049927,
@@ -4399,6 +4454,11 @@
       "aprovechamiento": 0.06635460436916417
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 1
@@ -4411,7 +4471,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -4421,37 +4481,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.103212424213454
+      "aprovechamiento": 0.10298937120629373
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.039422613271714396
+      "aprovechamiento": 0.03678927059265424
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -4461,7 +4521,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -4471,7 +4531,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -4481,7 +4541,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -4492,7 +4552,7 @@
    },
    {
     "pilar": "P22",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 34.45058228979992,
@@ -4509,6 +4569,11 @@
       "aprovechamiento": 0.08827645197412955
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 1
@@ -4521,7 +4586,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -4531,37 +4596,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.13220927227701793
+      "aprovechamiento": 0.13192355400249242
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.050498135778040056
+      "aprovechamiento": 0.04712497288696657
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -4571,7 +4636,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -4581,7 +4646,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -4591,7 +4656,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -4602,7 +4667,7 @@
    },
    {
     "pilar": "P23",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 33.70737939312007,
@@ -4619,6 +4684,11 @@
       "aprovechamiento": 0.08247887474297633
      },
      {
+      "id": "horizontal-terreno",
+      "estado": "neutral",
+      "aprovechamiento": 0
+     },
+     {
       "id": "spacing",
       "estado": "ok",
       "aprovechamiento": 1
@@ -4631,7 +4701,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -4641,37 +4711,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.12935711978514822
+      "aprovechamiento": 0.129077565314981
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.049408738784065764
+      "aprovechamiento": 0.04610834518352358
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -4681,7 +4751,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -4691,7 +4761,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -4701,7 +4771,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -4712,7 +4782,7 @@
    },
    {
     "pilar": "P3",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 127.97700839951874,
@@ -4741,7 +4811,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -4751,37 +4821,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.491130948277172
+      "aprovechamiento": 0.49006956215280256
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.18759045325453638
+      "aprovechamiento": 0.17505982918518154
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -4791,7 +4861,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -4801,7 +4871,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -4811,7 +4881,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -4822,7 +4892,7 @@
    },
    {
     "pilar": "P4",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 80.36077008892325,
@@ -4851,7 +4921,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -4861,37 +4931,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.30839649802444585
+      "aprovechamiento": 0.30773002044864756
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.1177939184029355
+      "aprovechamiento": 0.1099255472595455
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -4901,7 +4971,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -4911,7 +4981,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -4921,7 +4991,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -4932,7 +5002,7 @@
    },
    {
     "pilar": "P5",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 84.98387687473895,
@@ -4961,7 +5031,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -4971,37 +5041,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.32613836313052874
+      "aprovechamiento": 0.3254335435005184
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.12457053170434906
+      "aprovechamiento": 0.11624949789998568
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -5011,7 +5081,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -5021,7 +5091,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -5031,7 +5101,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -5042,7 +5112,7 @@
    },
    {
     "pilar": "P6",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 63.816867889791155,
@@ -5071,7 +5141,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -5081,37 +5151,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.24490679407778687
+      "aprovechamiento": 0.24437752449314795
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.09354363977128105
+      "aprovechamiento": 0.08729513317770406
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -5121,7 +5191,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -5131,7 +5201,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -5141,7 +5211,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -5152,7 +5222,7 @@
    },
    {
     "pilar": "P7",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 60.07051060721294,
@@ -5181,7 +5251,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -5191,37 +5261,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.23052958657943867
+      "aprovechamiento": 0.2300313876666836
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.08805217791042601
+      "aprovechamiento": 0.08217048872666786
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -5231,7 +5301,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -5241,7 +5311,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -5251,7 +5321,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -5262,7 +5332,7 @@
    },
    {
     "pilar": "P8",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 100.49175900319835,
@@ -5291,7 +5361,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -5301,37 +5371,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.3856521847987458
+      "aprovechamiento": 0.3848187494813135
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.1473021979143756
+      "aprovechamiento": 0.13746273948441892
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -5341,7 +5411,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -5351,7 +5421,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -5361,7 +5431,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",
@@ -5372,7 +5442,7 @@
    },
    {
     "pilar": "P9",
-    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 3Ø20 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
+    "texto": "3 micropilotes a 0,75 m · canto 0,50 · inf. 5Ø16 por banda · sup. 2Ø12 · cØ12/300 · caras Ø12/300 · malla Ø12/300",
     "cumple": true,
     "pendientes": [],
     "maxima": 83.56959691561056,
@@ -5401,7 +5471,7 @@
      {
       "id": "cap-depth",
       "estado": "ok",
-      "aprovechamiento": 0.86
+      "aprovechamiento": 0.852
      },
      {
       "id": "rigidity",
@@ -5411,37 +5481,37 @@
      {
       "id": "strut-angle",
       "estado": "ok",
-      "aprovechamiento": 0.5729587024993352
+      "aprovechamiento": 0.5713554209550781
      },
      {
       "id": "strut-capacity",
       "estado": "ok",
-      "aprovechamiento": 0.3207108518443786
+      "aprovechamiento": 0.320017761642516
      },
      {
       "id": "tie-steel-3p",
       "estado": "ok",
-      "aprovechamiento": 0.12249746075293663
+      "aprovechamiento": 0.11431490346649074
      },
      {
       "id": "tie-steel-min-x",
       "estado": "ok",
-      "aprovechamiento": 0.9659192881196614
+      "aprovechamiento": 0.9054952968489237
      },
      {
       "id": "bar-spacing",
       "estado": "ok",
-      "aprovechamiento": 0.56
+      "aprovechamiento": 0.2916666666666667
      },
      {
       "id": "bar-spacing-min",
       "estado": "ok",
-      "aprovechamiento": 0.14285714285714285
+      "aprovechamiento": 0.2857142857142857
      },
      {
       "id": "anchorage",
       "estado": "ok",
-      "aprovechamiento": 0.7085675529046813
+      "aprovechamiento": 0.7591342193569114
      },
      {
       "id": "node-column",
@@ -5451,7 +5521,7 @@
      {
       "id": "grid-h",
       "estado": "ok",
-      "aprovechamiento": 0.7917051662657508
+      "aprovechamiento": 0.8445359056654067
      },
      {
       "id": "stirrups-v",
@@ -5461,7 +5531,7 @@
      {
       "id": "min-ratio",
       "estado": "ok",
-      "aprovechamiento": 0.28513812388858056
+      "aprovechamiento": 0.27695857751457204
      },
      {
       "id": "face-spacing",
@@ -5471,7 +5541,7 @@
      {
       "id": "bar-spacing-libre",
       "estado": "ok",
-      "aprovechamiento": 0.20833333333333334
+      "aprovechamiento": 0.46296296296296297
      },
      {
       "id": "placa-espesor",

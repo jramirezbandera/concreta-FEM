@@ -568,8 +568,8 @@ describe('Global input validation', () => {
     expect(calcRCBeam({ ...base, fck: 95 }).valid).toBe(false);
   });
 
-  it('exposureClass not in {XC1,XC2,XC3,XC4} -> invalid', () => {
-    expect(calcRCBeam({ ...base, exposureClass: 'XD1' }).valid).toBe(false);
+  it('exposureClass sin límite de fisura tabulado -> invalid', () => {
+    expect(calcRCBeam({ ...base, exposureClass: 'XA1' }).valid).toBe(false);
   });
 
   it('vano_bot_nBars <= 0 -> invalid', () => {
@@ -1023,5 +1023,96 @@ describe('calcRcShear — término de axil σcp y paridad', () => {
   it('sin cercos: VRd = VRdc (política de viga intacta)', () => {
     const s = calcRcShear({ ...P, Asw: 0, hasStirrups: false });
     expect(s.VRd).toBe(s.VRdc);
+  });
+});
+
+describe('esbeltez L/d de una ménsula en pórtico — sección de arranque (auditoría 2026-12-25)', () => {
+  const m = {
+    ...base, mode: 'portico' as const, structSystem: 'cantilever' as const, deflMethod: 'ld' as const, L: 3000,
+    apoyo_top_nBars: 5, apoyo_top_barDiam: 20,
+  };
+  it('usa la armadura y el canto útil del apoyo, no los del vano (§7.4.2)', () => {
+    const r = calcRCBeam(m);
+    const fila = r.vano.checks.find((c) => c.id === 'slenderness-ld')!;
+    const { lamLim } = esbeltezLD({
+      structSystem: 'cantilever', fck: m.fck, fyk: m.fyk, L: m.L,
+      b: m.b, d: r.apoyo.d, As: r.apoyo.As, AsCompReq: r.apoyo.AsCompReq,
+    });
+    expect(fila.utilization).toBeCloseTo(m.L / r.apoyo.d / lamLim, 6);
+  });
+  it('la armadura de vano no la mueve; en modo simple sigue siendo la sección tecleada', () => {
+    const u = (o: Partial<typeof m>) => calcRCBeam({ ...m, ...o }).vano.checks.find((c) => c.id === 'slenderness-ld')!.utilization;
+    expect(u({ vano_bot_nBars: 2 })).toBeCloseTo(u({ vano_bot_nBars: 6 }), 9);
+    expect(u({ mode: 'simple' as never, vano_bot_nBars: 2 })).not.toBeCloseTo(u({ mode: 'simple' as never, vano_bot_nBars: 6 }), 3);
+  });
+});
+
+describe('armadura comprimida sin sujetar (CE Anejo 19 §9.2.1.2(3); auditoría 2026-12-25)', () => {
+  // 300×350 con 4Ø25 abajo y 4Ø12 arriba: 15·12 = 180 mm.
+  const v = {
+    ...base, h: 350, vano_bot_nBars: 4, vano_bot_barDiam: 25, vano_top_nBars: 4, vano_top_barDiam: 12,
+    vano_stirrupDiam: 10, vano_Md: 189,
+  };
+  it('con cercos a más de 15Ø no cuenta: MRd es la de la sección sin A\'s', () => {
+    const r = calcRCBeam({ ...v, vano_stirrupSpacing: 200 });
+    const sinA = calcRCBeam({ ...v, vano_stirrupSpacing: 200, vano_top_nBars: 0 });
+    expect(r.vano.MRd).toBeCloseTo(sinA.vano.MRd, 6);
+    const fila = r.vano.checks.find((c) => c.id === 'bending')!;
+    expect(fila.status).toBe('fail');
+    expect(fila.description).toContain('15Ø = 180 mm');
+  });
+  it('a 15Ø justos cuenta y la fila no dice nada', () => {
+    const r = calcRCBeam({ ...v, vano_stirrupSpacing: 180 });
+    expect(r.vano.MRd).toBeGreaterThan(195);
+    expect(r.vano.checks.find((c) => c.id === 'bending')!.description).not.toContain('15Ø');
+  });
+});
+
+describe('separación libre mínima: máx(Ø; 20; dg + 5) (CE Anejo 19 §8.2(2))', () => {
+  // 5Ø16 en b = 250: (250 − 60 − 16 − 80)/4 = 23,5 mm libres.
+  const v = { ...base, b: 250, vano_bot_nBars: 5, vano_bot_barDiam: 16 };
+  const fila = (o: Partial<typeof base>) => calcRCBeam({ ...v, ...o }).vano.checks.find((c) => c.id === 'bar-spacing')!;
+  it('con árido de 20 mm hacen falta 25 mm', () => {
+    expect(fila({}).status).toBe('fail');
+    expect(fila({}).limit).toContain('25-');
+    expect(fila({ aggSize: undefined }).status).toBe('fail'); // obra guardada antes del campo
+  });
+  it('con árido de 12 mm mandan los 20 mm, y con Ø25 el diámetro', () => {
+    expect(fila({ aggSize: 12 }).status).toBe('ok');
+    expect(fila({ aggSize: 12, b: 400, vano_bot_barDiam: 25 }).limit).toContain('25-');
+  });
+});
+
+describe('notas y avisos de pieza (auditoría 2026-12-25)', () => {
+  const ids = (o: Partial<typeof base>) => calcRCBeam({ ...base, ...o }).vano.checks.map((c) => c.id);
+  it('dice que no comprueba la flecha de la tabiquería, y sólo si comprueba alguna flecha', () => {
+    expect(ids({})).toContain('scope-flecha');
+    expect(ids({ L: 0 })).not.toContain('scope-flecha');
+  });
+  it('dice siempre que no comprueba la torsión ni el fuego', () => {
+    expect(ids({})).toContain('scope-torsion-fuego');
+  });
+  it('armadura de piel desde 1000 mm de canto', () => {
+    expect(ids({ h: 1000 })).toContain('scope-piel');
+    expect(ids({ h: 990 })).not.toContain('scope-piel');
+  });
+  it('hormigón de menos de 25 MPa o acero de más de 500: sólo obra existente', () => {
+    expect(ids({ fck: 20 })).toContain('scope-existente');
+    expect(ids({ fyk: 600 })).toContain('scope-existente');
+    expect(ids({})).not.toContain('scope-existente');
+  });
+  it('avisa del recubrimiento que no llega ni con el cemento más favorable', () => {
+    // HA-25: XC1 15 + 10 = 25; XC4 20 + 10 = 30; XS1 25 + 10 = 35 (tabla 44.2.1.1).
+    const st = (o: Partial<typeof base>) => calcRCBeam({ ...base, ...o }).vano.checks.find((c) => c.id === 'cover-min')?.status;
+    expect(st({ cover: 20 })).toBe('warn');
+    expect(st({ cover: 25 })).toBeUndefined();
+    expect(st({ cover: 25, exposureClass: 'XC4' })).toBe('warn');
+    expect(st({ cover: 30, exposureClass: 'XS1' })).toBe('warn');
+    expect(st({ cover: 35, exposureClass: 'XS1' })).toBeUndefined();
+  });
+  it('clases con cloruros: límites de fisura de la tabla 27.2 del Código', () => {
+    const lim = (exposureClass: string) => calcRCBeam({ ...base, exposureClass }).vano.wkMax;
+    expect(['XS1', 'XS2', 'XD1', 'XD2', 'XD3'].map(lim)).toEqual([0.2, 0.2, 0.2, 0.2, 0.2]);
+    expect(lim('XS3')).toBe(0.1);
   });
 });
