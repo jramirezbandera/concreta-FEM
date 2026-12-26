@@ -51,7 +51,7 @@ import { CHAPA_TIPICA, idNuevo, PREFIJO_MURO_FABRICA, type TipoForjado, type Tip
 import { unitario } from "./enganches.ts";
 import { ESTADO_INICIAL, igual, plantasPilar, seccionValida, type Alinear, type Borrador, type ContextoHerramienta, type EstadoHerramienta, type Evento, type Paso, type Plantillas } from "./herramientas.ts";
 import { contornoDesde, puntoEnPoligono, recuadroEn, recuadrosPlanta } from "./recuadros.ts";
-import { operacionVigasBorde, proponerVigasBorde } from "../vigasBorde.ts";
+import { operacionVigasBorde, proponerVigasBorde, zunchosHastaSuApoyo } from "../vigasBorde.ts";
 import { proponerAbacosLuces, unirComoCompilador } from "../abacos.ts";
 import { ayudaAbaco, borradorAbaco, pasoAbaco } from "./abaco.ts";
 import { ayudaEncepado, borradorEncepado, pasoEncepado } from "./encepado.ts";
@@ -335,7 +335,9 @@ function conZunchos(ctx: ContextoHerramienta, op: Operacion, etiqueta: string, l
   const m = ctx.modelo;
   const losas = m.losas ?? [];
   const m2: ModeloFisico = { ...m, losas: losas.some((x) => x.id === losa.id) ? losas.map((x) => (x.id === losa.id ? losa : x)) : [...losas, losa] };
-  const p = proponerVigasBorde(m2, losa.id, ancho ?? ANCHO_ZUNCHO, losa.espesor, undefined, anillos);
+  const todas = proponerVigasBorde(m2, losa.id, ancho ?? ANCHO_ZUNCHO, losa.espesor, undefined, anillos);
+  // Los de un hueco, hasta la viga que tienen al lado
+  const p = "error" in todas || !anillos ? todas : zunchosHastaSuApoyo(m2, todas);
   // P-20: sin lados libres no hay zunchos que poner, y no es un aviso (salía en color de aviso, como un fallo)
   if ("error" in p) return p.cerrada ? hecho(op, etiqueta) : { estado: ESTADO_INICIAL, hecho: { operacion: op, etiqueta, avisos: [`Sin zunchos: ${p.error}`] } };
   const z = operacionVigasBorde(m2, p);

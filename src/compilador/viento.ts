@@ -24,7 +24,8 @@
  * al diafragma, exacta); si no atraviesa ninguna, en el punto de una losa más cercano a la recta, con
  * su momento de transporte (también SP-5); y en una planta sin losas, en un pilar con nudo en ella
  * (en el borde de un paño, si los tiene), con su momento. VS1 exige el diafragma rígido en las
- * plantas que reciben viento.
+ * plantas que reciben viento, salvo en las que tienen losas y ningún paño: ahí la fuerza se reparte entre los nudos de
+ * las losas (`vientoEnLosas`), que la llevan con su rigidez en el plano.
  *
  * Convenio de direcciones, como en Concreta: «según X» es el viento que sopla paralelo al eje X; su
  * fachada es la que se ve desde X (el ancho, en Y). `W+X` empuja hacia +X; `+e` desplaza la recta
@@ -380,7 +381,11 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
     const area = new Map<number, number>();
     const momento = new Map<number, number>();
     // (LI3: con los vértices de los faldones, entre los que lo que sube la cubierta es lineal)
-    const cortes = [...new Set([...sobre.flatMap((p) => p.huella[t].flat()), ...sobre.flatMap((p) => (faldones.get(p.k) ?? []).flatMap((f) => f.contorno.map((q) => q[t])))])].sort((x, y) => x - y);
+    // Una fachada que pasa por delante de una entreplanta lleva ya su viento: donde la hay por las dos caras, esa
+    // planta no recoge nada; con una sola, la planta lleva las dos (del lado de la seguridad)
+    const delante = (caras?.porDelante ?? []).flatMap((f) => (Math.abs(f.n[a]) < 0.5 ? [] : [{ planta: f.planta, cara: Math.sign(f.n[a]), w: [Math.min(f.a[t], f.b[t]), Math.max(f.a[t], f.b[t])] as Intervalo }]));
+    const tapada = (planta: string, w: number) => ([1, -1] as const).every((c) => delante.some((f) => f.planta === planta && f.cara === c && w >= f.w[0] && w <= f.w[1]));
+    const cortes = [...new Set([...delante.flatMap((f) => f.w), ...sobre.flatMap((p) => p.huella[t].flat()), ...sobre.flatMap((p) => (faldones.get(p.k) ?? []).flatMap((f) => f.contorno.map((q) => q[t])))])].sort((x, y) => x - y);
     for (let i = 0; i + 1 < cortes.length; i++) {
       const [x0, x1] = [cortes[i]!, cortes[i + 1]!];
       if (x1 - x0 <= EPS) continue;
@@ -393,6 +398,7 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
       }
       const h = alturasTributarias(pila.map((p) => p.z));
       pila.forEach((p, j) => {
+        if (delante.length && tapada(m.plantas[p.k]!.id, xm)) return;
         // LI3: sobre la última planta de la pila, lo que sube su cubierta inclinada
         const sube = j === pila.length - 1 && faldones.has(p.k) ? subida(p.k, t, xm) : 0;
         const dA = (sube > 0 ? h[j]! + sube : h[j]!) * (x1 - x0);
@@ -425,7 +431,10 @@ export function calcularViento(m: ModeloFisico): CalculoViento | null {
   // VS1: las plantas con viento, con el diafragma rígido
   const ultima = m.plantas.length - 1;
   const deMadera = plantasDeMadera(m);
+  // Con losas y sin paños, la losa misma lleva el viento con su rigidez en el plano (se reparte entre sus nudos)
+  const conLosa = (id: string) => (m.losas ?? []).some((l) => l.planta === id && l.plano === undefined) && !(m.panos ?? []).some((p) => p.planta === id);
   const sinDiafragma = [...new Set([...x.plantas, ...y.plantas].map((p) => p.planta))].filter((id) => {
+    if (conLosa(id)) return false;
     const k = indice.get(id)!;
     return (m.plantas[k]!.diafragma ?? (k === ultima || deMadera.has(id) ? "ninguno" : "rigido")) !== "rigido";
   });

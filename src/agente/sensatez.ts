@@ -1159,6 +1159,13 @@ function faldonesSinArriostrar(f: ModeloFisico): Registro[] {
       const t = Math.max(0, Math.min(c.e.L, punto(c.e.u, P) - punto(c.e.u, c.e.A)));
       return Math.hypot(...[0, 1, 2].map((i) => c.e.A[i]! + t * c.e.u[i]! - P[i]!)) <= eps;
     });
+  /** Un pilar en su punta: lo sujeta él, como a la diagonal de una fachada o al par de un agua en su apoyo. */
+  const cotasP = new Map(cotasPlantas(f.plantas).map((z, k) => [f.plantas[k]!.id, z]));
+  const pilarEn = (P: Vec3) =>
+    (f.pilares ?? []).some((q) => {
+      const [z0, z1] = [cotasP.get(q.desde), cotasP.get(q.hasta)];
+      return z0 != null && z1 != null && Math.hypot(q.x - P[0], q.y - P[1]) <= 0.15 && P[2] >= z0 - eps && P[2] <= z1 + eps;
+    });
   for (const p of ejes) {
     // Una diagonal o un par sólo a tracción no necesita que nadie lo sujete
     if (p.b.soloTraccion || !inclinada(p.e.u)) continue;
@@ -1172,7 +1179,7 @@ function faldonesSinArriostrar(f: ModeloFisico): Registro[] {
     });
     if (!correas.length) continue;
     const enPuntas = correas.every((c) => ((s) => Math.min(s, p.e.L - s) <= eps)(cruceEjes(p.e, c.e)!.sp));
-    if (enPuntas && cordonEn(p, p.e.A, h) && cordonEn(p, p.e.B, h)) continue;
+    if (enPuntas && [p.e.A, p.e.B].every((P) => cordonEn(p, P, h) || pilarEn(P))) continue;
     const n: Vec3 = [p.e.u[1] * h[2]! - p.e.u[2] * h[1]!, p.e.u[2] * h[0]! - p.e.u[0] * h[2]!, p.e.u[0] * h[1]! - p.e.u[1] * h[0]!];
     const d = punto(n, p.e.A);
     let x = faldones.find((y) => Math.abs(punto(y.n, n)) > Math.cos(Math.PI / 36) && Math.abs(punto(y.n, p.e.A) - y.d) <= GRUESO_FALDON && Math.abs(punto(y.n, p.e.B) - y.d) <= GRUESO_FALDON);

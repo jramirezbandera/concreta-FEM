@@ -69,6 +69,7 @@ import { pilarEnRampa } from "./vigasRampa.ts";
  */
 export function alDiafragma(ctx: Contexto, k: number, c: CargaFisica): boolean {
   if (c.tipo !== "puntual" || (c.F?.[2] ?? 0) !== 0 || (c.M?.[0] ?? 0) !== 0 || (c.M?.[1] ?? 0) !== 0) return false;
+  if (vientoEnLosas(ctx, k, c)) return true;
   if (diafragmaDe(ctx, k) !== "rigido") return false;
   const en = ctx.losas.filter((l) => l.losa.planta === c.planta && !l.rampa && distanciaARegion([c.x, c.y], l.region) <= 1e-9);
   if (!en.length) return false;
@@ -77,6 +78,15 @@ export function alDiafragma(ctx: Contexto, k: number, c: CargaFisica): boolean {
   // los faldones de la planta (`cargas.ts`)
   if (en.every((l) => l.plano)) return ctx.casos[ctx.caso.get(c.caso)!]?.accion?.familia === "viento";
   return true;
+}
+
+/**
+ * ¿Es la fuerza del viento del programa en una planta con losas horizontales y sin diafragma rígido? No hay un
+ * maestro que la reparta, y en un punto daría unos esfuerzos en su plano que no existen: va a los nudos de las losas
+ * de la planta (`cargas.ts`), como en una cubierta inclinada.
+ */
+export function vientoEnLosas(ctx: Contexto, k: number, c: CargaFisica): boolean {
+  return c.tipo === "puntual" && ctx.casos[ctx.caso.get(c.caso)!]?.accion?.familia === "viento" && diafragmaDe(ctx, k) !== "rigido" && ctx.losas.some((l) => l.losa.planta === c.planta && !l.plano);
 }
 
 /** LI3 (LI-f): ¿cae la carga sólo en losas inclinadas de su planta (fuera del diafragma)? */
@@ -605,8 +615,12 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
       enTopologia(q) ||
       ctx.losas.some((l) => !l.rampa && l.losa.planta === idPlanta && distanciaARegion(q, l.region) <= epsGeom) ||
       ctx.panos.some((p) => p.pano.planta === idPlanta && puntoEnPoligono(q, p.pano.contorno));
+    // También entre punto y punto: un apoyo de pilar a pilar por el arranque de la rampa tiene los dos
+    // extremos en nudos de la planta, pero lo de en medio es de la rampa
+    const enMedio = (a: Vec2, b: Vec2, t: number): Vec2 => [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+    const enteroDePlanta = () => pts.every(dePlanta) && pts.slice(1).every((b, i) => [0.25, 0.5, 0.75].every((t) => dePlanta(enMedio(pts[i]!, b, t))));
     const li = rampas.find((i) => ctx.losas[i]!.losa.planta === idPlanta && pts.every((q) => distanciaARegion(q, ctx.losas[i]!.region) <= epsGeom));
-    if (li !== undefined) return pts.every(dePlanta) ? null : li;
+    if (li !== undefined) return enteroDePlanta() ? null : li;
     if (!conCosturas) return null;
     // Lo que se dibuja en la planta de debajo sobre el lado por el que una rampa llega a ella (el apoyo
     // de su arranque) es de la rampa, si no cae en un forjado o una viga de esa planta
@@ -616,7 +630,7 @@ export function construirLosas(ctx: Contexto, topo: Topologia, cargas: readonly 
       return Math.hypot(q[0] - c.A[0] - t * ux, q[1] - c.A[1] - t * uy) <= epsGeom;
     };
     const lj = rampas.find((i) => ctx.planta.get(ctx.losas[i]!.losa.planta) === k - 1 && pts.every((q) => costuras.some((c) => c.li === i && c.p === k && enLado(q, c))));
-    return lj === undefined || pts.every(dePlanta) ? null : lj;
+    return lj === undefined || enteroDePlanta() ? null : lj;
   };
   const esRampa = (id: string | undefined) => id !== undefined && ctx.losas[indiceLosa.get(id) ?? -1]?.rampa === true;
   const laminasSinOrden: (LaminaL & { c: Vec2 })[] = [];

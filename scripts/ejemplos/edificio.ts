@@ -101,7 +101,7 @@ export function edificio(): J {
         { id: "N3", nombre: "Planta tercera", altura: 3 },
         { id: "N2", nombre: "Planta segunda", altura: 3 },
         { id: "N1", nombre: "Planta primera", altura: 3 },
-        { id: "PB", nombre: "Planta baja", altura: 3.3 },
+        { id: "PB", nombre: "Planta baja", altura: 3.3, diafragma: "ninguno" },
         { id: "SOT", nombre: "Garaje", tipo: "sotano", altura: 3 },
       ],
       materiales: [{ id: "HA-30", tipo: "hormigon", fck: 30 }],

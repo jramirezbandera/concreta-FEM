@@ -131,6 +131,26 @@ const punto = (d: Vec2, n: Vec2, s: number, e: number): Vec2 => [s * d[0] + e * 
 const canonica = (d: Vec2): Vec2 => (d[1] > 0 || (d[1] === 0 && d[0] > 0) ? [d[0] + 0, d[1] + 0] : [0 - d[0], 0 - d[1]]);
 const anillos = (r: Region): readonly (readonly Vec2[])[] => [r.contorno, ...r.huecos];
 
+/**
+ * El anillo j de un paño con los vértices de los demás que caen en medio de sus lados (`toque`): un
+ * hueco dibujado contra el borde. Al unir los vértices a lo cercano, el borde y el hueco se mueven cada
+ * uno por su cuenta; con el toque en los dos, lo que se tocaba se sigue tocando. Sin él, el hueco se
+ * salía del paño (o dejaba una tira) y la carga del paño no era la de sus viguetas.
+ */
+function conToques(as: readonly (readonly Vec2[])[], j: number, eps: number): { V: Vec2; toque: boolean }[] {
+  const p = as[j]!;
+  return p.flatMap((A, i) => {
+    const B = p[(i + 1) % p.length]!;
+    const [ux, uy] = [B[0] - A[0], B[1] - A[1]];
+    const L = Math.hypot(ux, uy);
+    const s = (V: Vec2) => ((V[0] - A[0]) * ux + (V[1] - A[1]) * uy) / L;
+    const toques = as
+      .flatMap((q, o) => (o === j ? [] : q.filter((V) => s(V) > eps && s(V) < L - eps && distanciaASegmento(V, A, B) <= eps)))
+      .sort((x, y) => s(x) - s(y));
+    return [{ V: A, toque: false }, ...toques.map((V) => ({ V, toque: true }))];
+  });
+}
+
 class UnionFind {
   private readonly padre: number[];
   constructor(n: number) {
@@ -265,17 +285,28 @@ export function construirPanos(ctx: Contexto, topo: Topologia, puntosMuros: read
   const validos: boolean[] = ctx.panos.map(() => true);
   ctx.panos.forEach((pc, i) => {
     let mov = 0;
-    const unir = (anillo: readonly Vec2[]): Vec2[] => {
+    const as = anillos(pc.region);
+    const unirAnillo = (j: number): Vec2[] => {
       const q: Vec2[] = [];
-      for (const V of anillo) {
+      const puntos = conToques(as, j, epsGeom).map(({ V, toque }) => {
         const X = unirVertice(pc.k, V);
-        mov = Math.max(mov, dist(V, X));
+        return { X, toque, d: dist(V, X) };
+      });
+      const propios = puntos.filter((p) => !p.toque);
+      puntos.forEach(({ X, toque, d }, i) => {
+        // Un toque que sigue en la recta de su lado no hace falta
+        if (toque) {
+          const A = puntos.slice(0, i).findLast((p) => !p.toque)!.X;
+          const B = (puntos.slice(i + 1).find((p) => !p.toque) ?? propios[0]!).X;
+          if (distanciaASegmento(X, A, B) <= 1e-9) return;
+        }
+        mov = Math.max(mov, d);
         if (!q.length || dist(q[q.length - 1]!, X) > epsGeom) q.push(X);
-      }
+      });
       if (q.length > 1 && dist(q[0]!, q[q.length - 1]!) <= epsGeom) q.pop();
       return q;
     };
-    const reg: Region = { contorno: unir(pc.region.contorno), huecos: pc.region.huecos.map(unir) };
+    const reg: Region = { contorno: unirAnillo(0), huecos: pc.region.huecos.map((_, h) => unirAnillo(h + 1)) };
     const defecto = anillos(reg)
       .map((p) => defectoPoligono(p, epsGeom))
       .find((x) => x);

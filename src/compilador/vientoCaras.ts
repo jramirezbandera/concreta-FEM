@@ -136,6 +136,8 @@ export interface VientoCaras {
   forjados: ReadonlySet<string>;
   /** La coronación más alta sobre la rasante, m. */
   coronacion: number;
+  /** Las fachadas que pasan por delante de un forjado rígido (una entreplanta): su planta y la recta y la normal de la pared. */
+  porDelante: readonly { planta: string; a: Vec2; b: Vec2; n: Vec2 }[];
   errores: ProblemaCara[];
   avisos: ProblemaCara[];
 }
@@ -746,11 +748,13 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
   let coronacion = 0;
   let conInterior = false;
   const geometrias = new Map<string, GeometriaFachada>();
+  const porDelante: { planta: string; a: Vec2; b: Vec2; n: Vec2 }[] = [];
   for (const f of fa) {
     const g = geometriaFachada(m, f, v.rasante);
     if (!g.ok) errores.push(g.problema);
     else {
       geometrias.set(f.id, g.valor);
+      for (const planta of g.valor.porDelante) porDelante.push({ planta, a: f.puntos[0], b: f.puntos[1], n: g.valor.n });
       const [k, kd] = [m.plantas.findIndex((p) => p.id === f.planta), m.plantas.findIndex((p) => p.id === f.desde)];
       for (let i = k; i < kd; i++) if (!plantaRigida(m, m.plantas[i]!.id)) plantas.add(m.plantas[i]!.id);
     }
@@ -764,7 +768,7 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
     const h = g.fachada.huecos;
     if (h !== undefined && !(h >= 0 && h <= g.pared.area * 1.02)) errores.push({ codigo: "viento/huecos", mensaje: `La fachada ${g.fachada.id} mide ${coma(g.pared.area, 1)} m²: sus grandes huecos no pueden sumar ${coma(h, 1)}.`, ids: [g.fachada.id] });
   }
-  if (errores.length) return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, forjados: conZonas, coronacion, errores, avisos };
+  if (errores.length) return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, forjados: conZonas, coronacion, porDelante, errores, avisos };
 
   for (const planta of new Set([...fs, ...fa, ...forjados.map((x) => x.g.faldon)].map((x) => x.planta))) {
     const k = m.plantas.findIndex((p) => p.id === planta);
@@ -1000,6 +1004,7 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
             qe,
             huecos: conHuecos.map((x) => ({ id: x.fachada.id, area: x.fachada.huecos! })),
             pie: u.tramos.some((t) => t.tipo === "pie") ? (g.pie.a === "diafragma" ? "directo" : "suelo") : null,
+            porDelante: g.porDelante,
           }),
         enCaso(w, r1) {
           const mano = amano(g.fachada.cpe, w.id);
@@ -1042,7 +1047,7 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
   const faltan = fachadasQueFaltan(m, v.rasante, plantas);
   errores.push(...faltan.errores);
   avisos.push(...faltan.avisos);
-  if (errores.length) return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, forjados: conZonas, coronacion, errores, avisos };
+  if (errores.length) return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, forjados: conZonas, coronacion, porDelante, errores, avisos };
 
   // Los casos: los signos de barlovento y de sotavento, con el viento dentro o no, y los porches, en todo el tablero y
   // descentrados; sin los que dan lo mismo
@@ -1067,7 +1072,7 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
       const malo = partes.findIndex((p) => p === null);
       if (malo >= 0) {
         errores.push({ codigo: "viento/reparto", mensaje: `El viento de ${caras[malo]!.datos.id} no se puede repartir en sus piezas.`, ids: [caras[malo]!.datos.id] });
-        return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, forjados: conZonas, coronacion, errores, avisos };
+        return { variantes: [], motivos: { signos: false, interior: [], porches: false }, caras: [], plantas, forjados: conZonas, coronacion, porDelante, errores, avisos };
       }
       const buenas = partes as NonNullable<(typeof partes)[number]>[];
       const huella = JSON.stringify(buenas.map((p) => [p.cara.cpi ?? 0, p.cara.zonas.map((z) => [z.zona, z.cpe10, z.cpe1])]));
@@ -1131,7 +1136,7 @@ function calcular(m: ModeloFisico, v: { qb: number; aspereza: GradoAspereza; ras
       });
     });
   }
-  return { variantes, motivos: { signos: porSigno, interior: conInterior ? huecos : [], porches: conPorche }, caras: caras.map((c, i) => ({ ...c.datos, decisiones: c.decide(dosSignos[i]!), casos: casosCara[i]! })), plantas, forjados: conZonas, coronacion, errores, avisos };
+  return { variantes, motivos: { signos: porSigno, interior: conInterior ? huecos : [], porches: conPorche }, caras: caras.map((c, i) => ({ ...c.datos, decisiones: c.decide(dosSignos[i]!), casos: casosCara[i]! })), plantas, forjados: conZonas, coronacion, porDelante, errores, avisos };
 }
 
 /** Sin las rectas repetidas. */

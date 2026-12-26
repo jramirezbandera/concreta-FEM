@@ -810,6 +810,13 @@ function compilarModelo(fisico: ModeloFisico, op: OpcionesResueltas, huella: str
         `El empuje horizontal del viento del programa en ${plantasViento.length === 1 ? `la planta ${plantasViento[0]}` : `las plantas ${plantasViento.join(", ")}`}, de cubierta inclinada y sin diafragma rígido (LI-a), no va en un punto: se reparte entre los nudos de sus losas inclinadas, con la misma resultante y el mismo momento respecto a la vertical. La presión y la succión de la cubierta van aparte, por zonas.`,
         plantasViento,
       );
+    const semirrigidas = [...new Set(ctx.cargas.flatMap((c) => (cargas.enPlanta.includes(c.id) && "planta" in c ? [c.planta] : [])))];
+    if (semirrigidas.length)
+      diag.info(
+        "viento/planta-semirrigida",
+        `El viento del programa en ${semirrigidas.length === 1 ? `la planta ${semirrigidas[0]}` : `las plantas ${semirrigidas.join(", ")}`}, sin diafragma rígido, se reparte entre los nudos de sus losas, con la misma resultante y el mismo momento respecto a la vertical: la losa lo lleva a los pilares y a los muros con la rigidez que tiene en su plano.`,
+        semirrigidas,
+      );
   }
   // VS6: con algún forjado sin diafragma rígido, la masa del sismo se queda en los nudos
   const enNudos = sismo ? masaEnNudos(ctx, modelo, mapeo, (i) => (i < orden.length ? topo.nudos[orden[i]!]! : undefined)) : null;

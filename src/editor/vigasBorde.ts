@@ -20,7 +20,7 @@
  * Puro: sin IO.
  */
 import type { Losa, ModeloFisico, Seccion, Vec2 } from "../compilador/fisico.ts";
-import { areaConSigno, defectoPoligono, distanciaABorde, puntoEnPoligono } from "../compilador/poligonos.ts";
+import { areaConSigno, defectoPoligono, distanciaABorde, distanciaASegmento, puntoEnPoligono } from "../compilador/poligonos.ts";
 import { anchoViga } from "../agente/render/modelo.ts";
 import { anillosForjado, ejesQueAtan, libresTramo, Plantas, tramos } from "../agente/sensatez.ts";
 import { ejeSeccion } from "../compilador/puntoFijo.ts";
@@ -310,6 +310,44 @@ export function operacionVigasBorde(m: ModeloFisico, p: PropuestaVigasBorde): Op
 }
 
 /** Lo más lejos del borde de un forjado que puede ir el eje de una de sus vigas de borde, además de su medio ancho, m. */
+/** Hasta dónde sigue un zuncho de un hueco para llegar a la viga o al muro que tiene cerca, m. */
+export const ALCANCE_ZUNCHO = 1;
+
+/**
+ * Los zunchos de un hueco, seguidos por cada punta hasta la viga o el muro que tienen a menos de `ALCANCE_ZUNCHO` por
+ * su recta: acabados en la esquina del hueco no apoyan en nada, aunque la viga esté a 30 cm, y su carga y su flecha se
+ * quedan en la losa. Una punta que ya cae en una viga o un muro, o que tendría que cruzar otro hueco o el borde de la
+ * losa, no se mueve.
+ */
+export function zunchosHastaSuApoyo(m: ModeloFisico, p: PropuestaVigasBorde): PropuestaVigasBorde {
+  const l = (m.losas ?? []).find((x) => x.id === p.losa);
+  if (!l) return p;
+  const k = m.plantas.findIndex((x) => x.id === l.planta);
+  const indice = (id: string) => m.plantas.findIndex((x) => x.id === id);
+  const apoyos = [
+    ...(m.vigas ?? []).filter((v) => v.planta === l.planta).flatMap((v) => tramos(v.puntos)),
+    ...(m.muros ?? []).filter((w) => indice(w.hasta) <= k && k <= indice(w.desde)).flatMap((w) => tramos(w.puntos)),
+  ];
+  const libre = (q: Vec2) => (puntoEnPoligono(q, l.contorno as Vec2[]) || distanciaABorde(q, l.contorno as Vec2[]) <= 0.02) && !(l.huecos ?? []).some((h) => puntoEnPoligono(q, h as Vec2[]) && distanciaABorde(q, h as Vec2[]) > 0.02);
+  const seguir = (A: Vec2, B: Vec2): Vec2 => {
+    const L = Math.hypot(B[0] - A[0], B[1] - A[1]);
+    const u: Vec2 = [(B[0] - A[0]) / L, (B[1] - A[1]) / L];
+    if (apoyos.some((t) => distanciaASegmento(B, t.A, t.B) <= 0.05)) return B;
+    let mejor = Infinity;
+    for (const t of apoyos) {
+      const X = corte(B, u, t.A, t.u);
+      // Que lo cruce de verdad: no una viga casi paralela
+      if (!X || Math.abs(u[0] * t.u[1] - u[1] * t.u[0]) < 0.5 || distanciaASegmento(X, t.A, t.B) > 1e-6) continue;
+      const s = (X[0] - B[0]) * u[0] + (X[1] - B[1]) * u[1];
+      if (s > 0 && s <= ALCANCE_ZUNCHO && s < mejor) mejor = s;
+    }
+    if (!Number.isFinite(mejor)) return B;
+    for (let i = 1; i <= 8; i++) if (!libre(sum(B, u, (mejor * i) / 8))) return B;
+    return p6(sum(B, u, mejor));
+  };
+  return { ...p, vigas: p.vigas.map((v) => ({ ...v, puntos: [seguir(v.puntos[1], v.puntos[0]), seguir(v.puntos[0], v.puntos[1])] })) };
+}
+
 const HOLGURA_BORDE = 0.25;
 
 /**

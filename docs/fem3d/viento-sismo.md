@@ -843,7 +843,7 @@ El de losas, todo semirrígido, no cabe en el perfil móvil. Los modos que se da
 
 ### 15.5. Lo que no hace
 
-- **El viento del programa** en una planta horizontal sin diafragma sigue siendo un error (`viento/planta-sin-diafragma`), salvo con fachadas (fase VC).
+- **El viento del programa** en una planta horizontal sin diafragma sigue siendo un error (`viento/planta-sin-diafragma`), salvo con fachadas (fase VC) o, desde el 2026-12-26, si es de losa (`viento-cubiertas.md` §13).
 - **La losa de cimentación** con `kh` y sismo, tampoco (`cimentacion/kh-con-sismo`).
 - **La inercia vertical** y la componente vertical del sismo.
 

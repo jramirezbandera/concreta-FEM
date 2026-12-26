@@ -429,6 +429,14 @@ function de(f: CheckRow, o: OrigenMuro): CheckRow {
   return f;
 }
 
+/**
+ * La clave de una sección: los refuerzos que la tocan y su acero. No basta con qué refuerzos: dos franjas
+ * vecinas tocan el mismo, una entera y la otra por 4 cm.
+ */
+const claveSeccion = (dir: DireccionMuro, c: CaraMuro, tension: CaraFranja, comp: CaraFranja) => `${claveFila(dir, c, tension, comp)}|${tension.As.toFixed(6)}|${comp.As.toFixed(6)}`;
+/** La de su fila: una por cada juego de refuerzos, con la peor de sus secciones. */
+const claveFila = (dir: DireccionMuro, c: CaraMuro, tension: CaraFranja, comp: CaraFranja) => `${dir}|${c}|${tension.refuerzos.join(",")}|${comp.refuerzos.join(",")}`;
+
 /** Un grupo de estaciones con la misma sección para la flexión de una cara. */
 interface Grupo {
   direccion: DireccionMuro;
@@ -474,6 +482,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
 
   // Los grupos de la flexión: por dirección, cara que tracciona y la armadura de las dos caras
   const grupos = new Map<string, Grupo>();
+  const porFila = new Map<string, Grupo[]>();
   const usados = new Set<number>();
   for (const fr of d.franjas) {
     const dir = fr.franja.direccion;
@@ -482,9 +491,13 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
         const tension = caraEn(a, dir, c, e, banda(fr));
         const comp = caraEn(a, dir, otra(c), e, banda(fr));
         for (const i of [...tension.refuerzos, ...comp.refuerzos]) usados.add(i);
-        const clave = `${dir}|${c}|${tension.refuerzos.join(",")}|${comp.refuerzos.join(",")}`;
+        const clave = claveSeccion(dir, c, tension, comp);
         let g = grupos.get(clave);
-        if (!g) grupos.set(clave, (g = { direccion: dir, cara: c, tension, comp, estaciones: [] }));
+        if (!g) {
+          grupos.set(clave, (g = { direccion: dir, cara: c, tension, comp, estaciones: [] }));
+          const f = claveFila(dir, c, tension, comp);
+          porFila.set(f, [...(porFila.get(f) ?? []), g]);
+        }
         g.estaciones.push({ franja: fr.franja.id, e });
       }
     }
@@ -527,16 +540,18 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
   const textoCara = (g: Grupo) => `${textoBarrasMuro(a[g.direccion][g.cara])}${g.tension.refuerzos.map((i) => ` + R${i + 1} ${textoBarrasMuro(a.refuerzos![i]!.barras)}`).join("")}`;
 
   // ─── Flexocompresión (o flexotracción) de cada grupo ───────────────────────────────────────
-  for (const g of grupos.values()) {
-    let peor: { util: number; MRd: number; modo: string; p: PuntoMN; franja: string; e: EstacionMuro } | null = null;
-    for (const { franja, e } of g.estaciones)
-      for (const p of e[g.cara]) {
-        if (!(p.m > 1e-9) && p.n > -1e-9 && p.n < 1e-9) continue;
-        const x = eta(g, -p.n, p.m, peor?.util);
-        if (!x) continue;
-        if (!peor || x.util > peor.util) peor = { ...x, p, franja, e };
-      }
+  for (const gs of porFila.values()) {
+    let peor: { util: number; MRd: number; modo: string; p: PuntoMN; franja: string; e: EstacionMuro; g: Grupo } | null = null;
+    for (const g of gs)
+      for (const { franja, e } of g.estaciones)
+        for (const p of e[g.cara]) {
+          if (!(p.m > 1e-9) && p.n > -1e-9 && p.n < 1e-9) continue;
+          const x = eta(g, -p.n, p.m, peor?.util);
+          if (!x) continue;
+          if (!peor || x.util > peor.util) peor = { ...x, p, franja, e, g };
+        }
     if (!peor) continue;
+    const g = peor.g;
     // Sin momento en ninguna estación y sin agotar por axil, la cara no tracciona: sin fila
     if (!(peor.p.m > 1e-6) && Number.isFinite(peor.util)) continue;
     const [que, art] = g.direccion === "vertical" ? ["Flexocompresión", "CE A19 §6.1"] : ["Flexión con el axil horizontal", "CE A19 §6.1"];
@@ -573,7 +588,7 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
           for (const c of CARAS_MURO) {
             const tension = caraEn(a, "vertical", c, e, banda(fr));
             const comp = caraEn(a, "vertical", otra(c), e, banda(fr));
-            const g = grupos.get(`vertical|${c}|${tension.refuerzos.join(",")}|${comp.refuerzos.join(",")}`)!;
+            const g = grupos.get(claveSeccion("vertical", c, tension, comp))!;
             const dUtil = canto("vertical", c, tension.diametro);
             // M2-6: todos los pares con compresión, no sólo la frontera de la flexocompresión
             for (const p of e.compresiones?.[c] ?? e[c]) {
@@ -658,10 +673,10 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
   if (d.sinELS) pendientes.push({ motivo: `No hay combinaciones de ELS cuasipermanente (casos sin acción): la fisuración de ${d.muro} no se comprueba.` });
   else {
     const lim = wkMax[a.exposicion] ?? 0.3;
-    for (const g of grupos.values()) {
-      let peor: { wk: number; m: number; Ms: number; franja: string; e: EstacionMuro } | null = null;
-      const dd = canto(g.direccion, g.cara, g.tension.diametro);
-      for (const { franja, e } of g.estaciones) {
+    for (const gs of porFila.values()) {
+      let peor: { wk: number; m: number; Ms: number; franja: string; e: EstacionMuro; g: Grupo } | null = null;
+      const dd = canto(gs[0]!.direccion, gs[0]!.cara, gs[0]!.tension.diametro);
+      for (const { franja, e, g } of gs.flatMap((g) => g.estaciones.map((x) => ({ ...x, g })))) {
         const m = g.cara === "izquierda" ? e.cpIzquierda : e.cpDerecha;
         // A3-17: con una tracción N en el centro de la sección, la fuerza del acero es
         // (M + N·(z − (d − t/2)))/z; como el módulo sólo recibe un momento, se le da M + N·t/2, que con
@@ -671,9 +686,10 @@ export function comprobarMuro(demandas: DemandasMuro, a: ArmadoMuroObra): Compro
         if (!(Ms > 1e-6)) continue;
         const inp: SectionInputs = { b: 1000, h: t, cover: rc[g.cara], stirrupDiam: cerco(g.direccion, g.cara), stirrupLegs: 0, fck, fyk: a.fyk, exposureClass: a.exposicion, Md: 0, VEd: 0, Ms, nBars: g.tension.As / AREA(g.tension.diametro), barDiam: g.tension.diametro, nBarsComp: 0, barDiamComp: 0, stirrupSpacing: 0, bondClass: "good" };
         const wk = fisuracionRC(inp, g.tension.As, dd).wk;
-        if (!peor || wk > peor.wk) peor = { wk, m, Ms, franja, e };
+        if (!peor || wk > peor.wk) peor = { wk, m, Ms, franja, e, g };
       }
       if (!peor) continue;
+      const g = peor.g;
       const util = peor.wk / lim;
       const id = `${g.direccion}-${g.cara}/fisuracion`;
       filas.push({

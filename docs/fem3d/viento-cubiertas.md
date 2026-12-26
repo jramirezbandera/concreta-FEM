@@ -294,3 +294,13 @@ En la casa de madera el tirón de las esquinas baja porque el faldón empuja men
 - **VC5-c:** la pared alta de una cubierta a un agua, entera en los dos sentidos.
 
 **No hace:** la presión interior si no hay fachadas dibujadas con sus huecos, coeficientes a mano en un forjado, ni un porche de forjado inclinado (iría con el viento por debajo). Los bancos de Chrome no se han pasado.
+
+## 13. Las entreplantas, y los forjados sin diafragma rígido (2026-12-26)
+
+De los ejemplos (`ejemplos.md` §4). Sin entreplantas ni forjados sin diafragma, los números de antes.
+
+- **Una fachada puede pasar por delante de una entreplanta.** Un forjado rígido que no recorre la pared entera ya no la corta: la fachada va del suelo al alero y no se apoya en él. Si la recorre entera (el 95 % de su largo, a 60 cm), su pie va en ese forjado, como antes. La herramienta y `fem fachadas` lo miran pared a pared (`parteConForjado`, `src/compilador/fachadas.ts`).
+- **El viento no se cuenta dos veces:** la fuerza de la entreplanta descuenta el ancho donde las dos paredes de enfrente pasan por delante. Donde sólo pasa una, esa planta lleva las dos caras: del lado de la seguridad. La ficha de la fachada lo dice.
+- **Una planta con losa y sin diafragma rígido lleva ya el viento del programa** (`vientoEnLosas`): se reparte entre los nudos de la losa, con la misma resultante y el mismo momento, y la losa lo lleva con su rigidez. Antes era un error, así que un forjado que recibe el empuje de una rampa se quedaba siempre «sin comprobar»: el aviso pedía quitar el diafragma, y sin él no había viento. Con viguetas, o sólo con vigas, sigue siendo un error.
+
+**Validación:** la nave de prueba con la entreplanta en medio da las mismas fuerzas que sin ella (`vientoCaras.test.ts`); en el forjado sin diafragma, las reacciones de cada caso, a 1e-9, y el desplazamiento de la cubierta, a menos del 2 % del rígido (`viento.test.ts`).

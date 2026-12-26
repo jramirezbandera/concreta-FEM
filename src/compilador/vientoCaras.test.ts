@@ -332,6 +332,41 @@ describe("a mano, y lo que no se admite", () => {
     const r = sobreForjado();
     expect(geometriaFachada(r, { ...r.fachadas![0]!, desde: "C" })).toMatchObject({ ok: false, problema: { codigo: "fachada/planta-rigida" } });
   });
+  it("una entreplanta que sólo llega a parte de la nave: las fachadas pasan por delante, y su viento no se cuenta dos veces", () => {
+    const base = cubiertaParYNudillo();
+    /** La nave de 6 × 9 con un forjado a 1,5 m entre y = y0 e y = y1. */
+    const nave = (y0: number, y1: number): ModeloFisico =>
+      conCaras({
+        ...base,
+        plantas: [base.plantas[0]!, { id: "EN", altura: 1.5, diafragma: "rigido" }, { ...base.plantas[1]!, altura: 1.5 }],
+        losas: [{ id: "LE", planta: "EN", contorno: [[0, y0], [6, y0], [6, y1], [0, y1]], espesor: 0.2, material: "HA-25" }],
+      });
+    // En medio, no llega a los hastiales y sólo a un trozo de los aleros: las cuatro, desde el suelo
+    const m = nave(3, 6);
+    expect(m.fachadas!.map((f) => f.desde)).toEqual(["C", "C", "C", "C"]);
+    const g = geometriaFachada(m, m.fachadas!.find((f) => f.puntos[0][0] === 6 && f.puntos[1][0] === 6)!);
+    expect(g.ok && g.valor.porDelante).toEqual(["EN"]);
+    const v = viento(m);
+    // Todo lo recogen ellas: la entreplanta no lleva nada, y las caras llevan lo de la nave sin entreplanta
+    expect([...v.x.plantas, ...v.y.plantas]).toEqual([]);
+    const F = (w: VientoCalculado) => w.caras!.caras.filter((c) => c.tipo === "fachada").map((c) => c.casos.map((x) => x.F));
+    expect(F(v)).toEqual(F(viento(conCaras(base))));
+    expect(v.caras!.caras.find((c) => c.tipo === "fachada")!.decisiones.some((d) => d.que === "Pasa por delante de EN")).toBe(true);
+    const c = compilar(m);
+    expect(c.diagnosticos.filter((d) => d.severidad === "error").map((d) => d.mensaje)).toEqual([]);
+    // Hasta un hastial, ése arranca de ella (la recorre entera), y los otros tres siguen desde el suelo
+    const h = nave(0, 3);
+    const deHastial = (f: { puntos: readonly Vec2[] }) => f.puntos.every((p) => Math.abs(p[1]) < 0.01);
+    expect(h.fachadas!.map((f) => (deHastial(f) ? "hastial " : "") + f.desde).sort()).toEqual(["C", "C", "C", "hastial EN"]);
+    expect(calcularViento(h)!.errores).toEqual([]);
+    // Según Y, por delante lleva lo de la pared que arranca de ella; según X, nada
+    expect(viento(h).x.plantas).toEqual([]);
+    expect(viento(h).y.plantas.map((p) => p.planta)).toEqual(["EN"]);
+    // Entera, como siempre: ninguna puede pasar por delante
+    const entera = nave(0, 9);
+    expect(entera.fachadas!.map((f) => f.desde)).toEqual(["EN", "EN", "EN", "EN"]);
+    expect(geometriaFachada(entera, { ...entera.fachadas![0]!, desde: "C" })).toMatchObject({ ok: false, problema: { codigo: "fachada/planta-rigida" } });
+  });
   it("sin faldones ni fachadas, los ocho casos de antes", () => {
     const { faldones: _f, fachadas: _g, ...m } = sobreForjado();
     expect(viento(m).casos).toEqual(["W+X+e", "W+X-e", "W-X+e", "W-X-e", "W+Y+e", "W+Y-e", "W-Y+e", "W-Y-e"]);

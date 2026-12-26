@@ -105,7 +105,7 @@ export function decisionesPorche(c: DeCara & { forma: FormaCubierta; pendiente: 
   ];
 }
 
-export function decisionesFachada(c: DeCara & { huecos: readonly { id: string; area: number }[]; pie: "suelo" | "directo" | null }): Decision[] {
+export function decisionesFachada(c: DeCara & { huecos: readonly { id: string; area: number }[]; pie: "suelo" | "directo" | null; porDelante?: readonly string[] }): Decision[] {
   const todo = c.aMano.length === 4;
   return [
     ...(todo ? [] : [{ que: "Presión o succión según el sentido", porque: "De frente al viento, presión; detrás y de lado, succión. De lado, por bandas: la primera es la que más tira.", norma: "tabla D.3" }]),
@@ -114,6 +114,7 @@ export function decisionesFachada(c: DeCara & { huecos: readonly { id: string; a
     c.pie
       ? { que: "Lo de abajo, al pie", porque: `La pared va de abajo arriba: ${c.pie === "suelo" ? "lo que recoge su pie pasa al suelo y no carga la estructura" : "lo que recoge su pie va al forjado en que se apoya"}.` }
       : { que: "De pilar a pilar", porque: "La pared trabaja en horizontal: todo su viento va a los pilares." },
+    ...(c.porDelante?.length ? [{ que: `Pasa por delante de ${lista(c.porDelante)}`, porque: "Ese forjado sólo llega a parte de la pared y no la sujeta. La fuerza de su planta descuenta este viento donde la pared de enfrente también pasa por delante; donde no, lo lleva las dos veces, del lado de la seguridad.", revisar: true as const }] : []),
     ...aMano(c),
   ];
 }

@@ -234,7 +234,9 @@ describe("VS1: los casos y las cargas", () => {
     expect(codigos({ ...m, acciones: { viento: { zona: "D" as "A", aspereza: "IV" } } })).toContain("viento/zona");
     expect(codigos({ ...m, casos: [...m.casos, { id: "W+X+e" }] })).toContain("viento/caso-existente");
     expect(codigos({ ...m, cargas: [{ tipo: "puntual", id: "x", caso: "W+Y-e", planta: "N1", x: 1, y: 1, F: [1, 0, 0] }] })).toContain("viento/carga-en-caso-del-programa");
-    expect(codigos({ ...m, plantas: m.plantas.map((p) => (p.id === "N1" ? { ...p, diafragma: "ninguno" as const } : p)) })).toContain("viento/planta-sin-diafragma");
+    // Sin diafragma y sin losa que lo lleve; con ella, sí se puede (abajo)
+    const sinLosa = { ...m, plantas: m.plantas.map((p) => (p.id === "N1" ? { ...p, diafragma: "ninguno" as const } : p)), losas: m.losas!.filter((l) => l.planta !== "N1") };
+    expect(codigos({ ...sinLosa, vigas: [...(m.vigas ?? []), { id: "vx", planta: "N1", puntos: [[0, 0], [20, 0], [20, 12], [0, 12]], seccion: m.secciones[0]!.id }] })).toContain("viento/planta-sin-diafragma");
     expect(codigos({ ...m, acciones: { viento: { zona: "A", aspereza: "IV", altitud: 2100 } } })).toContain("viento/altitud");
     // Un dato mal formado no lanza (E6)
     expect(codigos({ ...m, acciones: { viento: 7 as unknown as VientoEdificio } })).toContain("viento/no-valido");
@@ -247,7 +249,28 @@ describe("VS1: los casos y las cargas", () => {
   });
 });
 
+/** La planta N1, sin diafragma rígido: su losa lleva el viento con su rigidez en el plano. */
+const semirrigida = (m: ModeloFisico): ModeloFisico => ({ ...m, plantas: m.plantas.map((p) => (p.id === "N1" ? { ...p, diafragma: "ninguno" as const } : p)) });
+
 describe("VS1: en el cálculo", () => {
+  it("en una planta con losa y sin diafragma rígido va repartido por ella, sin tocar la malla, y da casi lo mismo", () => {
+    const m = edificio([3.5, 3, 3], 20, 12, { zona: "B", aspereza: "III" });
+    const [a, b] = [compilar(m), compilar(semirrigida(m))];
+    if (!a.valido || !b.valido) throw new Error("no compila");
+    expect(b.modelo.laminas).toEqual(a.modelo.laminas);
+    expect(b.diagnosticos.find((d) => d.codigo === "viento/planta-semirrigida")!.ids).toEqual(["N1"]);
+    // Ningún nudo lleva más que su parte: en un punto daría unos esfuerzos en el plano que no existen
+    const F = calcularViento(m)!.viento!.x.plantas.find((p) => p.planta === "N1")!.F;
+    const caso = b.modelo.casos.find((c) => c.id === "W+X+e")!;
+    const z = b.modelo.nudos.find((n) => Math.abs(n.z - 3.5) < 1e-9)!.z;
+    expect(Math.max(...caso.nodales!.filter((n) => b.modelo.nudos[n.nudo]!.z === z).map((n) => Math.abs(n.f[0])))).toBeLessThan(0.05 * F);
+    // Una losa maciza es casi un diafragma: el desplazamiento de la cubierta, a menos del 2 %
+    const [ka, kb] = [calcular(a.modelo), calcular(b.modelo)];
+    if (!ka.valido || !kb.valido) throw new Error("no calcula");
+    const alto = a.modelo.nudos.reduce((k, n, i) => (n.z > a.modelo.nudos[k]!.z ? i : k), 0);
+    const u = (k: typeof ka) => k.casos.find((c) => c.id === "W+X+e")!.u[6 * alto]!;
+    expect(Math.abs(u(kb) / u(ka) - 1)).toBeLessThan(0.02);
+  });
   beforeAll(async () => {
     await iniciarNucleo(readFileSync(join(import.meta.dirname, "..", "nucleo", "pkg", "nucleo_bg.wasm")));
   });
@@ -272,6 +295,7 @@ describe("VS1: en el cálculo", () => {
   for (const [nombre, m] of [
     ["un bloque de 3 plantas", edificio([3.5, 3, 3], 20, 12, { zona: "B", aspereza: "III" })],
     ["el bloque trasladado", edificio([3.5, 3, 3], 20, 12, { zona: "B", aspereza: "III" }, 137.25, -48.5)],
+    ["una planta con losa y sin diafragma rígido", semirrigida(edificio([3.5, 3, 3], 20, 12, { zona: "B", aspereza: "III" }))],
   ] as const)
     it(`${nombre}: la reacción de cada caso es −ΣF y su momento, el de las fuerzas en su recta (±e)`, () => {
       const c = compilar(m);

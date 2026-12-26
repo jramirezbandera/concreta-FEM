@@ -281,6 +281,43 @@ describe("MU3: la frontera de los pares (M, N)", () => {
   });
 });
 
+describe("MU3: el mismo refuerzo en dos franjas, entero en una y por 4 cm en la otra", () => {
+  it("cada franja se comprueba con lo que le toca, venga antes la que venga", () => {
+    const c = casos[0]!;
+    const p: PuntoMN = { m: 2, n: 260, comb: "ELU" };
+    const uno = una(c, "vertical", { izquierda: [p], derecha: [p] });
+    const F = uno.franjas[0]!;
+    const V = (k: number) => ({ ...F, franja: { ...F.franja, id: `W:T1:V${k}`, t0: k - 1, t1: k }, estaciones: [{ ...F.estaciones[0]!, franja: `W:T1:V${k}`, s: k - 0.5 }] });
+    const barras = { diametro: 20, separacion: 200 };
+    // En las dos caras, de 0,96 a 2: toda la segunda franja y 4 cm de la primera
+    const a: ArmadoMuro = { vertical: { izquierda: { diametro: 8, separacion: 300 }, derecha: { diametro: 8, separacion: 300 } }, horizontal: armadoDe(c).horizontal, refuerzos: (["izquierda", "derecha"] as const).map((cara) => ({ direccion: "vertical", cara, s: [0.96, 2], z: [0, 3], barras })) };
+    const peor = (franjas: DemandasMuro["franjas"]) => {
+      const f = comprobarMuro({ ...uno, franjas }, armadoMuroObra(a, { fyk: c.fyk, recubrimiento: c.r })).filas.filter((x) => x.id === "vertical-izquierda/flexion");
+      expect(f).toHaveLength(1);
+      return { franja: f[0]!.franja, estado: f[0]!.estado };
+    };
+    // La segunda, sola, cumple; la primera, no: juntas manda la primera, en cualquier orden
+    expect(peor([V(2)]).estado).not.toBe("fail");
+    for (const fs of [[V(1)], [V(1), V(2)], [V(2), V(1)]]) expect(peor(fs)).toEqual({ franja: "W:T1:V1", estado: "fail" });
+  });
+});
+
+describe("MU3: proponer donde ninguna barra lo arregla todo", () => {
+  it("el cortante no lo arregla el acero, pero la tracción lleva su refuerzo y se dice qué queda", () => {
+    const c = casos[0]!;
+    const par = (n: number, m: number): PuntoMN => ({ m, n, comb: "ELU" });
+    // Una estación que tira entera con mucho cortante, y al lado otra que sólo pide una barra ligera
+    const d = una(c, "vertical", { izquierda: [par(700, 5)], derecha: [par(700, 0)], mIzquierda: 5, v: 200, combV: "ELU", nTraccion: 700 });
+    d.franjas[0]!.estaciones.push({ ...d.franjas[0]!.estaciones[0]!, indice: 1, l: 1.25, z: 1.25, izquierda: [par(120, 25)], derecha: [], mIzquierda: 25, v: 0, nTraccion: -Infinity });
+    const r = proponerMuro(d, { fyk: c.fyk, recubrimiento: c.r });
+    // Antes se quedaba con la ligera, y además del cortante «agotaba la tracción»
+    expect(r.comprobacion.filas.filter((x) => x.estado === "fail").map((x) => x.id)).toEqual(["vertical-izquierda/cortante"]);
+    expect(r.sinRefuerzo).toHaveLength(1);
+    expect(r.sinRefuerzo[0]).toMatchObject({ l: 1, cara: "izquierda" });
+    expect(r.sinRefuerzo[0]!.motivo).toContain("basta (el cortante)");
+  });
+});
+
 describe("MU3: proponer en el muestrario", () => {
   const m = MODELOS_CONGELADOS_MU3.muestrario!();
   let q: ReturnType<typeof consultasMU3>;

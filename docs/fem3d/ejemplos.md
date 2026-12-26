@@ -41,25 +41,24 @@ Pedidos por el usuario el 2026-12-26: los casos de manual, en su propio grupo de
 ## 3. Lo que queda sin comprobar, y por qué
 
 - `vivienda`: la zapata de P1. Con el sismo el pilar tira 5,4 kN, y el arranque de una zapata no se comprueba.
-- `cultural`: el forjado del vestíbulo recibe el empuje del graderío en una planta con diafragma rígido.
 - `madera` y `nave`: sus escaleras, ligeras, las calcula quien las fabrica.
-- `edificio`: la planta baja, por el empuje de la rampa, y el punzonamiento de los tres pilares que caen en el borde de su hueco (§4.7).
+- `edificio`: el forjado de la planta baja, que recibe el empuje de las tierras y de la rampa, ya se comprueba y no cumple como reticular de 35 cm (el cortante en la punta de una pantalla y la compresión). Medido con una maciza de 30 cm, cumple; faltan entonces a punzonamiento tres pilares del borde de la rampa.
 
 ## 4. Fallos del programa encontrados al hacerlos
 
-**Corregidos:**
+**Corregidos al hacerlos:**
 
 - El alzado dibujaba horizontales las vigas que van con una rampa. El cálculo y el 3D estaban bien.
 - Un texto del punzonamiento salía con «${soporte}».
 - `sensatez/faldon-sin-arriostrar` tomaba por pares las diagonales de una cercha.
 
-**Sin corregir** (los dos primeros se avisan como error, no dan un resultado malo):
+**Corregidos el 2026-12-26** (a petición del usuario), cada uno con una prueba que falla con el código de antes:
 
-1. `cargas/perdidas`, con una carga de borde en una losa cuyo contorno ajusta el compilador unos 2,5 cm, o con paños cuyos vértices se ajustan 3 cm.
-2. Un apoyo lineal al pie de una rampa que va de pilar a pilar da `apoyo/sin-destino`. Se esquiva con un vértice en medio (`cultural`).
-3. Con un forjado rígido que sólo ocupa parte de la planta (una entreplanta en una nave), no se puede poner una fachada del suelo al alero.
-4. En una planta con diafragma rígido, el forjado que recibe el empuje de una rampa o un graderío queda siempre «sin comprobar»; sin diafragma, el viento del programa no se puede poner.
-5. `sensatez/faldon-sin-arriostrar` avisa todavía de las diagonales de fachada cuando al mismo pilar llega un par del porche.
-6. Los zunchos del hueco de una escalera acaban en la esquina del hueco aunque haya una viga a 30 cm, y su flecha queda sin comprobar.
-7. El punzonamiento de un pilar cuyo centro cae justo en el borde de un hueco: según el lado, se comprueba o sale «el centro del pilar cae en un hueco». En la rampa del `edificio`, los pilares de un lado salen de una manera y los del otro, de otra.
-8. Al proponer el armado de un muro corto que tira, a veces no llega a poner barras bastantes y dice «agota la tracción» con un armado ligero. Visto con muros de 4 m a los lados de los portales, que se quitaron; sin investigar.
+1. **`cargas/perdidas`** al ajustar el compilador un contorno unos centímetros. Eran dos cosas: la malla de un borde en cuña muy aguda se salta un punto, y un hueco que toca el borde de un paño de viguetas se ajustaba sólo por un lado (`ajustesCargas.test.ts`). El de la cuña era frecuente: en la terraza de la prueba, 13 de 18 posiciones.
+2. **Un apoyo lineal al pie de una rampa, de pilar a pilar,** daba `apoyo/sin-destino` (`rampa.test.ts`).
+3. **Una fachada del suelo al alero** no se podía poner con una entreplanta que sólo ocupa parte de la planta (`viento-cubiertas.md` §13).
+4. **El forjado que recibe el empuje de una rampa o un graderío** se quedaba siempre «sin comprobar»: el aviso pedía quitar el diafragma rígido, y sin él el viento del programa no se podía poner. Ahora se puede si la planta es de losa. `cultural` y `edificio` van así.
+5. **`sensatez/faldon-sin-arriostrar`** avisaba de las diagonales de una fachada cuando a su pilar llegaba un par del porche.
+6. **Los zunchos del hueco** de una escalera, o de la herramienta Hueco, siguen hasta la viga o el muro que tengan a menos de 1 m, en lugar de acabar en la esquina del hueco.
+7. **El punzonamiento de un pilar con el centro en el borde de un hueco** sale ya igual por los cuatro lados: el hueco le quita su media vuelta.
+8. **El armado de un muro corto que tira** se quedaba corto y decía «agota la tracción». Era de la comprobación, y podía salir también del lado inseguro (`muros.md` §18).

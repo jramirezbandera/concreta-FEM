@@ -53,7 +53,7 @@ export function cultural(): J {
     modelo: {
       plantas: [
         { id: "CUB", nombre: "Cubierta", tipo: "cubierta", altura: null, diafragma: "rigido" },
-        { id: "VES", nombre: "Vestíbulo alto", altura: 4.2, diafragma: "rigido" },
+        { id: "VES", nombre: "Vestíbulo alto", altura: 4.2, diafragma: "ninguno" },
         { id: "CIM", nombre: "Sala", altura: 3.6 },
       ],
       materiales: [{ id: "HA-30", tipo: "hormigon", fck: 30 }],
@@ -85,7 +85,7 @@ export function cultural(): J {
         bovedilla: "poliestireno",
       })),
       // El arranque del graderío, en su zapata a pie de escena
-      apoyosLineales: [{ id: "AL1", planta: "CIM", puntos: [[PIE, 0], [PIE, 6], [PIE, ANCHO]], coartados: [true, true, true, false, false, false] }],
+      apoyosLineales: [{ id: "AL1", planta: "CIM", puntos: [[PIE, 0], [PIE, ANCHO]], coartados: [true, true, true, false, false, false] }],
       ejes: [
         // El de la fachada, en ángulo; los demás, detrás de él
         { id: "A", desde: [0.4, -2], hasta: [-2.8, 14] },
@@ -132,8 +132,6 @@ export function cultural(): J {
     armado: { encepados: Object.fromEntries(pilares.map((x) => [x.id, {}])) },
   };
   p = escalera(p, "CIM", [[0.2, 8.45], [0.2, 10], [1.6, 8.45]], { forma: "C", desde: "CIM", hasta: "VES", ancho: 1.4, huella: 0.29, solado: 1.2, uso: 5, izquierdo: { tipo: "barandilla", peso: 0.8 }, apoyo: "murete", materialMurete: "LP24", espesor: 0.24 });
-  // Las vigas de los lados de su hueco, hasta las del forjado
-  for (const v of p.modelo.vigas) if (/^Z-L1-/.test(v.id)) v.puntos = v.puntos.map(([x, y]: number[]) => [x, y! > 10 ? ANCHO : 8]);
   return vigasCimentacion(p, [
     ["P1", "P2"], ["P2", "P3"], ["P3", "P4"], ["P5", "P6"], ["P6", "P7"], ["P7", "P8"], ["P1", "P5"], ["P2", "P6"], ["P3", "P7"], ["P4", "P8"],
     ["P5", "P9"], ["P9", "P11"], ["P11", "P13"], ["P8", "P10"], ["P10", "P12"], ["P12", "P14"], ["P6", "P15"], ["P7", "P16"], ["P9", "P15"], ["P15", "P16"], ["P16", "P10"], ["P13", "P14"],

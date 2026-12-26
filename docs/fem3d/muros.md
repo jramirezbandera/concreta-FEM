@@ -670,3 +670,13 @@ El núcleo de los ejemplos pasa de 978 a 1 044 kg.
 **Las patillas de las esperas, cruzadas** (decisión del usuario, 2026-12-24; `cruzaEspera`): cada una pasa por debajo del muro hacia el lado de la otra cara, una por encima de la otra. Con empuje de tierras, la tracción de la espera se equilibra así con la compresión de la zapata. Si no cabe antes del borde (un lindero pegado al muro), va hacia su lado. No cambian su largo, el acero ni las comprobaciones.
 
 **Los refuerzos, dichos en el dibujo** (de la prueba de uso, 2026-12-24: «eso de R4, R5 no se sabe a qué corresponde»): cada recuadro a trazos lleva su número y lo que es («14: refuerzo Ø10c/15, cara interior»), dentro o pegado a él; el despiece dice de dónde a dónde va, a lo largo y a lo alto; y una nota, por qué está. La barra que asoma de otro tramo dice de cuál. En la app, lo mismo bajo el alzado.
+
+## 18. Un refuerzo que coge dos franjas (2026-12-26)
+
+De los ejemplos (`ejemplos.md` §4): un muro corto que tira con el sismo se armaba y luego salía «agota la tracción».
+
+- **El fallo, de la comprobación (MU3):** las estaciones se agrupaban por qué refuerzos las tocan, sin mirar cuánto. Un refuerzo puesto en el ancho de su franja se redondea a 5 cm hacia fuera y toca también la de al lado, por 1–4 cm. Las dos caían en el mismo grupo y se comprobaban con el acero de la primera: la que lo tiene entero, con casi nada; o la que casi no lo tiene, con él entero, **que es el lado inseguro.**
+- **Ahora** la sección se distingue también por su acero (`claveSeccion`). Sigue habiendo una fila por juego de refuerzos, la de su peor sección. Las referencias congeladas de MU3 y MU4 no cambian.
+- **Al proponer,** una estación a la que ninguna barra le arregla todo (por ejemplo, no cumple a cortante) se quedaba con la barra de sus vecinas. Lleva ya la que arregla lo que tiene arreglo, y el motivo dice qué queda.
+
+**Validación:** `muros.test.ts`, con dos pruebas que fallan con el código de antes, y el muro real de los ejemplos: con el mismo armado, de cinco filas que fallan a ninguna.

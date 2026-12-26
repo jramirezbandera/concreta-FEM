@@ -64,7 +64,7 @@ import { calcPunching, sidesForPosition, type PunchingResult } from "../concreta
 import { distanciaDePerimetro, filasDeCercos, perimetroADistancia, type AreaCargada as AreaModulo } from "../concreta/lib/calculations/punchingGeometria.ts";
 import { toStatus, type CheckRow, type CheckStatus } from "../concreta/lib/calculations/types.ts";
 import type { Vec2 } from "../../compilador/fisico.ts";
-import { puntoEnPoligono } from "../../compilador/poligonos.ts";
+import { distanciaABorde, puntoEnPoligono } from "../../compilador/poligonos.ts";
 import { areaBarrasForjado, DATOS_ARMADO, type ArmadoForjado, type ArmaduraForjado, type ArmaduraPunzonamiento, type DatosArmado, type PlacaPunzonamiento } from "../armado.ts";
 import { areaConPlaca, type AreaCargada, type DemandaPunzonamiento } from "../demandas/punzonamiento.ts";
 import { areaYDemandasPunta, geometriaPunta } from "./puntaMuro.ts";
@@ -215,8 +215,16 @@ export function sectoresHuecos(a: AreaCargada, h: number, b: number, circular: b
   const esquinas: Vec2[] = [[h / 2, b / 2], [-h / 2, b / 2], [-h / 2, -b / 2], [h / 2, -b / 2]];
   const r: [number, number][] = [];
   for (const hueco of huecos) {
-    if (puntoEnPoligono(a.c, hueco)) return { motivo: "el centro del pilar cae en un hueco de la losa" };
-    const ps = hueco.map(local);
+    // Con el centro justo en el borde del hueco, desde 2 mm más afuera: puntoEnPoligono da dentro o fuera según
+    // el lado, y el ángulo que tapa (media vuelta) no se puede medir desde el propio borde
+    let c = a.c;
+    if (distanciaABorde(c, hueco) <= 1e-3) {
+      const g = hueco.reduce((s, q) => [s[0] + q[0] / hueco.length, s[1] + q[1] / hueco.length] as Vec2, [0, 0] as Vec2);
+      const L = Math.hypot(c[0] - g[0], c[1] - g[1]);
+      if (L > 0) c = [c[0] + (0.002 * (c[0] - g[0])) / L, c[1] + (0.002 * (c[1] - g[1])) / L];
+    }
+    if (puntoEnPoligono(c, hueco)) return { motivo: "el centro del pilar cae en un hueco de la losa" };
+    const ps = hueco.map((p) => local([p[0] + a.c[0] - c[0], p[1] + a.c[1] - c[1]]));
     let dist = Infinity;
     for (let i = 0; i < ps.length; i++) {
       const [p0, p1] = [ps[i]!, ps[(i + 1) % ps.length]!];

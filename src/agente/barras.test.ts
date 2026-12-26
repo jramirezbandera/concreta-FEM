@@ -158,6 +158,22 @@ describe("MD3: una cubierta de barras apoyadas en otras", () => {
     expect(avisa(h).map((a) => a.ids?.[0])).toEqual(["BF"]);
     expect(avisa(porticoArriostrado())).toEqual([]);
   });
+  it("la diagonal de una fachada no es un par, aunque al pilar le llegue el par de un porche", () => {
+    const pilar = (id: string, x: number, y: number) => ({ id, x, y, desde: "C", hasta: "N1", seccion: "P25x25" });
+    const g: ModeloFisico = {
+      ...f,
+      pilares: [pilar("A", 20, 0), pilar("B", 23, 0)],
+      vigas: [],
+      barras: [
+        { id: "DG", inicio: { planta: "C", x: 20, y: 0 }, fin: { planta: "N1", x: 23, y: 0 }, seccion: "correa" },
+        // Los pares del porche, a 10°, que mueren en la cabeza de los pilares
+        ...[20, 23].map((x, i) => ({ id: `PP${i}`, inicio: { planta: "N1", x, y: 0 }, fin: { planta: "N1", x, y: -3, dz: -0.53 }, seccion: "par" })),
+      ],
+      cargas: [],
+      faldones: [],
+    };
+    expect(sensatezPrevia(g).flatMap((c) => (c.codigo === "sensatez/faldon-sin-arriostrar" ? c.avisos : []))).toEqual([]);
+  });
   it("un faldón sin diagonales avisa; con una diagonal, un forjado inclinado o las correas hasta un muro, no", () => {
     const avisa = (g: ModeloFisico) => sensatezPrevia(g).flatMap((c) => (c.codigo === "sensatez/faldon-sin-arriostrar" ? c.avisos : []));
     const sin = (...ids: string[]): ModeloFisico => ({ ...f, barras: f.barras!.filter((b) => !ids.some((x) => b.id.startsWith(x))) });

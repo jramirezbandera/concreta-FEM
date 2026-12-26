@@ -7,6 +7,8 @@
  *   cota de la planta. Lo que queda bajo la rasante no recibe viento.
  * - **El pie** la sujeta si es el suelo (la planta más baja) o un forjado con diafragma rígido. Si no lo es (una
  *   planta de vigas sin diafragma), tiene que estar en `apoya` lo que la sujete allí.
+ * - **Un forjado rígido que sólo llega a parte de la pared** (una entreplanta) no la corta: la fachada pasa por delante,
+ *   del pie al alero, y no se apoya en él. Uno que la recorre entera, sí: su pie tiene que ir en ese forjado.
  * - **`vertical`** (VC-b, por defecto): la pared trabaja de abajo arriba, del pie a la viga, y de ella al par del
  *   hastial. **`horizontal`**: de pilar a pilar.
  *
@@ -18,7 +20,7 @@ import { cotasPlantas } from "./cotas.ts";
 import { plantasDeMadera } from "./diafragma.ts";
 import { geometriaFaldon, repartirFaldon, SEPARACION_PLANO, type Apoyo, type CampoFaldon, type GeometriaFaldon, type ProblemaFaldon, type Reparto } from "./faldones.ts";
 import type { Fachada, ModeloFisico, Vec2 } from "./fisico.ts";
-import { areaConSigno, puntoEnPoligono, type Region } from "./poligonos.ts";
+import { areaConSigno, distanciaABorde, distanciaASegmento, puntoEnPoligono, type Region } from "./poligonos.ts";
 
 /** El nombre del pie en el reparto. */
 export const PIE = "@pie";
@@ -37,6 +39,8 @@ export interface GeometriaFachada {
   pared: { faldon: { id: string; contorno: readonly Vec2[] }; region: Region; apoyos: readonly Apoyo[]; area: number; u: Vec2; v: Vec2; sinCarga: readonly string[] };
   /** Los faldones que tiene encima. */
   faldones: readonly string[];
+  /** Los forjados rígidos por delante de los que pasa, que no la recorren enteros. */
+  porDelante: readonly string[];
 }
 
 type Resultado = { ok: true; valor: GeometriaFachada } | { ok: false; problema: ProblemaFaldon };
@@ -48,6 +52,29 @@ export function plantaRigida(m: ModeloFisico, id: string): boolean {
   const cimentacion = (m.losas ?? []).some((l) => l.planta === id && l.cimentacion !== undefined);
   return (m.plantas[k]!.diafragma ?? (k === m.plantas.length - 1 || cimentacion || plantasDeMadera(m).has(id) ? "ninguno" : "rigido")) === "rigido";
 }
+
+/** Lo que puede separarse un forjado de la recta de una pared para llegar a ella, m. */
+const LLEGA = 0.6;
+/** Desde qué parte de su largo un forjado recorre una pared entera. */
+const ENTERA = 0.95;
+
+/** La parte (0…1) del largo de una pared a la que llega el forjado de una planta (sus losas y paños o, sin ellos, sus vigas). */
+export function parteConForjado(m: ModeloFisico, planta: string, a: Vec2, b: Vec2): number {
+  const forjados = [...(m.losas ?? []), ...(m.panos ?? [])].filter((l) => l.planta === planta && l.plano === undefined && Array.isArray(l.contorno) && l.contorno.length >= 3).map((l) => l.contorno);
+  const vigas = forjados.length ? [] : (m.vigas ?? []).filter((v) => v.planta === planta).flatMap((v) => v.puntos.slice(1).map((q, i): [Vec2, Vec2] => [v.puntos[i]!, q]));
+  if (!forjados.length && !vigas.length) return 1;
+  const N = 40;
+  let n = 0;
+  for (let i = 0; i < N; i++) {
+    const t = (i + 0.5) / N;
+    const p: Vec2 = [a[0] + t * (b[0] - a[0]), a[1] + t * (b[1] - a[1])];
+    if (forjados.some((c) => puntoEnPoligono(p, c) || distanciaABorde(p, c) <= LLEGA) || vigas.some(([x, y]) => distanciaASegmento(p, x, y) <= LLEGA)) n++;
+  }
+  return n / N;
+}
+
+/** Si el forjado rígido de una planta recorre entera una pared: la pared se apoya en él y no puede pasar por delante. */
+export const cortaPared = (m: ModeloFisico, planta: string, a: Vec2, b: Vec2): boolean => plantaRigida(m, planta) && parteConForjado(m, planta, a, b) >= ENTERA;
 
 /** Los faldones de una planta con su plano. */
 export function faldonesDe(m: ModeloFisico, planta: string): GeometriaFaldon[] {
@@ -82,7 +109,13 @@ export function geometriaFachada(m: ModeloFisico, f: Fachada, rasante = -Infinit
   if (z1 === null || z1 === undefined || z0 === null || z0 === undefined) return mal("faldon/sin-cota", "no se sabe la cota de sus plantas.");
   // Un diafragma rígido por en medio ya recoge su banda con el viento de los edificios de pisos
   if (kd > k && plantaRigida(m, f.planta)) return mal("fachada/planta-rigida", `la planta ${f.planta} tiene diafragma rígido y ya recoge el viento de sus fachadas. Lo que falta es lo que sube desde ella: ponga su pie en ${f.planta}.`, [f.planta]);
-  for (let i = k + 1; i < kd; i++) if (plantaRigida(m, m.plantas[i]!.id)) return mal("fachada/planta-rigida", `entre su pie y su cabeza está ${m.plantas[i]!.id}, que tiene diafragma rígido: ponga su pie en ella.`, [m.plantas[i]!.id]);
+  const porDelante: string[] = [];
+  for (let i = k + 1; i < kd; i++) {
+    const id = m.plantas[i]!.id;
+    if (!plantaRigida(m, id)) continue;
+    if (cortaPared(m, id, a, b)) return mal("fachada/planta-rigida", `entre su pie y su cabeza está ${id}, que tiene diafragma rígido y la recorre entera: ponga su pie en ella.`, [id]);
+    porDelante.push(id);
+  }
   const pie: GeometriaFachada["pie"] = { z: z0, a: kd === m.plantas.length - 1 ? "suelo" : plantaRigida(m, f.desde) ? "diafragma" : null };
 
   // El borde de arriba: entre los cruces con los faldones, una recta
@@ -175,6 +208,7 @@ export function geometriaFachada(m: ModeloFisico, f: Fachada, rasante = -Infinit
       pie,
       pared: { faldon: { id: f.id, contorno }, region: { contorno, huecos: [] }, apoyos: recogen, area, u, v, sinCarga: [...new Set(apoyos.filter((x) => !recogen.includes(x)).map((x) => x.pieza))] },
       faldones: [...encima],
+      porDelante,
     },
   };
 }
@@ -290,6 +324,12 @@ export function contornoCubierta(m: ModeloFisico, planta: string): LadoCubierta[
   if (kd >= m.plantas.length) return [];
   const desde = m.plantas[kd]!.id;
   const indice = (id: string) => m.plantas.findIndex((p) => p.id === id);
+  /** El pie de un lado: el primer forjado rígido que lo recorre entero (una entreplanta que sólo llega a parte no), o la planta más baja. */
+  const pieDe = (a: Vec2, b: Vec2): string => {
+    let i = kd;
+    while (i > k && i < m.plantas.length - 1 && !cortaPared(m, m.plantas[i]!.id, a, b)) i++;
+    return m.plantas[i]!.id;
+  };
 
   // Las líneas a las que puede ir una fachada: [a, b, prioridad]
   const lineas: [Vec2, Vec2][] = [];
@@ -341,7 +381,7 @@ export function contornoCubierta(m: ModeloFisico, planta: string): LadoCubierta[
       if (!(Math.hypot(b[0] - a[0], b[1] - a[1]) > 0.1)) return [];
       const lado = { planta, puntos: [[a[0] || 0, a[1] || 0], [b[0] || 0, b[1] || 0]] as [Vec2, Vec2] };
       const muro = (m.muros ?? []).find((w) => indice(w.hasta) <= k && indice(w.desde) > k && sinFachada(lado, w.puntos.slice(1).map((q, j) => ({ planta, puntos: [w.puntos[j]!, q] as [Vec2, Vec2] }))) < 0.5 * Math.hypot(b[0] - a[0], b[1] - a[1]));
-      return [{ ...lado, desde, ...(muro ? { muro: muro.id } : {}) }];
+      return [{ ...lado, desde: pieDe(lado.puntos[0], lado.puntos[1]), ...(muro ? { muro: muro.id } : {}) }];
     });
   });
 }

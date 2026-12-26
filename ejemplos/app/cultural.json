@@ -15,7 +15,7 @@
         "id": "VES",
         "nombre": "Vestíbulo alto",
         "altura": 4.2,
-        "diafragma": "rigido"
+        "diafragma": "ninguno"
       },
       {
         "id": "CIM",
@@ -522,7 +522,7 @@
       {
         "id": "AL1",
         "planta": "CIM",
-        "puntos": [[16.8, 0], [16.8, 6], [16.8, 12]],
+        "puntos": [[16.8, 0], [16.8, 12]],
         "coartados": [true, true, true, false, false, false]
       }
     ],

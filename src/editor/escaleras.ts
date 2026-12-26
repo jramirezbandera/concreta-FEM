@@ -15,7 +15,7 @@ import type { Operacion } from "./operaciones.ts";
 import type { Objeto } from "./referencias.ts";
 import { abrirConBrochales, aEscuadra, brochalesDe, familiaDePano } from "./brochales.ts";
 import { idNuevo } from "./tablas.ts";
-import { operacionVigasBorde, proponerVigasBorde } from "./vigasBorde.ts";
+import { ALCANCE_ZUNCHO, operacionVigasBorde, proponerVigasBorde, zunchosHastaSuApoyo } from "./vigasBorde.ts";
 
 /** Lo de Propiedades con la herramienta activa. Lo que falta, por defecto (`conDefecto`). */
 export interface PlantillaEscalera {
@@ -344,7 +344,7 @@ function abrirHueco(m: ModeloFisico, planta: string, e: Escalera, zunchos: boole
   if (coleccion === "losas" && zunchos && !("cimentacion" in f && f.cimentacion)) {
     const m2 = con(m, ops);
     const p = proponerVigasBorde(m2, f.id, 0.3, (f as Losa).espesor, undefined, new Set([nuevo.huecos.length]));
-    const z = "error" in p ? null : operacionVigasBorde(m2, p);
+    const z = "error" in p ? null : operacionVigasBorde(m2, zunchosHastaSuApoyo(m2, p));
     if (z) ops.push(...(z.op === "lote" ? z.operaciones : [z]));
   }
   return { ops, vigas: ops.filter((o) => o.op === "crear" && o.coleccion === "vigas").length, notas: coleccion === "panos" ? [`En ${planta} el hueco corta las viguetas de ${f.id}: dibuje las vigas que las recogen y la de la llegada de la escalera.`] : [] };
@@ -451,10 +451,21 @@ function huecoPropio(m: ModeloFisico, e: Escalera, planta: string): HuecoPropio 
       if (coleccion === "losas") {
         // Los que pondría la herramienta si no estuvieran: los que hay junto al hueco y casan con ellos
         const h = f.huecos![k] as Vec2[];
-        const cerca = (m.vigas ?? []).filter((v) => v.planta === planta && v.puntos.every((p) => distanciaABorde(p as Vec2, h) < 0.6));
+        // (junto a él, o por la recta de uno de sus lados hasta la viga de al lado)
+        const porUnLado = (v: { puntos: readonly Vec2[] }) =>
+          h.some((a, i) => {
+            const c = h[(i + 1) % h.length]!;
+            const L = Math.hypot(c[0] - a[0], c[1] - a[1]);
+            return v.puntos.every((q) => {
+              const [x, y] = [q[0] - a[0], q[1] - a[1]];
+              const s = (x * (c[0] - a[0]) + y * (c[1] - a[1])) / L;
+              return Math.abs(x * (c[1] - a[1]) - y * (c[0] - a[0])) / L <= 0.35 && s >= -ALCANCE_ZUNCHO - 0.35 && s <= L + ALCANCE_ZUNCHO + 0.35;
+            });
+          });
+        const cerca = (m.vigas ?? []).filter((v) => v.planta === planta && (v.puntos.every((p) => distanciaABorde(p as Vec2, h) < 0.6) || porUnLado({ puntos: v.puntos as Vec2[] })));
         const sin = { ...m, vigas: (m.vigas ?? []).filter((v) => !cerca.includes(v)) };
         const p = proponerVigasBorde(sin, f.id, 0.3, (f as Losa).espesor, undefined, new Set([k + 1]));
-        if (!("error" in p)) for (const x of p.vigas) zunchos.push(...cerca.filter((v) => mismaLinea(v.puntos as Vec2[], x.puntos)).map((v) => v.id));
+        if (!("error" in p)) for (const x of zunchosHastaSuApoyo(sin, p).vigas) zunchos.push(...cerca.filter((v) => mismaLinea(v.puntos as Vec2[], x.puntos)).map((v) => v.id));
       }
       return { coleccion, f, k, zunchos };
     }

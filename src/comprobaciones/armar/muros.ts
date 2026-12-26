@@ -8,7 +8,8 @@
  *  2. **Los refuerzos:** en cada estación de cada franja, la base sola se comprueba con lo de la
  *     estación (la flexión de cada cara, el pandeo, el cortante y la fisuración: las mismas filas que la
  *     comprobación del muro, con una franja de una estación). Donde no basta, la primera barra de
- *     `diametrosRefuerzo` a la separación de la base (y si no, a la mitad) que la hace cumplir.
+ *     `diametrosRefuerzo` a la separación de la base (y si no, a la mitad) que la hace cumplir. Si ninguna
+ *     lo arregla todo (el cortante no lo arregla ninguna barra), la primera que arregla lo demás, y se dice.
  *  3. **El despiece** (como en las losas, CO6-g): las estaciones seguidas de una franja que piden refuerzo
  *     son un refuerzo de su ancho, con la mayor barra que piden, alargado por cada punta lo que su barra
  *     necesita para anclarse (`computeAnchorage` de Concreta) más el canto del muro (el decalaje), sin
@@ -72,6 +73,9 @@ export function bordePara(a: Pick<ArmadoMuro, "vertical">, t: number): { diametr
   return { diametro: e.diametro, separacion: Math.max(50, Math.floor(e.separacion / 10 + 1e-9) * 10) };
 }
 
+const QUE_FALLA: Record<string, string> = { flexion: "la flexocompresión", pandeo: "el pandeo", cortante: "el cortante", fisuracion: "la fisuración" };
+/** Una estación a la que no le cabe ninguna barra de refuerzo. */
+const SIN_BARRA: BarrasMuro = { diametro: 0, separacion: 0 };
 const FILA_ESTACION = /\/(flexion|pandeo|cortante|fisuracion)$/;
 /** R4 (F26): que quepan las capas; el refuerzo que no cabe se descarta como el que no basta. */
 const FILA_CAPAS = /\/(capas|libre)$/;
@@ -132,10 +136,12 @@ export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo
   const t = d.espesor;
   const alarga = (diametro: number, dir: DireccionMuro) => t + computeAnchorage(diametro, fctm, fyd, dir === "vertical" ? "inf" : "sup", 1000 * t).lb_rqd / 1000;
   /** ¿Cumple la estación en las filas de su dirección y esa cara con este armado? */
-  const cumpleEstacion = (fr: FranjaDemandasMuro, e: EstacionMuro, c: CaraMuro, x: ArmadoMuro): boolean => {
+  const cumpleEstacion = (fr: FranjaDemandasMuro, e: EstacionMuro, c: CaraMuro, x: ArmadoMuro): boolean => !fallanEstacion(fr, e, c, x).length;
+  /** Qué falla en ella: `flexion`, `pandeo`, `cortante`, `fisuracion`, `capas` o `libre`. */
+  const fallanEstacion = (fr: FranjaDemandasMuro, e: EstacionMuro, c: CaraMuro, x: ArmadoMuro): string[] => {
     probados++;
     const solo: DemandasMuro = { ...d, franjas: [{ ...fr, estaciones: [e] }], machones: [], dinteles: [] };
-    return !comprobarMuro(solo, obra(x)).filas.some((f) => f.estado === "fail" && f.cara === c && (FILA_ESTACION.test(f.id) || (!noCaben && FILA_CAPAS.test(f.id))));
+    return comprobarMuro(solo, obra(x)).filas.filter((f) => f.estado === "fail" && f.cara === c && (FILA_ESTACION.test(f.id) || (!noCaben && FILA_CAPAS.test(f.id)))).map((f) => f.id.split("/").at(-1)!);
   };
   const refuerzos: RefuerzoMuro[] = [];
   /** Los del usuario: cuentan en todo lo que sigue y no se unen con los propuestos. */
@@ -146,16 +152,25 @@ export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo
     for (const c of CARAS_MURO) {
       const base = a[dir][c];
       const candidatos = [base.separacion, base.separacion / 2].flatMap((separacion) => DIAMETROS_REFUERZO.map((diametro) => ({ diametro, separacion })));
-      // Lo que pide cada estación (null: basta la base; undefined: nada basta)
-      const pide = fr.estaciones.map((e): BarrasMuro | null | undefined => {
+      // Lo que pide cada estación (null: basta la base); si ninguna barra basta, la que arregla lo que se puede
+      const pide = fr.estaciones.map((e): BarrasMuro | null => {
         if (cumpleEstacion(fr, e, c, a)) return null;
+        const probadas: { b: BarrasMuro; fallan: string[] }[] = [];
         for (const b of candidatos) {
           // A lo ancho, el de la franja (como el refuerzo que se pone); a lo largo, la estación
           const [tt0, tt1] = [fr.franja.t0, fr.franja.t1];
           const prueba: RefuerzoMuro = dir === "vertical" ? { direccion: dir, cara: c, s: [tt0, tt1], z: [e.z - 1e-3, e.z + 1e-3], barras: b } : { direccion: dir, cara: c, s: [e.s - 1e-3, e.s + 1e-3], z: [tt0, tt1], barras: b };
-          if (cumpleEstacion(fr, e, c, { ...a, refuerzos: [...suyos, prueba] })) return b;
+          const fallan = fallanEstacion(fr, e, c, { ...a, refuerzos: [...suyos, prueba] });
+          if (!fallan.length) return b;
+          probadas.push({ b, fallan });
         }
-        return undefined;
+        // Lo que falla con todas no lo arregla el acero; entre las que caben, la primera que arregla lo demás o, si no, la mayor
+        const caben = probadas.filter((x) => !x.fallan.some((f) => f === "capas" || f === "libre"));
+        const siempre = probadas[0]!.fallan.filter((f) => probadas.every((x) => x.fallan.includes(f)));
+        const mejor = caben.find((x) => x.fallan.every((f) => siempre.includes(f))) ?? caben.at(-1);
+        const quedan = (mejor?.fallan ?? siempre).map((f) => QUE_FALLA[f] ?? f);
+        sinRefuerzo.push({ franja: fr.franja.id, l: e.l, cara: c, motivo: `Ningún refuerzo de la tabla (hasta Ø${DIAMETROS_REFUERZO.at(-1)} a la mitad de la separación de la base) basta${quedan.length ? ` (${quedan.join(" y ")})` : ""}: hay que cambiar el espesor o el hormigón.` });
+        return mejor?.b ?? SIN_BARRA;
       });
       // Las estaciones seguidas que piden refuerzo, en un refuerzo del ancho de la franja
       let i = 0;
@@ -166,8 +181,7 @@ export function proponerMuro(demandas: DemandasMuro, datos?: DatosArmado, previo
         }
         let j = i;
         while (j + 1 < pide.length && pide[j + 1] !== null) j++;
-        const barras = pide.slice(i, j + 1).filter((b): b is BarrasMuro => !!b);
-        for (let k = i; k <= j; k++) if (pide[k] === undefined) sinRefuerzo.push({ franja: fr.franja.id, l: fr.estaciones[k]!.l, cara: c, motivo: `Ningún refuerzo de la tabla (hasta Ø${DIAMETROS_REFUERZO.at(-1)} a la mitad de la separación de la base) basta: hay que cambiar el espesor o el hormigón.` });
+        const barras = pide.slice(i, j + 1).filter((b): b is BarrasMuro => b !== null && b !== SIN_BARRA);
         if (barras.length) {
           const b = barras.reduce((x, y) => (areaBarrasMuro(y) > areaBarrasMuro(x) ? y : x));
           const largo = alarga(b.diametro, dir);

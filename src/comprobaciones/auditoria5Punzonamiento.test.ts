@@ -136,6 +136,16 @@ describe("F13: un pilar circular, desde su borde hasta el hueco", () => {
     for (const x of [1.35, 1.44, 1.55]) expect(eficaz(x, Math.PI / 4)).toBeCloseTo(eficaz(x, 0), 6);
   });
 
+  it("con el centro justo en el borde del hueco, lo mismo por los cuatro lados: la losa de medio pilar", () => {
+    const lados = [0, 1, 2, 3].map((k) => eficaz(0, (k * Math.PI) / 2));
+    for (const x of lados) expect(x).toBeCloseTo(lados[0]!, 6);
+    // El hueco tapa algo menos de media vuelta (mide 1,2 m, no llega al infinito)
+    expect(lados[0]! / (Math.PI * 1200)).toBeGreaterThan(0.45);
+    expect(lados[0]! / (Math.PI * 1200)).toBeLessThan(0.55);
+    // Dentro del hueco, sí que no se puede
+    expect(() => eficaz(-0.05, 0)).toThrow("cae en un hueco");
+  });
+
   it("la frontera de 6·d, desde el borde del pilar (0,20 + 1,20 m del centro)", () => {
     const u1 = Math.PI * (400 + 2 * 400);
     expect(eficaz(1.39, Math.PI / 4)).toBeLessThan(u1 - 1);

@@ -37,7 +37,7 @@
 import type { CargaBarra, ModeloAnalitico, Vec3 } from "../motor/modelo.ts";
 import { Diagnosticos } from "../motor/diagnosticos.ts";
 import type { CargaFisica, Vec2, Viga } from "./fisico.ts";
-import { alDiafragma, soloEnFaldon, type Losas } from "./losas.ts";
+import { alDiafragma, soloEnFaldon, vientoEnLosas, type Losas } from "./losas.ts";
 import { franjas, franjasLibres } from "./muros.ts";
 import { diafragmaDe, type Piezas, type Recta } from "./piezas.ts";
 import { areaConSigno, momentosInterseccion, momentosRegion, puntoEnRegion, recorteRegionConvexo, type Momentos, type Region } from "./poligonos.ts";
@@ -159,6 +159,8 @@ export interface CargasCompiladas {
   alDiafragma: string[];
   /** LI3 (LI-f): las del viento del programa repartidas entre los nudos de una cubierta inclinada. */
   enFaldones: string[];
+  /** Las del viento del programa repartidas entre los nudos de las losas de una planta sin diafragma rígido. */
+  enPlanta: string[];
   /**
    * Fase LI: las de las barras (fase BN) con un extremo en una losa inclinada, aparte: están sobre la
    * barra ya inclinada, y lo demás, en plano. Por caso, como `casos` y `fisicas`.
@@ -302,6 +304,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
   const casos = tandas.map(() => ({ nodales: new Map<number, number[]>(), barras: [] as CargaBarra[], laminas: new Map<number, number[]>(), laminasNodos: new Map<number, number[][]>() }));
   const deDiafragma: string[] = [];
   const enFaldones: string[] = [];
+  const enPlanta: string[] = [];
   const lamina = (c: number, l: number, q: readonly number[]) => {
     const m = casos[c]!.laminas;
     let v = m.get(l);
@@ -985,7 +988,9 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
       const esViento = ctx.casos[c]?.accion?.familia === "viento" && F[2] === 0 && M[0] === 0 && M[1] === 0;
       const viguetasInclinadas =
         esViento && fN > 0 && panos && !ctx.losas.some((l) => l.losa.planta === carga.planta && !l.rampa) && diafragmaDe(ctx, k) === "rigido" ? panos.viguetas.filter((v) => v.k === k && ctx.panos[v.pano]!.plano) : [];
-      if (viguetasInclinadas.length || (sinPunto && fN > 0 && soloEnFaldon(ctx, carga))) {
+      // En una planta con losas horizontales y sin diafragma rígido, lo mismo entre los nudos de esas losas
+      const enLosas = esViento && fN > 0 && vientoEnLosas(ctx, k, carga);
+      if (viguetasInclinadas.length || enLosas || (sinPunto && fN > 0 && soloEnFaldon(ctx, carga))) {
         const areas = new Map<number, number>();
         for (const v of viguetasInclinadas) {
           const s = ctx.panos[v.pano]!.pano.intereje;
@@ -996,7 +1001,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
         }
         if (!viguetasInclinadas.length) for (const l of losas.laminas) {
           const lc = ctx.losas[l.losa]!;
-          if (l.k !== k || !lc.plano || lc.rampa) continue;
+          if (l.k !== k || (enLosas ? !!lc.plano : !lc.plano || lc.rampa)) continue;
           const X = l.nudos.map((n) => Xn(n));
           const A = 0.5 * Math.abs((X[2]![0] - X[0]![0]) * (X[3]![1] - X[1]![1]) - (X[2]![1] - X[0]![1]) * (X[3]![0] - X[1]![0]));
           for (const n of l.nudos) areas.set(n, (areas.get(n) ?? 0) + A / 4);
@@ -1018,7 +1023,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
           const w = (areas.get(n)! * (1 + beta * (Xn(n)[0] * pp[0] + Xn(n)[1] * pp[1] - tc))) / At;
           nodal(c, n, [F[0] * w, F[1] * w, 0], [0, 0, 0]);
         }
-        enFaldones.push(carga.id);
+        (enLosas ? enPlanta : enFaldones).push(carga.id);
         continue;
       }
       const diafragma = sinPunto ? piezas.diafragmas.find((d) => d.k === k) : undefined;
@@ -1223,6 +1228,7 @@ export function construirCargas(ctx: Contexto, topo: Topologia, piezas: Piezas, 
     fisicas: fisicas.slice(0, nCasos),
     alDiafragma: deDiafragma,
     enFaldones,
+    enPlanta,
     inclinadas: inclinadas?.size ? { casos: casos.slice(nCasos), fisicas: fisicas.slice(nCasos) } : null,
   };
 }

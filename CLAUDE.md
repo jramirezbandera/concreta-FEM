@@ -1878,7 +1878,7 @@
 - **2026-12-25: los ejemplos de la app, rehechos como ocho obras enteras** (pedido por el usuario; `docs/fem3d/ejemplos.md`). Entre todas usan cada herramienta, y `src/agente/ejemplosApp.test.ts` lo vigila: **quien añada una herramienta la pone en su lista y en una obra.** El cálculo no cambia.
   - **Los escribe `bun scripts/ejemplos-app.ts`** desde `scripts/ejemplos/<obra>.ts`; no se tocan a mano. `edificio` es el grande, para medir tiempos.
   - **Los de antes, en `validacion/ejemplos/app/`,** para las pruebas y los bancos que comparan con ellos.
-  - **Corregido:** el alzado dibujaba horizontales las vigas de una rampa. Los fallos que quedan abiertos, en su §4.
+  - **Corregido:** el alzado dibujaba horizontales las vigas de una rampa. Los demás fallos encontrados al hacerlos, el 2026-12-26 (abajo).
   - **Los casos básicos (2026-12-26, pedido por el usuario):** ocho de manual (viga, pórtico, cercha, par y nudillo…) en `ejemplos/basicos/`, con la cuenta que tienen que dar en su descripción. **La descripción y `src/agente/ejemplosBasicos.test.ts` llevan los mismos números:** se cambian a la vez.
 - **2026-12-26: las plantas de cubierta y la tabla de perfiles en los planos** (pedido por el usuario; `docs/fem3d/planos.md` §22 y §23). Con esto, PL8 está hecho. El cálculo no cambia.
   - **Las barras que van en el plano de un faldón salen del replanteo** y van en su lámina de cubierta, salvo que el usuario la quite: quien dibuje barras en planta tiene que mirar `cubiertas(f)`.
@@ -1892,6 +1892,12 @@
 - **2026-12-26: una sola tabla de qué material admite cada pieza** (pedido por el usuario; `docs/fem3d/gestores.md` §9). La usan los desplegables y el validador: lo que no vale no sale, y un material en uso no pasa a otro tipo que sus piezas no admiten (se dice cuáles).
   - **`src/compilador/materialesPieza.ts`:** una pieza nueva con material se añade ahí y en `piezasConMaterial`.
   - **Son ya un error** una T de acero o de madera y un perfil que no sea de acero; la salida es un material general.
+- **2026-12-26: los ocho fallos que salieron al hacer los ejemplos, corregidos** (pedido por el usuario; `docs/fem3d/ejemplos.md` §4). Sin esos casos, los números de antes: las referencias congeladas no cambian.
+  - **Muros, del lado inseguro (`muros.md` §18):** un refuerzo que toca dos franjas contaba igual en las dos, aunque en una sólo entrase 4 cm. **Una sección no se identifica por qué refuerzos la tocan, sino también por su acero** (`claveSeccion`).
+  - **Una planta de losa sin diafragma rígido lleva ya el viento del programa** (`viento-cubiertas.md` §13). Es la salida para un forjado que recibe el empuje de una rampa: así se comprueba.
+  - **Una fachada puede pasar por delante de una entreplanta** que no recorre su pared entera, y el viento no se cuenta dos veces.
+  - **Los zunchos de un hueco** llegan hasta la viga o el muro que tengan a menos de 1 m (`zunchosHastaSuApoyo`).
+  - Los bancos de Chrome no se han pasado.
 - **Siguiente paso:**
   - **lo siguiente de los planos:** la puerta de uso de PL1 a PL5, con el repaso de los detalles por el usuario; y PL6 (mediciones) y PL7;
   - **lo siguiente de la madera:** MD5 (las cinco cubiertas en sombra, metidas como proyecto);

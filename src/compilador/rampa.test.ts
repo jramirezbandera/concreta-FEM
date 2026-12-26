@@ -193,6 +193,27 @@ describe("LI2: la rampa que arranca de un apoyo", () => {
   });
 });
 
+describe("LI2: el apoyo del arranque, de pilar a pilar", () => {
+  it("con un pilar en cada extremo sujeta la rampa igual, sin dibujarle un punto en medio", () => {
+    const f = rampa({ sinLosaAbajo: true });
+    const conPilares = (puntos: ModeloFisico["apoyosLineales"]): ModeloFisico => ({
+      ...f,
+      pilares: [...(f.pilares ?? []), ...[Y0, Y1].map((y, i) => ({ id: `PA${i}`, x: X0, y, desde: f.plantas.at(-1)!.id, hasta: "P0", seccion: f.pilares![0]!.seccion }))],
+      apoyosLineales: puntos,
+    });
+    const al = f.apoyosLineales![0]!;
+    const sujetos = (m: ModeloFisico) => {
+      const r = compilar(m, OP);
+      expect(r.diagnosticos.filter((d) => d.severidad === "error").map((d) => d.mensaje)).toEqual([]);
+      const R = nudosDe(valido(r).modelo, "R");
+      return valido(r).modelo.apoyos!.filter((a) => R.has(a.nudo)).length;
+    };
+    const directo = sujetos(conPilares([al]));
+    expect(directo).toBeGreaterThanOrEqual(3);
+    expect(directo).toBe(sujetos(conPilares([{ ...al, puntos: [al.puntos[0]!, [X0, (Y0 + Y1) / 2], al.puntos[1]!] }])));
+  });
+});
+
 describe("LI2: oráculo analítico, la rampa sola entre dos apoyos", () => {
   // Una rampa de 6 × 2 m (el 50 %) de P0 a P1, apoyada en sus dos lados cortos: el de abajo, dibujado en
   // P0, sujeta ux, uy y uz; el de arriba, en P1, sólo uz. Las reacciones son verticales, así que la

@@ -84,6 +84,31 @@ describe("con tres clics", () => {
     expect(c.diagnosticos.filter((d) => d.severidad === "error").map((d) => d.mensaje)).toEqual([]);
   });
 
+  it("los zunchos del hueco siguen hasta la viga que tienen cerca, y vuelven a su sitio con la escalera", () => {
+    // El hueco, a 60 cm de la viga de y = 0: los dos zunchos según Y llegan a ella; los otros acaban en ellos
+    const m = modelo();
+    const p = hecho(m, dibujar(m, {}, [[1.5, 0.6], [3, 0.62], [2, 3]]));
+    const z = p.modelo.vigas!.filter((v) => v.id.startsWith("Z-") && v.planta === "P1");
+    const alLado = z.filter((v) => v.puntos[0]![0] === v.puntos[1]![0]);
+    expect(z).toHaveLength(4);
+    expect(alLado.map((v) => Math.min(v.puntos[0]![1], v.puntos[1]![1]))).toEqual([0, 0]);
+    expect(z.filter((v) => !alLado.includes(v)).every((v) => v.puntos.every((q) => q[0] > 1 && q[0] < 5.5))).toBe(true);
+    const c = compilar(p.modelo);
+    expect(c.diagnosticos.filter((d) => d.severidad === "error").map((d) => d.mensaje)).toEqual([]);
+    // Se siguen reconociendo como suyos: la mueve lejos de la viga y se recogen; al volver, como estaba
+    const mover = (q: Proyecto, a: Vec2) => {
+      const e = q.modelo.escaleras![0]!;
+      const r = aplicar(q, conHuecos(q.modelo, { op: "cambiar", coleccion: "escaleras", id: e.id, objeto: { ...e, inicio: [e.inicio[0] + a[0], e.inicio[1] + a[1]] } as never }).operacion);
+      if (!r.ok) throw new Error(JSON.stringify(r));
+      return r.proyecto;
+    };
+    const lejos = mover(p, [0, 1.5]);
+    const zl = lejos.modelo.vigas!.filter((v) => v.id.startsWith("Z-") && v.planta === "P1");
+    expect(zl.map((v) => v.id)).toEqual(z.map((v) => v.id));
+    expect(Math.min(...zl.flatMap((v) => v.puntos.map((q) => q[1])))).toBeGreaterThan(1.5);
+    expect(mover(lejos, [0, -1.5]).modelo.vigas).toEqual(p.modelo.vigas);
+  });
+
   it("en C, con su hueco y dos muretes; con el tercer tramo más corto si una planta es más baja", () => {
     const m = modelo({ plantas: [{ id: "P2", altura: null }, { id: "P1", altura: 2.7 }, { id: "P0", altura: 3 }] as never });
     const p = dibujar(m, { forma: "C" }, [[1.5, 1.5], [3, 1.52], [2, 3]]);

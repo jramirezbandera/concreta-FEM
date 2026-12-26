@@ -1563,13 +1563,19 @@ export function mallarPlantaCon(arreglo: Arreglo, losas: readonly LosaMallar[], 
     });
   }
 
-  // Nudos a lo largo de cada lado (sólo los tramos que son arista de una pieza que se queda)
+  // Nudos a lo largo de cada lado (sólo los tramos que son arista de una pieza que se queda). Si la
+  // malla une dos puntos de la cadena saltándose los de en medio (en un borde que forma una cuña muy
+  // aguda con otra línea, los triángulos de esos puntos son nulos y no se quedan), vale esa arista: sin
+  // ella, lo que carga el lado perdía ese trozo (`cargas/perdidas`)
   const nudosLado = cadenas.map((c) => {
     const r: number[] = [];
-    for (let i = 0; i + 1 < c.length; i++) {
-      const [p, q] = [c[i]!, c[i + 1]!];
-      const partida = aristasMalla.get(p < q ? `${p},${q}` : `${q},${p}`);
+    const de = (i: number, j: number) => aristasMalla.get(c[i]! < c[j]! ? `${c[i]},${c[j]}` : `${c[j]},${c[i]}`);
+    for (let i = 0, j = 0; i + 1 < c.length; i = j) {
+      j = i + 1;
+      let partida = de(i, j);
+      for (let s = i + 2; partida === undefined && s < c.length; s++) if ((partida = de(i, s)) !== undefined) j = s;
       if (partida === undefined) continue;
+      const [p, q] = [c[i]!, c[j]!];
       const np = nudoDe.get(`v${p}`)!;
       if (r[r.length - 1] !== np) r.push(np);
       if (partida) r.push(nudoDe.get(p < q ? `m${p},${q}` : `m${q},${p}`)!);
